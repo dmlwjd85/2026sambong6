@@ -1434,7 +1434,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.13';
+        const APP_VERSION = 'v2.14';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -2853,7 +2853,10 @@ function redrawPlazaGrantsUi() {
             const queueContainer = document.getElementById('lunchQueueWrapper');
             if (!queueContainer) return;
             const admin = !!(window.playerState && window.playerState.isAdmin);
-            queueContainer.classList.toggle('hidden', !isLunchRankVisible(new Date(), admin));
+            const open = isLunchRankVisible(new Date(), admin);
+            queueContainer.classList.toggle('hidden', !open);
+            const locked = document.getElementById('lunchQueueLocked');
+            if (locked) locked.classList.toggle('hidden', open);
         }
 
         function currentExternalPortals() {
@@ -23460,11 +23463,13 @@ ${subjectLine}
 
             const queueContainer = document.getElementById('lunchQueueWrapper');
             if (queueContainer) {
-                if (isLunchRankVisible(now, !!(window.playerState && window.playerState.isAdmin))) {
-                    queueContainer.classList.remove('hidden');
-                } else {
-                    queueContainer.classList.add('hidden');
-                }
+                const rankOpen = isLunchRankVisible(now, !!(window.playerState && window.playerState.isAdmin));
+                const wasHidden = queueContainer.classList.contains('hidden');
+                queueContainer.classList.toggle('hidden', !rankOpen);
+                const locked = document.getElementById('lunchQueueLocked');
+                if (locked) locked.classList.toggle('hidden', rankOpen);
+                // 12시가 되어 열리면 그때 순위를 그려요(그 전에는 학생 화면에 순위를 그리지 않아요).
+                if (rankOpen && wasHidden && typeof window.renderLunchQueue === 'function') window.renderLunchQueue(window.allStudentsData || []);
             }
             if (typeof updateLunchInvestLockUI === 'function') updateLunchInvestLockUI();
 
@@ -24770,6 +24775,12 @@ ${subjectLine}
         window.renderLunchQueue = function(studentsData) {
             const container = document.getElementById('lunchQueueContainer');
             if(!container) return;
+            // 12시 전 학생 화면에는 순위를 아예 그리지 않아요(숨김 칸을 열어 봐도 안 보이게).
+            if (!isLunchRankVisible(new Date(), !!(window.playerState && window.playerState.isAdmin))) {
+                container.innerHTML = '<div class="text-slate-500 text-xs p-2">12시에 공개돼요.</div>';
+                if (typeof syncLunchRankVisibility === 'function') syncLunchRankVisibility();
+                return;
+            }
             
             const now = new Date(); 
             const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -29257,7 +29268,7 @@ ${subjectLine}
                     const rankOpen = isLunchRankVisible(new Date(), false);
                     const rankHint = rankOpen
                         ? '밥줄 탭 순위에서 확인할 수 있어요.'
-                        : '순위는 낮 12시 10분에 공개됩니다. 투자 칸에 오늘 넣은 금액이 바로 보입니다.';
+                        : '순위는 낮 12시에 공개됩니다(그 전에는 선생님만 봐요). 투자 칸에 오늘 넣은 금액이 바로 보입니다.';
                     await window.customAlert(`✅ 결제 완료!\n오늘 총 ${formatBongAmount(window.playerState.lunchBid.amount)}를 썼습니다.\n${rankHint}`);
                     inputEl.value = '';
                 } catch (e) {

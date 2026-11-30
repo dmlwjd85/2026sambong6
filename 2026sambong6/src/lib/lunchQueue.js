@@ -25,7 +25,7 @@ export function lunchQueueDisplayName(student, names) {
 
 /** 급식 순위 공개 시각. 투자는 시간으로 막지 않습니다(점심때 넣는 경우가 많습니다). */
 export const LUNCH_RANK_REVEAL_HOUR = 12;
-export const LUNCH_RANK_REVEAL_MINUTE = 10;
+export const LUNCH_RANK_REVEAL_MINUTE = 0;
 
 function asDate(now) {
     if (now instanceof Date) return now;

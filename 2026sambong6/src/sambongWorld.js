@@ -1434,7 +1434,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.15';
+        const APP_VERSION = 'v2.16';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -9293,6 +9293,43 @@ ${subjectLine}
             }
         }
 
+        /**
+         * 마스터 화면에서 1회: 이미 저장된 외부 세계 링크 목록에 새 기본 링크(보드게임 월드)를 끝에 붙여요.
+         * 저장된 목록이 있으면 기본 링크 대신 그 목록만 보이기 때문이에요. 마스터가 나중에 지우면 다시 넣지 않아요.
+         */
+        let _portalSeedTried = false;
+        async function applyPortalSeedBgw() {
+            if (_portalSeedTried || !db || !window.playerState || !window.playerState.isAdmin) return;
+            _portalSeedTried = true;
+            const markerRef = doc(db, 'artifacts', appId, 'public', 'data', 'maintenance', 'portal_seed_bgw_20261201');
+            try {
+                const markerSnap = await getDoc(markerRef);
+                if (markerSnap.exists() && markerSnap.data() && markerSnap.data().done) return;
+                const ref = getGlobalSettingsDocRef();
+                let added = false;
+                let nextList = null;
+                await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(ref);
+                    const serverList = snap.exists() ? (snap.data() || {}).externalPortals : undefined;
+                    if (!Array.isArray(serverList)) return; // 저장된 목록이 없으면 기본 링크에 이미 들어 있어요.
+                    const list = sanitizeExternalPortals(serverList);
+                    if (list.some((p) => /github\.io\/bgw\/?$/.test(p.url))) return;
+                    nextList = sanitizeExternalPortals(list.concat({ id: 'bgw', name: '보드게임 월드', url: 'https://dmlwjd85.github.io/bgw/', emoji: '🎲', desc: '보드게임 세계로 이동' }));
+                    if (nextList.length === list.length) return; // 12개가 꽉 찼어요.
+                    added = true;
+                    tx.set(ref, { externalPortals: nextList }, { merge: true });
+                });
+                await setDoc(markerRef, { done: true, added, at: Date.now() }, { merge: true });
+                if (added && nextList) {
+                    window.globalSettings = { ...(window.globalSettings || {}), externalPortals: nextList };
+                    try { renderExternalPortalList(); renderGmExternalPortalEditor(); } catch (_) { /* 화면이 아직 없으면 다음에 그려요 */ }
+                }
+            } catch (e) {
+                _portalSeedTried = false;
+                console.warn('applyPortalSeedBgw', e);
+            }
+        }
+
         /** 배포 직후 1회 — 32강 진출 시장 전환: 이전 경기 대기 베팅 환불·설정 초기화 */
         async function applyWorldCupBetR32Migration() {
             if (!db) return;
@@ -10909,6 +10946,7 @@ ${subjectLine}
         }
 
         function renderGmExternalPortalEditor() {
+            void applyPortalSeedBgw();
             const box = document.getElementById('gmExternalPortalEditor');
             if (!box) return;
             const list = currentExternalPortals();
@@ -12309,6 +12347,7 @@ ${subjectLine}
         };
 
         window.openExternalPortal = function() {
+            void applyPortalSeedBgw();
             if (!classModuleOn('portal')) {
                 return window.customAlert(lockedClassModuleMessage('portal'));
             }
@@ -22876,6 +22915,7 @@ ${subjectLine}
                 void applyLearningThermometerRahiMaxHotfix();
                 void applyLegendaryTimeGroupBuyPoolWipeMigration();
                 void applyPeClassGroupBuySettleMigration();
+                void applyPortalSeedBgw();
 
                         checkTimeEvents();
                         setInterval(checkTimeEvents, 60000);

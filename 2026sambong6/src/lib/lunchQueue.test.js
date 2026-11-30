@@ -40,9 +40,9 @@ describe('밥줄 투자 마감 시각', () => {
         assert.equal(lunchBidClosedReason(new Date(2026, 8, 19, 10, 0, 0)), '');
     });
 
-    it('순위는 12시 10분부터 학생에게 보이고 선생님은 항상 본다', () => {
-        assert.equal(isLunchRankVisible(new Date(2026, 8, 16, 12, 9, 0), false), false);
-        assert.equal(isLunchRankVisible(new Date(2026, 8, 16, 12, 10, 0), false), true);
+    it('순위는 12시부터 학생에게 보이고, 그 전에는 선생님(마스터)만 본다', () => {
+        assert.equal(isLunchRankVisible(new Date(2026, 8, 16, 11, 59, 59), false), false);
+        assert.equal(isLunchRankVisible(new Date(2026, 8, 16, 12, 0, 0), false), true);
         assert.equal(isLunchRankVisible(new Date(2026, 8, 16, 11, 0, 0), true), true);
     });
 });

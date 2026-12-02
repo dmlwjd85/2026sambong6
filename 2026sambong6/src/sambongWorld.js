@@ -1434,7 +1434,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.16';
+        const APP_VERSION = 'v2.17';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -26681,6 +26681,7 @@ ${subjectLine}
                     limit: cap,
                     todayYmd: getLocalDateStr(),
                     calendar: getBankLoanCalendar(),
+                    walletBong: window.playerState.bong,
                 });
                 if (!plan.ok) return window.customAlert(takeLoanFailMessage(plan.reason, { limit: cap, unit: getCurrencyUnit() }));
                 const ok = await window.customConfirm(
@@ -29170,6 +29171,8 @@ ${subjectLine}
                                 ? takeLoanFailMessage('active')
                                 : blockedLoanReason === 'default'
                                 ? takeLoanFailMessage('default')
+                                : blockedLoanReason === 'negative'
+                                ? takeLoanFailMessage('negative')
                                 : blockedLoanReason === 'funds' || blockedLoanReason === 'amount' || blockedLoanReason === 'none'
                                 ? repayLoanFailMessage(blockedLoanReason)
                                 : blockedBankReason === 'wallet'

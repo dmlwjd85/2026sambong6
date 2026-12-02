@@ -254,6 +254,7 @@ export function takeLoanFailMessage(reason, { limit, unit = 'B' } = {}) {
     if (reason === 'default') return '신용불량 기간에는 대출을 받을 수 없습니다.';
     if (reason === 'penalty') return loanPenaltyBlockMessage();
     if (reason === 'active') return '이미 진행 중인 대출이 있습니다. 갚은 뒤에 다시 신청하세요.';
+    if (reason === 'negative') return '지갑이 마이너스(−)인 동안에는 대출을 받을 수 없습니다. 먼저 마이너스를 메운 뒤에 신청하세요.';
     if (reason === 'disabled') return '현재 학급에서는 대출이 닫혀 있습니다.';
     if (reason === 'amount') return `대출은 ${LOAN_MIN_UNIT}${unit} 단위이며 최소 ${LOAN_MIN_UNIT}${unit}입니다.`;
     if (reason === 'limit') return `1인당 대출 한도는 ${cap}${unit}입니다.`;
@@ -313,9 +314,12 @@ export function planTakeLoan({
     todayYmd,
     calendar,
     nowMs,
+    walletBong,
 } = {}) {
     if (inDefault) return { ok: false, reason: 'default' };
     if (loanStillOutstanding(existingLoan)) return { ok: false, reason: 'active' };
+    // 대출을 못 갚아 지갑이 마이너스면 새 대출로 메우지 못하게 막아요(갚고 바로 다시 빌리기 방지).
+    if (walletBong != null && Number(walletBong) < 0) return { ok: false, reason: 'negative' };
     const cap = sanitizeLoanLimit(limit);
     if (cap < LOAN_MIN_UNIT) return { ok: false, reason: 'disabled' };
     const principal = sanitizeLoanAmount(amount);
@@ -551,6 +555,7 @@ export function applyLoanAction(state, action, opts = {}) {
             todayYmd: today,
             calendar,
             nowMs: opts.nowMs,
+            walletBong: next.bong,
         });
         if (!plan.ok) return { ok: false, reason: plan.reason, ...next };
         next.bong = Math.floor(Number(next.bong) || 0) + plan.loan.principal;

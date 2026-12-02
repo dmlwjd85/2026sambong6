@@ -310,3 +310,19 @@ describe('정산 뒤 지갑 증감', () => {
         }), 80);
     });
 });
+
+describe('지갑이 마이너스면 대출 불가', () => {
+    const today = '2026-12-02';
+    it('계획 단계에서 막아요', () => {
+        assert.equal(planTakeLoan({ amount: 10, days: 1, ratePercent: 10, limit: 200, todayYmd: today, walletBong: -5 }).reason, 'negative');
+        assert.equal(planTakeLoan({ amount: 10, days: 1, ratePercent: 10, limit: 200, todayYmd: today, walletBong: 0 }).ok, true);
+        assert.equal(planTakeLoan({ amount: 10, days: 1, ratePercent: 10, limit: 200, todayYmd: today }).ok, true);
+        assert.ok(takeLoanFailMessage('negative').includes('마이너스'));
+    });
+    it('서버 처리(applyLoanAction)도 막아요: 갚고 마이너스가 된 뒤 바로 다시 빌리기', () => {
+        const r = applyLoanAction({ bong: -205, bankRegularSavings: 0, bankLoan: null }, 'take', { todayYmd: today, amount: 200, days: 5, ratePercent: 1, limit: 200 });
+        assert.equal(r.ok, false);
+        assert.equal(r.reason, 'negative');
+        assert.equal(applyLoanAction({ bong: 3, bankRegularSavings: 0, bankLoan: null }, 'take', { todayYmd: today, amount: 200, days: 5, ratePercent: 1, limit: 200 }).ok, true);
+    });
+});

@@ -843,6 +843,7 @@ export function reopenRaidParty(partyRaw, { id, now = 0 } = {}) {
  * - 이기면: 그 스테이지를 처음 깼을 때 첫 보상, 아니면 반복 보상(하루 dailyRewards 번까지)
  * - 지면 봉은 없어요. 펫 경험치는 이기면 스테이지×4, 져도 스테이지×1 — 단, 하루 보상 횟수를 다 쓴 뒤에는 0이에요.
  * - fee: 더 데려간 내 펫 값(한 마리에 run.extraFee 봉). 이기든 지든 출발했으면 내요.
+ *   단, 이 전투로 나에게 봉 보상이 나올 수 없을 때(하루 보상 횟수를 다 씀, 같은 보스 보상 끝)는 받지 않아요.
  * - 퀴즈를 기다리는 전투(pending)는 아직 받을 수 없어요.
  * @returns {{ ok, error, bong, exp, first, limited, fee, progress }}
  */
@@ -864,10 +865,10 @@ export function claimRaidReward(progressRaw, run, { id, today = '', settings = n
     const next = { ...progress, day, dayRewards, claimed: progress.claimed.concat(run.id).slice(-30), season: cfg.rewardSeason, paid: paidNow.slice(), wins: winsNow, winsWeek: week };
     // 하루 보상 횟수를 다 쓰면 봉도 경험치도 더 주지 않아요(도전은 계속 할 수 있어요).
     const used = dayRewards >= cfg.dailyRewards;
-    if (!run.win) return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee, progress: next };
+    if (!run.win) return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee: used ? 0 : fee, progress: next };
     // 같은 보스는 maxClears 번까지만 이길 수 있어요. 그 뒤에 이긴 전투는 보상이 없어요(방·준비에서 먼저 막아요).
     const before = raidClearCount(progress, cfg, run.stage, day);
-    if (cfg.maxClears && before >= cfg.maxClears) return { ok: true, error: '', bong: 0, exp: 0, first: false, limited: false, maxed: true, fee, progress: next };
+    if (cfg.maxClears && before >= cfg.maxClears) return { ok: true, error: '', bong: 0, exp: 0, first: false, limited: false, maxed: true, fee: 0, progress: next };
     next.wins = { ...winsNow, [String(run.stage)]: before + 1 };
     const first = !paidNow.includes(run.stage);
     let bong = 0;
@@ -886,7 +887,7 @@ export function claimRaidReward(progressRaw, run, { id, today = '', settings = n
             limited = true;
         }
     }
-    return { ok: true, error: '', bong, exp: limited ? 0 : run.stage * 4, first, limited, fee, progress: next };
+    return { ok: true, error: '', bong, exp: limited ? 0 : run.stage * 4, first, limited, fee: limited ? 0 : fee, progress: next };
 }
 
 export const RAID_ERROR_TEXT = Object.freeze({

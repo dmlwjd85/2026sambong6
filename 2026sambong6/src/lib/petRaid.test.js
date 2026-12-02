@@ -648,3 +648,27 @@ describe('이긴 횟수는 매주 월요일에 새로 세요(2026-11-30부터)',
         assert.equal(R.raidClearCount(r.progress, cfg, 2, '2026-12-07'), 0);
     });
 });
+
+describe('더 데려간 펫 값: 보상이 나올 수 없으면 받지 않아요', async () => {
+    const R = await import('./petRaid.js');
+    const cfg = R.sanitizeRaidSettings({ maxClears: 3, dailyRewards: 3 });
+    const mem = (id, owner) => ({ id, name: id, petName: 'p', species: 'emberkit', stage: 1, level: 5, enhance: 0, type: 'fire', power: 200, ...(owner ? { owner } : {}) });
+    const run = (n, win = true) => ({ id: `f${n}`, stage: 1, win, pending: false, members: [mem('a'), mem('a#2', 'a')], boss: cfg.stages[0], extraFee: 2 });
+    const DAY = '2026-12-02';
+    it('하루 보상 횟수를 다 쓴 뒤(반복·패배)에는 0', () => {
+        const prog = { season: 1, paid: [1], firsts: [1], day: DAY, dayRewards: 3, winsWeek: R.raidWeekKey(DAY), wins: { 1: 1 } };
+        const w = R.claimRaidReward(prog, run(1), { id: 'a', today: DAY, settings: cfg });
+        assert.equal(w.limited, true);
+        assert.equal(w.fee, 0);
+        assert.equal(R.claimRaidReward(prog, run(2, false), { id: 'a', today: DAY, settings: cfg }).fee, 0);
+    });
+    it('보상이 남아 있으면 이기든 지든 내요', () => {
+        const prog = { season: 1, paid: [1], firsts: [1], day: DAY, dayRewards: 0 };
+        assert.equal(R.claimRaidReward(prog, run(3), { id: 'a', today: DAY, settings: cfg }).fee, 2);
+        assert.equal(R.claimRaidReward(prog, run(4, false), { id: 'a', today: DAY, settings: cfg }).fee, 2);
+    });
+    it('같은 보스 보상을 다 받은 뒤에도 0', () => {
+        const prog = { season: 1, paid: [1], firsts: [1], winsWeek: R.raidWeekKey(DAY), wins: { 1: 3 } };
+        assert.equal(R.claimRaidReward(prog, run(5), { id: 'a', today: DAY, settings: cfg }).fee, 0);
+    });
+});

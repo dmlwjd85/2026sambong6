@@ -368,7 +368,7 @@ export function createPetRaidView(ctx) {
             petBongDelta: bong,
             ...(bong > 0 ? { maxBongIncrease: bong } : {}),
             ...(bong < 0 ? { allowBongDecrease: true, maxBongDecrease: -bong } : {}),
-            operationLabel: `펫 탐험 ${run.stage}스테이지 보상`,
+            operationLabel: bong < 0 ? `펫 탐험 ${run.stage}스테이지 (더 데려간 펫 값)` : fee > 0 ? `펫 탐험 ${run.stage}스테이지 보상(더 데려간 펫 값 ${fee}봉 뺌)` : `펫 탐험 ${run.stage}스테이지 보상`,
             quietFail: true,
             // 서버의 최신 펫 상자에 보상을 다시 적용해요(이미 받았으면 다시 주지 않아요).
             petMutator: (serverPet) => {

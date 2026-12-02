@@ -671,4 +671,11 @@ describe('더 데려간 펫 값: 보상이 나올 수 없으면 받지 않아요
         const prog = { season: 1, paid: [1], firsts: [1], winsWeek: R.raidWeekKey(DAY), wins: { 1: 3 } };
         assert.equal(R.claimRaidReward(prog, run(5), { id: 'a', today: DAY, settings: cfg }).fee, 0);
     });
+    it('같은 보스를 다 이긴 뒤의 패배도 0(하루 보상은 남아 있어도)', () => {
+        const prog = { season: 1, paid: [1], firsts: [1], day: DAY, dayRewards: 0, winsWeek: R.raidWeekKey(DAY), wins: { 1: 3 } };
+        const lost = R.claimRaidReward(prog, run(6, false), { id: 'a', today: DAY, settings: cfg });
+        assert.equal(lost.bong, 0);
+        assert.equal(lost.fee, 0);
+        assert.equal(lost.exp, 1);
+    });
 });

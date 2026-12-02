@@ -865,10 +865,13 @@ export function claimRaidReward(progressRaw, run, { id, today = '', settings = n
     const next = { ...progress, day, dayRewards, claimed: progress.claimed.concat(run.id).slice(-30), season: cfg.rewardSeason, paid: paidNow.slice(), wins: winsNow, winsWeek: week };
     // 하루 보상 횟수를 다 쓰면 봉도 경험치도 더 주지 않아요(도전은 계속 할 수 있어요).
     const used = dayRewards >= cfg.dailyRewards;
-    if (!run.win) return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee: used ? 0 : fee, progress: next };
-    // 같은 보스는 maxClears 번까지만 이길 수 있어요. 그 뒤에 이긴 전투는 보상이 없어요(방·준비에서 먼저 막아요).
+    // 같은 보스를 이번 주에 이미 다 이겼으면, 이겨도 져도 봉 보상은 없어요.
     const before = raidClearCount(progress, cfg, run.stage, day);
-    if (cfg.maxClears && before >= cfg.maxClears) return { ok: true, error: '', bong: 0, exp: 0, first: false, limited: false, maxed: true, fee: 0, progress: next };
+    const bossMaxed = !!(cfg.maxClears && before >= cfg.maxClears);
+    // 봉이 나올 수 없는 패배(하루 횟수 끝, 보스 보상 끝)는 더 데려간 펫 값도 받지 않아요.
+    if (!run.win) return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee: (used || bossMaxed) ? 0 : fee, progress: next };
+    // 같은 보스는 maxClears 번까지만 이길 수 있어요. 그 뒤에 이긴 전투는 보상이 없어요(방·준비에서 먼저 막아요).
+    if (bossMaxed) return { ok: true, error: '', bong: 0, exp: 0, first: false, limited: false, maxed: true, fee: 0, progress: next };
     next.wins = { ...winsNow, [String(run.stage)]: before + 1 };
     const first = !paidNow.includes(run.stage);
     let bong = 0;

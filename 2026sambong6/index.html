@@ -420,7 +420,7 @@
             </div>
             <div class="flex flex-col sm:flex-row gap-2 mb-3">
                 <input type="number" id="gbContributeAmount" min="1" step="1" placeholder="입금할 B(자연수)" data-currency-placeholder="입금할 {u}(자연수)" class="flex-1 bg-slate-900 border border-cyan-700/50 text-white px-3 py-2 rounded-xl text-sm font-bold" />
-                <button type="button" onclick="window.contributeShopGroupBuy()" class="bg-cyan-700 hover:bg-cyan-600 text-white font-bold py-2 px-4 rounded-xl text-xs shrink-0">입금</button>
+                <button type="button" id="gbContributeBtn" onclick="window.contributeShopGroupBuy()" class="bg-cyan-700 hover:bg-cyan-600 text-white font-bold py-2 px-4 rounded-xl text-xs shrink-0">입금</button>
             </div>
             <div id="gbMyRefundSection" class="hidden mb-3 rounded-xl border border-amber-700/50 bg-amber-950/30 p-3 space-y-2">
                 <div class="text-[10px] text-amber-200/90">내 입금: <span id="gbMyContrib" class="font-black text-amber-300 tabular-nums">0</span> <span data-currency-unit>B</span> · 환불 시 10% 차감 후 지갑으로 돌려받습니다.</div>

@@ -28,6 +28,7 @@ import {
     raidOwner,
     raidOwners,
     raidClearCount,
+    raidExtraFeeFor,
     raidMaxedStages,
     raidPaidFirsts,
     raidPetStats,
@@ -106,6 +107,8 @@ export function createPetRaidView(ctx) {
     /** 이길 수 있는 횟수를 다 쓴 스테이지(선생님은 제한 없음) */
     const maxed = () => (ctx.free() ? [] : raidMaxedStages(box().raid, raidCfg(), ctx.today()));
     const clears = (stage) => raidClearCount(box().raid, raidCfg(), stage, ctx.today());
+    /** 이 스테이지에서 더 데려가는 펫 한 마리 값(보상을 다 받은 보스는 0, 선생님도 0) */
+    const feePerPet = (stage) => (ctx.free() ? 0 : raidExtraFeeFor(box().raid, raidCfg(), stage, ctx.today()));
     const liveParties = () => parties.filter((p) => !isRaidPartyStale(p, ctx.now()));
     // 내가 들어 있는 방은 오래돼도 내 방이에요(오래됐다고 안 보이면 '방 없애기'가 먹통이 돼요). 다른 사람에게만 안 보여요.
     const myParty = () => parties.find((p) => p.members.some((m) => m.id === me())) || null;
@@ -318,7 +321,8 @@ export function createPetRaidView(ctx) {
         const want = has ? cur.filter((x) => x !== species) : cur.concat(species);
         if (!has) {
             if (want.length > cfg.extraMax) { deps.toast(`펫은 ${cfg.extraMax}마리까지 더 데려갈 수 있어요.`); return; }
-            if (!ctx.free() && myBong() < cfg.extraFee * want.length) { deps.toast(`봉이 모자라요. (${deps.bong(cfg.extraFee * want.length)} 필요)`); return; }
+            const perPet = feePerPet(p.stage);
+            if (!ctx.free() && perPet > 0 && myBong() < perPet * want.length) { deps.toast(`봉이 모자라요. (${deps.bong(perPet * want.length)} 필요)`); return; }
         }
         const extras = extraMembers(want, m.species);
         await tx(p.id, (c) => joinRaidParty(c, { member: m, extras, max: maxParty(), maxExtra: cfg.extraMax, now: ctx.now() }));
@@ -1009,6 +1013,14 @@ export function createPetRaidView(ctx) {
         </div>`;
     }
 
+    /** 더 데려간 펫 값 안내 문장: 면제면 까닭을 알려 주고, 낸 게 있으면 얼마인지 말해요. */
+    function feeLine(reward, mineExtra) {
+        if (reward.fee > 0) return `펫 ${mineExtra}마리를 더 데려가서 ${deps.bong(reward.fee)}을 냈어요.`;
+        if (reward.feeWaive === 'boss') return '보상을 다 받은 보스라 펫 값은 내지 않았어요.';
+        if (reward.feeWaive === 'day') return '오늘 보상을 다 받아서 펫 값은 내지 않았어요.';
+        return '이번에는 펫 값을 내지 않았어요.';
+    }
+
     function resultHtml() {
         const { run, sim, reward } = lastResult;
         const top = Object.entries(sim.dealt).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -1016,7 +1028,7 @@ export function createPetRaidView(ctx) {
         let line = '';
         if (!reward) line = '보상은 이미 받았어요.';
         else if (!run.win) line = reward.exp > 0 ? `다음엔 친구를 더 모아 봐요! 대표 펫 경험치 +${reward.exp}` : '다음엔 친구를 더 모아 봐요!';
-        else if (reward.maxed) line = `이 보스는 ${raidCfg().maxClears}번을 다 이겨서 보상이 없어요. 친구들을 도와줘서 고마워요!`;
+        else if (reward.maxed) line = `이 보스는 ${raidCfg().maxClears}번을 다 이겨서 봉 보상이 없어요. 친구들을 도와줘서 고마워요!`;
         else if (reward.limited) line = `오늘 반복 보상 ${raidCfg().dailyRewards}번을 다 받았어요. 내일 또 받을 수 있어요.`;
         else if (ctx.free()) line = `대표 펫 경험치 +${reward.exp} (선생님은 봉을 받지 않아요)`;
         else if (reward.first) line = `첫 클리어 보상 ${deps.bong(reward.bong)} · 대표 펫 경험치 +${reward.exp}`;
@@ -1030,7 +1042,7 @@ export function createPetRaidView(ctx) {
             <p class="pet-lead">STAGE ${run.stage} · ${esc(run.boss.name)} · ${sim.turns || sim.rounds.length}턴${run.win ? '' : ` · 보스 체력 ${sim.bossHp.toLocaleString()} 남음`}</p>
             <p class="raid-result-reward">${esc(line)}${reward && reward.levelUps ? ' · 레벨 업!' : ''}</p>
             ${quizzes.length ? `<p class="pet-note">OX 퀴즈 ${quizzes.length}번 중 ${quizzes.filter(Boolean).length}번 성공 ${quizzes.map((ok) => (ok ? '⭕' : '❌')).join('')}</p>` : ''}
-            ${reward && mineExtra && !ctx.free() ? `<p class="pet-note">펫 ${mineExtra}마리를 더 데려가서 ${esc(deps.bong(reward.fee || 0))}을 냈어요.</p>` : ''}
+            ${reward && mineExtra && !ctx.free() ? `<p class="pet-note">${esc(feeLine(reward, mineExtra))}</p>` : ''}
             <div class="raid-mvp">${top.map(([id, dmg], i) => `<span>${['🥇', '🥈', '🥉'][i]} ${esc(nameOf(id))} <b>${dmg.toLocaleString()}</b></span>`).join('')}</div>
             <button type="button" class="pet-btn is-main" data-p="raid-again">${leader ? '같은 팀으로 다시 모으기' : '확인'}</button>
         </div>`;
@@ -1067,7 +1079,8 @@ export function createPetRaidView(ctx) {
         const list = spareSlots().map(memberAt).filter(Boolean);
         if (!list.length && !mine.length) return '';
         const bossType = cfg.stages[p.stage - 1].type;
-        const fee = ctx.free() ? '' : ` · 한 마리에 ${deps.bong(cfg.extraFee)}`;
+        const perPet = feePerPet(p.stage);
+        const fee = ctx.free() ? '' : perPet > 0 ? ` · 한 마리에 ${deps.bong(perPet)}` : ' · 이 보스는 값을 안 내요';
         return `<p class="pet-sub">내 펫 더 데려가기 <em>(${cfg.extraMax}마리까지${fee})</em></p>
             <div class="raid-petpick">${list.map((m) => {
                 const on = mine.includes(m.species);
@@ -1077,7 +1090,7 @@ export function createPetRaidView(ctx) {
                     <b>${on ? '✓ ' : '＋ '}${esc(m.petName)}</b><i>전투력 ${m.power}${mult > 1 ? ' · 유리 ▲' : mult < 1 ? ' · 불리 ▼' : ''}</i>
                 </button>`;
             }).join('')}</div>
-            ${ctx.free() ? '' : `<p class="pet-note">봉은 출발할 때 내요${mine.length ? ` (지금 ${deps.bong(cfg.extraFee * mine.length)})` : ''}. 출발하지 않으면 내지 않아요. 더 데려간 펫은 경험치를 받지 않아요.</p>`}`;
+            ${ctx.free() ? '' : perPet > 0 ? `<p class="pet-note">봉은 출발할 때 내요${mine.length ? ` (지금 ${deps.bong(perPet * mine.length)})` : ''}. 출발하지 않으면 내지 않아요. 더 데려간 펫은 경험치를 받지 않아요.</p>` : '<p class="pet-note">보상을 다 받은 보스라 더 데려가도 펫 값은 내지 않아요. 더 데려간 펫은 경험치를 받지 않아요.</p>'}`;
     }
 
     function partyHtml(p, cfg) {
@@ -1101,7 +1114,7 @@ export function createPetRaidView(ctx) {
             ${waiting ? `<p class="pet-lead">${p.run && p.run.pending ? '전투 중이에요.' : '전투가 끝났어요. 방장이 다시 모으면 또 갈 수 있어요.'}</p>`
                 : `<p class="pet-lead">${people >= cfg.minParty ? `모두 「준비」를 누르면 바로 출발해요! (${readyCount}/${people}명 준비)` : `${cfg.minParty}명이 모여야 출발할 수 있어요. 친구를 기다려요! (${readyCount}/${people}명 준비)`}</p>
                     <p class="raid-clock" data-raid-clock hidden></p>
-                    ${maxed().includes(p.stage) ? `<p class="pet-note is-warn">이 보스는 ${cfg.maxClears}번을 다 이겨서 나는 보상이 없어요. 친구들을 도와 함께 싸울 수 있어요!</p>` : ''}
+                    ${maxed().includes(p.stage) ? `<p class="pet-note is-warn">이 보스는 ${cfg.maxClears}번을 다 이겨서 봉 보상이 없어요. 더 데려가는 펫 값도 안 내요. 친구들을 도와 함께 싸울 수 있어요!</p>` : ''}
                     <button type="button" class="pet-btn ${iAmReady ? '' : 'is-main'}" data-p="raid-ready">${iAmReady ? '준비 취소' : '⚔️ 준비!'}</button>`}
             ${leader && waiting && !(p.run && p.run.pending) ? '<button type="button" class="pet-btn is-main" data-p="raid-again">같은 팀으로 다시 모으기</button>' : ''}
             <button type="button" class="pet-link" data-p="raid-leave">${leader ? '방 없애기' : '팀에서 나가기'}</button>
@@ -1140,7 +1153,7 @@ export function createPetRaidView(ctx) {
             ${bossCard(sel, cfg)}
             <p class="pet-note">오늘 반복 보상 ${Math.min(day, cfg.dailyRewards)} / ${cfg.dailyRewards}번 받음 · 첫 클리어 보상(이번 시즌 ${paidCount}/${RAID_STAGE_COUNT}개 받음)은 따로 받아요. 방은 내가 깬 다음 스테이지까지 만들 수 있고, 친구 방에는 어느 스테이지든 참가할 수 있어요.</p>
             ${petPickHtml(cfg.stages[sel - 1].type)}
-            ${m && maxedList.includes(sel) ? `<p class="pet-note is-warn">STAGE ${sel} 보스는 ${cfg.maxClears}번을 다 이겨서 이제 보상(봉·경험치)이 없어요. 친구들과 함께 도전은 계속할 수 있어요!</p>` : ''}
+            ${m && maxedList.includes(sel) ? `<p class="pet-note is-warn">STAGE ${sel} 보스는 ${cfg.maxClears}번을 다 이겨서 이제 봉 보상이 없어요. 친구들과 함께 도전은 계속할 수 있어요!</p>` : ''}
             ${m ? `<button type="button" class="pet-btn is-main" data-p="raid-create">🚩 STAGE ${sel} 탐험 방 만들기</button>`
                 : `<p class="pet-lead is-warn">${esc(raidErrorText('no_pet'))}</p>`}
         </div>

@@ -237,6 +237,16 @@ export function raidClearCount(progressRaw, settings, stage, today = '') {
     return Math.max(p.wins[String(s)] || 0, week === 'pre' && p.paid.includes(s) ? 1 : 0);
 }
 
+/**
+ * 이 스테이지에서 더 데려가는 펫 한 마리의 값(봉). 이번 주 보상을 다 받은 보스(maxClears)는 봉이 나올 수 없어서 0이에요.
+ * (정산 claimRaidReward의 면제 조건과 같아요. 화면 안내와 봉 부족 검사에 써요.)
+ */
+export function raidExtraFeeFor(progressRaw, settings, stage, today = '') {
+    const cfg = sanitizeRaidSettings(settings);
+    if (cfg.maxClears && raidClearCount(progressRaw, cfg, stage, today) >= cfg.maxClears) return 0;
+    return int(cfg.extraFee, 0, 100);
+}
+
 /** 이번 주 보상을 다 받은 스테이지 목록(제한이 0이면 빈 목록) */
 export function raidMaxedStages(progressRaw, settings = null, today = '') {
     const cfg = sanitizeRaidSettings(settings);
@@ -845,7 +855,7 @@ export function reopenRaidParty(partyRaw, { id, now = 0 } = {}) {
  * - fee: 더 데려간 내 펫 값(한 마리에 run.extraFee 봉). 이기든 지든 출발했으면 내요.
  *   단, 이 전투로 나에게 봉 보상이 나올 수 없을 때(하루 보상 횟수를 다 씀, 같은 보스 보상 끝)는 받지 않아요.
  * - 퀴즈를 기다리는 전투(pending)는 아직 받을 수 없어요.
- * @returns {{ ok, error, bong, exp, first, limited, fee, progress }}
+ * @returns {{ ok, error, bong, exp, first, limited, fee, feeWaive, progress }} — feeWaive: 값을 안 받은 까닭('boss' 보스 보상 끝, 'day' 하루 횟수 끝, 없으면 '')
  */
 export function claimRaidReward(progressRaw, run, { id, today = '', settings = null } = {}) {
     const progress = sanitizeRaidProgress(progressRaw);
@@ -865,10 +875,13 @@ export function claimRaidReward(progressRaw, run, { id, today = '', settings = n
     const next = { ...progress, day, dayRewards, claimed: progress.claimed.concat(run.id).slice(-30), season: cfg.rewardSeason, paid: paidNow.slice(), wins: winsNow, winsWeek: week };
     // 하루 보상 횟수를 다 쓰면 봉도 경험치도 더 주지 않아요(도전은 계속 할 수 있어요).
     const used = dayRewards >= cfg.dailyRewards;
-    if (!run.win) return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee: used ? 0 : fee, progress: next };
-    // 같은 보스는 maxClears 번까지만 이길 수 있어요. 그 뒤에 이긴 전투는 보상이 없어요(방·준비에서 먼저 막아요).
+    // 같은 보스를 이번 주에 이미 다 이겼으면, 이겨도 져도 봉 보상은 없어요.
     const before = raidClearCount(progress, cfg, run.stage, day);
-    if (cfg.maxClears && before >= cfg.maxClears) return { ok: true, error: '', bong: 0, exp: 0, first: false, limited: false, maxed: true, fee: 0, progress: next };
+    const bossMaxed = !!(cfg.maxClears && before >= cfg.maxClears);
+    // 봉이 나올 수 없는 패배(하루 횟수 끝, 보스 보상 끝)는 더 데려간 펫 값도 받지 않아요.
+    if (!run.win) return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee: (used || bossMaxed) ? 0 : fee, feeWaive: bossMaxed ? 'boss' : used ? 'day' : '', progress: next };
+    // 같은 보스는 maxClears 번까지만 이길 수 있어요. 그 뒤에 이긴 전투는 보상이 없어요(방·준비에서 먼저 막아요).
+    if (bossMaxed) return { ok: true, error: '', bong: 0, exp: 0, first: false, limited: false, maxed: true, fee: 0, feeWaive: 'boss', progress: next };
     next.wins = { ...winsNow, [String(run.stage)]: before + 1 };
     const first = !paidNow.includes(run.stage);
     let bong = 0;
@@ -887,7 +900,7 @@ export function claimRaidReward(progressRaw, run, { id, today = '', settings = n
             limited = true;
         }
     }
-    return { ok: true, error: '', bong, exp: limited ? 0 : run.stage * 4, first, limited, fee: limited ? 0 : fee, progress: next };
+    return { ok: true, error: '', bong, exp: limited ? 0 : run.stage * 4, first, limited, fee: limited ? 0 : fee, feeWaive: limited ? 'day' : '', progress: next };
 }
 
 export const RAID_ERROR_TEXT = Object.freeze({

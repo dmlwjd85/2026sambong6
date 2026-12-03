@@ -46,6 +46,10 @@ describe('경제활동 리포트', () => {
         assert.equal(classifyBongLog({ reason: '부동산 구매' }), 'investing');
         assert.equal(classifyBongLog({ reason: '방패 구매' }), 'spending');
         assert.equal(classifyBongLog({ reason: '퀘스트 완료: 청소' }), 'income');
+        assert.equal(classifyBongLog({ source: 'groupBuyContribute', reason: '공동구매 참여: 체육시간' }), 'spending');
+        assert.equal(classifyBongLog({ source: 'groupBuyRefund', reason: '공동구매 환불: 체육시간' }), 'refund');
+        assert.equal(classifyBongLog({ source: 'plazaReward', reason: '광장: 마스터 지급', delta: 5 }), 'income');
+        assert.equal(classifyBongLog({ source: 'plazaReward', reason: '광장: 마스터 차감', delta: -3 }), 'other');
         assert.equal(classifyBongLog({ reason: '저장' }), 'other');
         assert.equal(classifyBongLog(null), 'other');
     });

@@ -1298,6 +1298,43 @@ describe('firestore rules: admins 허용목록', { skip: emulatorOn ? false : 'F
         await assertFails(setDoc(doc(guest, `${entries}/8`), { ...first, name: '여덟' }));
     });
 
+    it('공동구매 입금: 학생 봉·봉 기록과 모금 문서를 한 트랜잭션으로 쓸 수 있다', async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'artifacts/class1/public/data/students/student_4'), {
+                pin: '4444', xp: 8, bong: 40, bongChangeLog: [],
+            });
+        });
+        const db = anon().firestore();
+        const student = doc(db, 'artifacts/class1/public/data/students/student_4');
+        const pool = doc(db, 'artifacts/class1/public/data/shopGroupBuy/s4');
+        await assertSucceeds(runTransaction(db, async (tx) => {
+            const s = await tx.get(student);
+            const before = Number(s.data().bong) || 0;
+            tx.set(student, {
+                bong: before - 10,
+                bongChangeLog: [{
+                    reason: '공동구매 참여: 체육시간',
+                    before,
+                    after: before - 10,
+                    delta: -10,
+                    source: 'groupBuyContribute',
+                    at: Date.now(),
+                }],
+            }, { merge: true });
+            tx.set(pool, {
+                contributions: { '4': 10 },
+                updatedAt: Date.now(),
+                lastContributeStudentId: '4',
+                lastContributeAmount: 10,
+            });
+        }));
+        assert.equal((await getDoc(student)).data().bong, 30);
+        assert.equal((await getDoc(pool)).data().contributions['4'], 10);
+        assert.equal((await getDoc(student)).data().bongChangeLog[0].source, 'groupBuyContribute');
+        const guest = testEnv.unauthenticatedContext().firestore();
+        await assertFails(setDoc(doc(guest, 'artifacts/class1/public/data/shopGroupBuy/s4'), { contributions: { '4': 99 } }));
+    });
+
     it('OX 무제한 도전: 랭킹 공개 설정은 정해진 값만, 고정 답(frozen)은 지금 문제 칸을 공개할 때만 더한다', async () => {
         const db = anon().firestore();
         const settings = doc(db, 'artifacts/class1/public/data/oxQuizBank/challengeBoard');

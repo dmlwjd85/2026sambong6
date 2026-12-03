@@ -462,9 +462,29 @@ import {
     yahooChartUrl,
 } from './lib/stockMarket.js';
 import {
+    buildSanitizedContributionsMap,
+    calcShopGroupBuyRefund,
     canSettleShopGroupBuy,
+    parsePositiveIntAmount,
+    remainingGroupBuyAmount,
+    shopGroupBuyPoolPayload,
     shopGroupBuySettleExtra,
+    studentBongLogPatch,
+    sumShopPoolContributions,
+    toNaturalContribution as toNaturalShopContribution,
 } from './lib/shopGroupBuy.js';
+import {
+    commitShopGroupBuyContribute,
+    commitShopGroupBuyPayout,
+    commitShopGroupBuyRefund,
+    commitShopGroupBuyReset,
+    commitShopGroupBuySettle,
+} from './lib/shopGroupBuyCommit.js';
+import {
+    BONG_LOG_SOURCE,
+    createOnceGuard,
+    plazaBongReason,
+} from './lib/bongLedger.js';
 import {
     describeShopDiscountSaveError,
     formatKstDateInput,
@@ -1434,7 +1454,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.18';
+        const APP_VERSION = 'v2.19';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -8301,6 +8321,32 @@ ${subjectLine}
                     payload.xp = shielded.xp;
                 }
                 payload.xpChangeLog = arrayUnion(buildXpChangeLogEntry('마스터 직접 XP 수정', beforeXp, payload.xp, { actor: window.playerState?.isGM ? 'gm' : 'admin' }));
+            } else {
+                const live = await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(ref);
+                    const data = snap.exists() ? (snap.data() || {}) : (stu || {});
+                    const after = normalizeBongValue(val);
+                    const patch = studentBongLogPatch(
+                        data,
+                        after,
+                        plazaBongReason('edit', after - Math.floor(Number(data.bong) || 0)),
+                        { source: BONG_LOG_SOURCE.plazaEditStat },
+                    );
+                    tx.set(ref, { bong: patch.bong, bongChangeLog: patch.bongChangeLog }, { merge: true });
+                    return { data, patch };
+                });
+                payload.bong = live.patch.bong;
+                payload.bongChangeLog = live.patch.bongChangeLog;
+                stu = { ...live.data, ...payload };
+                mergeStudentDocIntoPlazaCache(sid, { ...(stu || {}), ...payload });
+                if (typeof redrawPlazaGrantsUi === 'function') redrawPlazaGrantsUi();
+                if (window.allStudentsData && window.allStudentsData.length) {
+                    const row = window.allStudentsData.find((s) => String(s.id) === sid);
+                    if (row) row.bong = payload.bong;
+                }
+                if (window.renderAdminTable && window.allStudentsData) window.renderAdminTable(window.allStudentsData);
+                syncOwnBongLedger(sid, payload.bong, payload.bongChangeLog);
+                return;
             }
             await setDoc(ref, payload, { merge: true });
             mergeStudentDocIntoPlazaCache(sid, { ...(stu || {}), ...payload });
@@ -28999,6 +29045,16 @@ ${subjectLine}
                                 Number(dataToSave.bong) > serverBong + maxBongRise + 0.0001
                             ) {
                                 dataToSave.bong = normalizeBongValue(serverBong + maxBongRise);
+                            } else if (
+                                maxBongRise <= 0 &&
+                                opts.operationLabel === '저장' &&
+                                Number.isFinite(serverBong) &&
+                                Number.isFinite(Number(dataToSave.bong)) &&
+                                Number(dataToSave.bong) > serverBong + 0.0001
+                            ) {
+                                // 공동구매·광장처럼 전용 트랜잭션이 이미 서버 봉을 바꿨을 때,
+                                // 낡은 화면 봉으로 되살리지 않습니다. 올릴 때는 maxBongIncrease를 씁니다.
+                                dataToSave.bong = normalizeBongValue(serverBong);
                             }
                             // 펫 저장: 봉은 서버 봉에 이번에 낸 값·받은 값(petBongDelta)만 더해요.
                             // 화면 봉이 그 사이 서버 값으로 바뀌었어도(모아서 저장하는 15초 동안) 값을 빠뜨리거나 두 번 내지 않아요.
@@ -30221,38 +30277,7 @@ ${subjectLine}
             }
         };
 
-        /** 공동구매 입금액은 화면·계산 모두 자연수로 취급 */
-        function toNaturalShopContribution(value) {
-            const n = Number(value);
-            if (!Number.isFinite(n) || n <= 0) return 0;
-            return Math.max(1, Math.round(n));
-        }
-
-        /** 공동구매 환불은 10% 차감 후 소수점 아래를 버림으로 통일 */
-        function calcShopGroupBuyRefund(contribution) {
-            const amt = toNaturalShopContribution(contribution);
-            return Math.floor(amt * 0.9);
-        }
-
-        /** 학번 키 중복·공백을 합쳐 모금 맵을 정규화 (환불 후 잔액이 남는 버그 방지) */
-        function buildSanitizedContributionsMap(raw) {
-            const source = raw && typeof raw === 'object' ? raw : {};
-            const merged = {};
-            Object.keys(source).forEach((k) => {
-                const sid = String(k).trim();
-                if (!sid || sid === 'gm' || sid === 'gm_a') return;
-                const amt = toNaturalShopContribution(source[k]);
-                if (amt <= 0) return;
-                merged[sid] = (merged[sid] || 0) + amt;
-            });
-            return merged;
-        }
-
-        /** 공동구매 풀 contributions 합계 */
-        function sumShopPoolContributions(poolData) {
-            const merged = buildSanitizedContributionsMap(poolData && poolData.contributions);
-            return Object.keys(merged).reduce((s, k) => s + merged[k], 0);
-        }
+        /** 공동구매 입금액은 shopGroupBuy.toNaturalContribution 과 동일(자연수) */
 
         /** onSnapshot 수신 시 로컬 모금 캐시 갱신 */
         function applyShopGroupBuyPoolsSnapshot(snap) {
@@ -30284,16 +30309,32 @@ ${subjectLine}
          * merge:true는 map 필드가 기대와 다르게 남는 경우가 있어, 환불 시 contributions 전체 교체에 사용합니다.
          */
         function writeShopGroupBuyPoolInTransaction(transaction, poolRef, poolSnap, contributions, extra = {}) {
-            const base = poolSnap.exists() ? { ...(poolSnap.data() || {}) } : {};
-            const merged = buildSanitizedContributionsMap(contributions);
-            transaction.set(poolRef, {
-                ...base,
-                ...extra,
-                contributions: merged,
-                updatedAt: Date.now(),
-            });
-            return merged;
+            const payload = shopGroupBuyPoolPayload(
+                poolSnap.exists() ? poolSnap.data() : {},
+                contributions,
+                extra,
+            );
+            transaction.set(poolRef, payload);
+            return payload.contributions;
         }
+
+        function studentRefById(studentId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'students', 'student_' + String(studentId).trim());
+        }
+
+        function syncOwnBongLedger(studentId, nextBong, bongLogs) {
+            const me = String(localStorage.getItem('sambong_student_id') || '');
+            if (!window.playerState || window.playerState.isGuest) return;
+            if (me && String(studentId) !== me) return;
+            if (nextBong != null) window.playerState.bong = normalizeBongValue(nextBong);
+            if (Array.isArray(bongLogs)) window.playerState.bongChangeLog = bongLogs;
+        }
+
+        const shopGbContributeGuard = createOnceGuard();
+        const shopGbRefundGuard = createOnceGuard();
+        const shopGbExecuteGuard = createOnceGuard();
+        const shopGbResetGuard = createOnceGuard();
+        const shopGbSettleGuard = createOnceGuard();
 
         /** 환불 직후 서버에서 모금 풀을 다시 읽어 로컬 캐시·UI와 맞춤 */
         async function refreshShopGroupBuyPoolFromServer(shopId) {
@@ -30358,49 +30399,30 @@ ${subjectLine}
             }
         }
 
-        /** 공동구매 입금 환불: 삼봉 지급 + 모금 contributions에서 확실히 차감 */
+        /** 공동구매 입금 환불: 삼봉 지급 + 모금 contributions에서 확실히 차감 + 봉 기록 */
         async function executeShopGroupBuyRefund(shopId, studentId, rawAmount) {
             const canonId = String(studentId).trim();
             if (!shopId || !canonId || !db) throw new Error('invalid');
-            if (!Number.isInteger(rawAmount) || rawAmount <= 0) throw new Error('invalid_amount');
+            if (!parsePositiveIntAmount(rawAmount)) throw new Error('invalid_amount');
 
+            const shop = getShopItemById(shopId);
             const poolRef = doc(db, 'artifacts', appId, 'public', 'data', 'shopGroupBuy', shopId);
-            const stuRef = doc(db, 'artifacts', appId, 'public', 'data', 'students', 'student_' + canonId);
-            const refund = calcShopGroupBuyRefund(rawAmount);
-            let savedContributions = null;
+            const stuRef = studentRefById(canonId);
+            const result = await runTransaction(db, async (transaction) => commitShopGroupBuyRefund(transaction, {
+                poolRef,
+                stuRef,
+                studentId: canonId,
+                amount: rawAmount,
+                shopName: shop ? shop.name : shopId,
+            }));
 
-            await runTransaction(db, async (transaction) => {
-                const poolSnap = await transaction.get(poolRef);
-                const merged = buildSanitizedContributionsMap(
-                    poolSnap.exists() ? poolSnap.data().contributions : {}
-                );
-                const serverCurrent = merged[canonId] || 0;
-                if (serverCurrent <= 0) throw new Error('no_refund');
-                if (rawAmount > serverCurrent) throw new Error('too_much');
-
-                const left = serverCurrent - rawAmount;
-                if (left > 0) merged[canonId] = left;
-                else delete merged[canonId];
-
-                if (refund > 0) {
-                    const stuSnap = await transaction.get(stuRef);
-                    if (!stuSnap.exists()) throw new Error('no_student');
-                    transaction.set(stuRef, { bong: increment(refund) }, { merge: true });
-                }
-
-                savedContributions = writeShopGroupBuyPoolInTransaction(transaction, poolRef, poolSnap, merged, {
-                    lastRefundAt: Date.now(),
-                    lastRefundStudentId: canonId,
-                    lastRefundAmount: rawAmount,
-                });
-            });
-
-            applyShopGroupBuyPoolLocal(shopId, savedContributions || {});
+            syncOwnBongLedger(canonId, result.nextBalance, result.bongLogs);
+            applyShopGroupBuyPoolLocal(shopId, result.contributions || {});
             await refreshShopGroupBuyPoolFromServer(shopId);
             if (window._groupBuyModalShopId === shopId && typeof window.renderShopGroupBuyModalContent === 'function') {
                 window.renderShopGroupBuyModalContent(shopId);
             }
-            return { refund, canonId, rawAmount, contributions: savedContributions };
+            return result;
         }
 
         /** 랜덤박스 당첨 총액을 출자 비율로 분배(마지막 인원에게 반올림 오차 보정) */
@@ -30424,22 +30446,15 @@ ${subjectLine}
             return out;
         }
 
-        /** 공동구매 랜덤박스: 한 번 굴리고 당첨 삼봉을 출자 비율로 학생 문서에 분배 */
-        async function distributeGroupBuyRandomBox(savedContribs, target) {
-            const result = Math.floor(Math.random() * 11) * 10;
-            const shares = splitBongProportionally(result, savedContribs);
-
-            if (result > 0 && Object.keys(shares).length > 0) {
-                const batch = writeBatch(db);
-                Object.keys(shares).forEach((sid) => {
-                    const amt = shares[sid];
-                    if (!amt || amt <= 0) return;
-                    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'students', 'student_' + sid);
-                    batch.set(ref, { bong: increment(amt) }, { merge: true });
-                });
-                await batch.commit();
+        /** 공동구매 랜덤박스 결과 안내(지급은 execute 트랜잭션에서 이미 끝남) */
+        async function presentGroupBuyRandomBox(shares, result, target) {
+            const myId = localStorage.getItem('sambong_student_id');
+            if (myId && shares && shares[myId] != null) {
+                const mine = Math.floor(Number(shares[myId]) || 0);
+                if (mine > 0 && window.playerState && !window.playerState.isGuest) {
+                    window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) + mine);
+                }
             }
-
             await refreshStudentsCacheFromServer();
             updateUI();
             playSfx('bong', result >= 50);
@@ -30457,7 +30472,6 @@ ${subjectLine}
                     return `${nm}: +${formatBongAmount(v)}`;
                 })
                 .join('\n');
-            const myId = localStorage.getItem('sambong_student_id');
             const mine = myId && shares[myId] != null ? `\n\n내 지분: +${formatBongAmount(shares[myId])}` : '';
             const profit = result - target;
             let tail = '';
@@ -30708,7 +30722,7 @@ ${subjectLine}
             if (id === LOTTO_SHOP_ID) return await window.buyLottoTicket();
 
             if (id === 'item_random') {
-                // 공동구매 랜덤박스는 executeShopGroupBuy → distributeGroupBuyRandomBox에서만 처리(출자 비율 분배)
+                // 공동구매 랜덤박스는 executeShopGroupBuy → 같은 트랜잭션 분배에서만 처리(출자 비율)
                 if (groupEx) return;
 
                 if (!canShopItemBePurchasedToday(window.playerState, id)) {
@@ -31397,6 +31411,11 @@ ${subjectLine}
                     : '';
             }
             window.renderShopGroupBuyModalContent(shopId);
+            // 현황 모달이 z-index가 더 높아 입금 창을 가리지 않게 닫습니다.
+            const overview = document.getElementById('shopGroupBuyStudentOverviewModal');
+            if (overview) overview.classList.add('hidden');
+            const adminModal = document.getElementById('shopGroupBuyAdminModal');
+            if (adminModal) adminModal.classList.add('hidden');
             const modal = document.getElementById('shopGroupBuyModal');
             if (modal) modal.classList.remove('hidden');
         };
@@ -31588,78 +31607,73 @@ ${subjectLine}
         };
 
         window.contributeShopGroupBuy = async function () {
-            const shopId = window._groupBuyModalShopId;
-            if (!shopId || !db || !currentStudentDocRef) return;
-            if (window.playerState.isGuest || window.playerState.isAdmin) return;
-            const myId = localStorage.getItem('sambong_student_id');
-            if (!myId || myId === 'gm' || myId === 'gm_a') return;
-
-            const target = getEffectiveShopPrice(shopId);
-            if (target <= 0) return await window.customAlert('이 상품은 공동구매 대상이 아니에요.');
-
-            const input = document.getElementById('gbContributeAmount');
-            const raw = input ? input.value : '';
-            const amount = Number(raw);
-            if (!Number.isInteger(amount) || amount <= 0) return await window.customAlert('공동구매 입금액은 1 이상의 자연수로 입력해 주세요.');
-
-            const poolRef = doc(db, 'artifacts', appId, 'public', 'data', 'shopGroupBuy', shopId);
-            const stuRef = currentStudentDocRef;
-
+            if (!shopGbContributeGuard.tryEnter()) return;
+            const contribBtn = document.getElementById('gbContributeBtn');
+            if (contribBtn) contribBtn.disabled = true;
             try {
+                const shopId = window._groupBuyModalShopId;
+                if (!shopId || !db || !currentStudentDocRef) return;
+                if (window.playerState.isGuest || window.playerState.isAdmin) return;
+                const myId = localStorage.getItem('sambong_student_id');
+                if (!myId || myId === 'gm' || myId === 'gm_a') return;
+
+                const target = getEffectiveShopPrice(shopId);
+                if (target <= 0) return await window.customAlert('이 상품은 공동구매 대상이 아니에요.');
+
+                const input = document.getElementById('gbContributeAmount');
+                const amount = parsePositiveIntAmount(input ? input.value : '');
+                if (!amount) return await window.customAlert('공동구매 입금액은 1 이상의 자연수로 입력해 주세요.');
+
+                const shop = getShopItemById(shopId);
+                const poolRef = doc(db, 'artifacts', appId, 'public', 'data', 'shopGroupBuy', shopId);
+                const stuRef = currentStudentDocRef;
+
                 const authOk = await ensureAnonAuthReady();
                 if (!authOk) return await window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
 
-                let savedContributions = null;
-                await runTransaction(db, async (transaction) => {
-                    const poolSnap = await transaction.get(poolRef);
-                    const stuSnap = await transaction.get(stuRef);
-                    if (!stuSnap.exists()) throw new Error('no_student');
-                    const stu = stuSnap.data() || {};
-                    const bal = normalizeBongValue(Number(stu.bong) || 0);
-                    const integerBalance = Math.floor(bal);
-
-                    const poolData = poolSnap.exists() ? poolSnap.data() : {};
-                    const contributions = buildSanitizedContributionsMap(poolData.contributions);
-                    const currentSum = Object.keys(contributions).reduce((s, k) => s + contributions[k], 0);
-                    const remaining = Math.max(0, normalizeBongValue(target - currentSum));
-                    if (remaining <= 0) throw new Error('full');
-                    const integerRemaining = Math.max(0, Math.ceil(remaining));
-
-                    const pay = Math.min(amount, integerRemaining, integerBalance);
-                    if (pay <= 0) throw new Error('no_pay');
-
-                    const canonId = String(myId).trim();
-                    contributions[canonId] = (contributions[canonId] || 0) + pay;
-
-                    transaction.set(
+                let result = null;
+                try {
+                    result = await runTransaction(db, async (transaction) => commitShopGroupBuyContribute(transaction, {
+                        poolRef,
                         stuRef,
-                        { bong: normalizeBongValue(bal - pay) },
-                        { merge: true }
-                    );
-                    savedContributions = writeShopGroupBuyPoolInTransaction(transaction, poolRef, poolSnap, contributions, {
-                        lastContributeStudentId: canonId,
-                        lastContributeAmount: pay,
-                    });
-                });
+                        studentId: myId,
+                        amount,
+                        target,
+                        shopName: shop ? shop.name : shopId,
+                    }));
+                } catch (e) {
+                    const code = e && e.message ? String(e.message) : String(e);
+                    if (code === 'full') return await window.customAlert('이미 목표 금액이 모였어요. 구매 실행을 눌러 주세요.');
+                    if (code === 'balance') return await window.customAlert(`잔액이 부족해요. 지금 지갑으로는 ${amount}${getCurrencyUnit()}를 넣을 수 없어요.`);
+                    if (code === 'remaining') {
+                        const pool = (window.shopGroupBuyPools && window.shopGroupBuyPools[shopId]) || {};
+                        const left = remainingGroupBuyAmount(target, pool.contributions);
+                        return await window.customAlert(`남은 목표 금액(${formatBongAmount(left)})보다 많이 넣을 수 없어요. 금액을 줄여 주세요.`);
+                    }
+                    if (code === 'invalid') return await window.customAlert('공동구매 입금액은 1 이상의 자연수로 입력해 주세요.');
+                    if (code === 'no_student') return await window.customAlert('학생 정보를 찾을 수 없어요.');
+                    console.error('contributeShopGroupBuy', e);
+                    return await window.customAlert('입금 처리 중 오류: ' + code);
+                }
 
-                applyShopGroupBuyPoolLocal(shopId, savedContributions || {});
-                await refreshShopGroupBuyPoolFromServer(shopId);
+                syncOwnBongLedger(myId, result.nextBalance, result.bongLogs);
+                applyShopGroupBuyPoolLocal(shopId, result.contributions || {});
                 if (input) input.value = '';
                 window.renderShopGroupBuyModalContent(shopId);
-                await window.customAlert('입금이 반영되었습니다.');
+                updateUI();
+                await window.customAlert(`입금이 반영되었습니다. ${formatBongAmount(result.pay)}가 지갑에서 빠지고 모금에 더해졌어요.`);
+                await refreshShopGroupBuyPoolFromServer(shopId);
                 await refreshStudentsCacheFromServer();
                 updateUI();
-            } catch (e) {
-                const code = e && e.message ? String(e.message) : String(e);
-                if (code === 'full') return await window.customAlert('이미 목표 금액이 모였어요. 구매 실행을 눌러 주세요.');
-                if (code === 'no_pay') return await window.customAlert('입금 가능한 자연수 금액이 없어요. (잔액·남은 목표 금액을 확인해 주세요.)');
-                if (code === 'no_student') return await window.customAlert('학생 정보를 찾을 수 없어요.');
-                console.error('contributeShopGroupBuy', e);
-                await window.customAlert('입금 처리 중 오류: ' + code);
+            } finally {
+                if (contribBtn) contribBtn.disabled = false;
+                shopGbContributeGuard.leave();
             }
         };
 
         window.refundMyShopGroupBuy = async function () {
+            if (!shopGbRefundGuard.tryEnter()) return;
+            try {
             const shopId = window._groupBuyModalShopId;
             if (!shopId || !db || !currentStudentDocRef) return;
             if (window.playerState.isGuest || window.playerState.isAdmin) {
@@ -31677,8 +31691,8 @@ ${subjectLine}
 
             const input = document.getElementById('gbRefundAmount');
             const rawStr = input && String(input.value).trim() !== '' ? input.value : String(current);
-            const rawAmount = Number(rawStr);
-            if (!Number.isInteger(rawAmount) || rawAmount <= 0) {
+            const rawAmount = parsePositiveIntAmount(rawStr);
+            if (!rawAmount) {
                 return await window.customAlert('환불할 입금액은 1 이상의 자연수로 입력해 주세요.');
             }
             if (rawAmount > current) {
@@ -31719,6 +31733,9 @@ ${subjectLine}
                 console.error('refundMyShopGroupBuy', e);
                 await window.customAlert('환불 처리 중 오류: ' + code);
             }
+            } finally {
+                shopGbRefundGuard.leave();
+            }
         };
 
         /**
@@ -31731,25 +31748,12 @@ ${subjectLine}
             let total = 0;
             let savedContributions = null;
             try {
-                await runTransaction(db, async (transaction) => {
-                    const poolSnap = await transaction.get(poolRef);
-                    const poolData = poolSnap.exists() ? poolSnap.data() || {} : {};
-                    const merged = buildSanitizedContributionsMap(poolData.contributions);
-                    total = Object.keys(merged).reduce((s, k) => s + merged[k], 0);
-                    const gate = canSettleShopGroupBuy(total);
-                    if (!gate.ok) throw new Error('empty');
-                    savedContributions = writeShopGroupBuyPoolInTransaction(
-                        transaction,
-                        poolRef,
-                        poolSnap,
-                        {},
-                        shopGroupBuySettleExtra(Date.now(), gate.total, {
-                            note: extra.note,
-                            actor: extra.actor,
-                            contributions: merged,
-                        })
-                    );
-                });
+                const settled = await runTransaction(db, async (transaction) => commitShopGroupBuySettle(transaction, {
+                    poolRef,
+                    extra,
+                }));
+                total = settled.total;
+                savedContributions = settled.contributions;
             } catch (e) {
                 const code = e && e.message ? String(e.message) : String(e);
                 if (code === 'empty') return { ok: false, reason: 'empty', total: 0 };
@@ -31764,6 +31768,8 @@ ${subjectLine}
         }
 
         window.resetShopGroupBuyAdmin = async function (shopId) {
+            if (!shopGbResetGuard.tryEnter()) return;
+            try {
             if (!window.playerState || !window.playerState.isGM) return await window.customAlert(`${getMasterDisplayName()}만 초기화할 수 있습니다.`);
             if (!shopId || !db) return;
             const shop = getShopItemById(shopId);
@@ -31783,36 +31789,29 @@ ${subjectLine}
             try {
                 const authOk = await ensureAnonAuthReady();
                 if (!authOk) return await window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
-                const poolSnap = await getDocFromServer(poolRef);
-                const poolBase = poolSnap.exists() ? poolSnap.data() || {} : {};
-                const batch = writeBatch(db);
-                Object.keys(mergedContribs).forEach((sid) => {
-                    const refund = calcShopGroupBuyRefund(mergedContribs[sid]);
-                    if (refund <= 0) return;
-                    batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', 'student_' + sid), { bong: increment(refund) }, { merge: true });
-                });
-                batch.set(poolRef, {
-                    ...poolBase,
-                    contributions: {},
-                    updatedAt: Date.now(),
-                    lastResetAt: Date.now(),
-                    lastResetRefundTotal: refundTotal,
-                    lastResetOriginalTotal: total,
-                });
-                await batch.commit();
+                const resetResult = await runTransaction(db, async (transaction) => commitShopGroupBuyReset(transaction, {
+                    poolRef,
+                    studentRefOf: studentRefById,
+                    shopName: shop ? shop.name : shopId,
+                }));
                 applyShopGroupBuyPoolLocal(shopId, {});
                 await refreshShopGroupBuyPoolFromServer(shopId);
                 await refreshStudentsCacheFromServer();
                 window.renderShopGroupBuyAdminModal();
                 if (window._groupBuyModalShopId === shopId) window.renderShopGroupBuyModalContent(shopId);
-                await window.customAlert('공동구매가 초기화되고 환불 처리되었습니다.');
+                await window.customAlert(`공동구매가 초기화되고 환불 처리되었습니다.\n환불 합계 ${formatBongAmount(resetResult.refundTotal)} (원래 모금 ${formatBongAmount(resetResult.originalTotal)})`);
             } catch (e) {
                 console.error('resetShopGroupBuyAdmin', e);
                 await window.customAlert('초기화 실패: ' + (e && e.message ? e.message : String(e)));
             }
+            } finally {
+                shopGbResetGuard.leave();
+            }
         };
 
         window.settleShopGroupBuyAdmin = async function (shopId) {
+            if (!shopGbSettleGuard.tryEnter()) return;
+            try {
             if (!window.playerState || !window.playerState.isGM) {
                 return await window.customAlert(`${getMasterDisplayName()}만 구매처리할 수 있습니다.`);
             }
@@ -31850,6 +31849,9 @@ ${subjectLine}
                 console.error('settleShopGroupBuyAdmin', e);
                 await window.customAlert('구매처리 실패: ' + (e && e.message ? e.message : String(e)));
             }
+            } finally {
+                shopGbSettleGuard.leave();
+            }
         };
 
         window.refundShopGroupBuyStudentAdmin = async function (shopId, studentId) {
@@ -31857,8 +31859,8 @@ ${subjectLine}
             if (!shopId || !studentId || !db) return;
             const canonId = String(studentId).trim();
             const input = document.getElementById(`gb_admin_refund_${shopId}_${studentId}`);
-            const rawAmount = Number(input ? input.value : 0);
-            if (!Number.isInteger(rawAmount) || rawAmount <= 0) return await window.customAlert('환불할 입금액은 1 이상의 자연수로 입력해 주세요.');
+            const rawAmount = parsePositiveIntAmount(input ? input.value : 0);
+            if (!rawAmount) return await window.customAlert('환불할 입금액은 1 이상의 자연수로 입력해 주세요.');
             const pool = (window.shopGroupBuyPools && window.shopGroupBuyPools[shopId]) || {};
             const merged = buildSanitizedContributionsMap(pool.contributions);
             const current = merged[canonId] || 0;
@@ -31898,6 +31900,8 @@ ${subjectLine}
         };
 
         window.executeShopGroupBuy = async function () {
+            if (!shopGbExecuteGuard.tryEnter()) return;
+            try {
             const shopId = window._groupBuyModalShopId;
             if (!shopId || !db) return;
             if (window.playerState.isGuest || window.playerState.isAdmin) return;
@@ -31919,6 +31923,8 @@ ${subjectLine}
 
             const poolRef = doc(db, 'artifacts', appId, 'public', 'data', 'shopGroupBuy', shopId);
             let savedContribs = null;
+            const resultRoll = shopId === 'item_random' ? Math.floor(Math.random() * 11) * 10 : 0;
+            let shares = {};
 
             try {
                 const authOk = await ensureAnonAuthReady();
@@ -31927,29 +31933,31 @@ ${subjectLine}
                 await runTransaction(db, async (transaction) => {
                     const poolSnap = await transaction.get(poolRef);
                     if (!poolSnap.exists()) throw new Error('no_pool');
-                    const d = poolSnap.data() || {};
-                    const contributions = d.contributions && typeof d.contributions === 'object' ? d.contributions : {};
-                    let s = 0;
-                    Object.keys(contributions).forEach((k) => {
-                        s += toNaturalShopContribution(contributions[k]);
-                    });
+                    const contributions = buildSanitizedContributionsMap((poolSnap.data() || {}).contributions);
+                    const s = Object.keys(contributions).reduce((acc, k) => acc + toNaturalShopContribution(contributions[k]), 0);
                     if (s < target - 0.0001) throw new Error('not_enough');
-                    savedContribs = {};
-                    Object.keys(contributions).forEach((k) => {
-                        const v = toNaturalShopContribution(contributions[k]);
-                        if (v > 0) savedContribs[k] = v;
-                    });
+                    savedContribs = contributions;
                     const execAt = Date.now();
                     const extra = { lastExecuteAt: execAt };
-                    // 랜덤 박스는 봉으로 바로 나눠서 주문할 게 없어요. 나머지는 마스터 화면에 주문서 팝업을 띄워요.
-                    if (shopId !== 'item_random') {
+                    if (shopId === 'item_random') {
+                        shares = splitBongProportionally(resultRoll, contributions);
+                        extra.lastRandomPayout = { total: resultRoll, at: execAt };
+                        await commitShopGroupBuyPayout(transaction, {
+                            poolRef,
+                            studentRefOf: studentRefById,
+                            shares,
+                            shopName: shop.name,
+                            extra,
+                            nowMs: execAt,
+                        });
+                    } else {
                         const myId = localStorage.getItem('sambong_student_id') || '';
                         extra.lastOrder = buildGroupBuyOrder({
                             shopId, shopName: shop.name, price: target, contributions: savedContribs,
                             by: myId, byName: (window.playerState && window.playerState.name) || STUDENT_NAMES[myId] || myId, at: execAt,
                         });
+                        writeShopGroupBuyPoolInTransaction(transaction, poolRef, poolSnap, {}, extra);
                     }
-                    writeShopGroupBuyPoolInTransaction(transaction, poolRef, poolSnap, {}, extra);
                 });
                 applyShopGroupBuyPoolLocal(shopId, {});
                 await refreshShopGroupBuyPoolFromServer(shopId);
@@ -31966,11 +31974,14 @@ ${subjectLine}
                 if (!savedContribs || Object.keys(savedContribs).length === 0) {
                     return await window.customAlert('입금 내역을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.');
                 }
-                await distributeGroupBuyRandomBox(savedContribs, target);
+                await presentGroupBuyRandomBox(shares, resultRoll, target);
                 return;
             }
 
             await window.buyItem(shopId, shop.name, !!shop.isConsumable, { groupBuyExecute: true });
+            } finally {
+                shopGbExecuteGuard.leave();
+            }
         };
 
         window.toggleJob = async function(jobName, iconClass, colorClass, jobId) {
@@ -34065,45 +34076,55 @@ ${subjectLine}
                     return;
                 }
 
-                let xp = Number(stu.xp);
-                if (!Number.isFinite(xp)) xp = 0;
-                let bong = Number(stu.bong);
-                if (!Number.isFinite(bong)) bong = 0;
-                bong = normalizeBongValue(bong);
-
                 /** setDoc 성공 후 서버 재조회는 실패해도 저장은 된 것이므로 하지 않음(잘못된 실패 알림 원인) */
                 let mergedForCache = { ...stu };
 
-                if (amount > 0) {
-                    if (type === 'xp') {
-                        const nx = Math.floor(xp + Math.floor(amount));
-                        await setDoc(ref, { xp: nx }, { merge: true });
-                        mergedForCache = { ...stu, xp: nx };
-                    } else {
-                        const nb = normalizeBongValue(bong + Number(amount));
-                        await setDoc(ref, { bong: nb }, { merge: true });
-                        mergedForCache = { ...stu, bong: nb };
-                    }
+                if (type === 'bong') {
+                    const amt = Math.floor(Number(amount) || 0);
+                    if (!amt) return;
+                    const nowMs = Date.now();
+                    const out = await runTransaction(db, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (!snap.exists()) throw new Error('no_student');
+                        const data = snap.data() || {};
+                        const before = normalizeBongValue(Number(data.bong) || 0);
+                        const after = normalizeBongValue(before + amt);
+                        const patch = studentBongLogPatch(
+                            data,
+                            after,
+                            plazaBongReason('reward', amt),
+                            { source: BONG_LOG_SOURCE.plazaReward, amount: amt },
+                            nowMs,
+                        );
+                        tx.set(ref, { bong: patch.bong, bongChangeLog: patch.bongChangeLog }, { merge: true });
+                        return { data, patch };
+                    });
+                    mergedForCache = { ...out.data, bong: out.patch.bong, bongChangeLog: out.patch.bongChangeLog };
+                    syncOwnBongLedger(sid, out.patch.bong, out.patch.bongChangeLog);
+                } else if (amount > 0) {
+                    let xp = Number(stu.xp);
+                    if (!Number.isFinite(xp)) xp = 0;
+                    const nx = Math.floor(xp + Math.floor(amount));
+                    await setDoc(ref, { xp: nx }, { merge: true });
+                    mergedForCache = { ...stu, xp: nx };
                 } else {
+                    let xp = Number(stu.xp);
+                    if (!Number.isFinite(xp)) xp = 0;
                     let updates = {};
                     let dAmt = Math.abs(amount);
                     // 절대 방패는 경험치 차감만 막습니다. 봉 차감은 방패와 무관합니다.
-                    if (type === 'xp') {
-                        const shielded = applyFullXpDeduct(stu, dAmt, applyShieldToXpDeduct);
-                        Object.assign(updates, shielded.updates);
-                        dAmt = shielded.remainingDeduct;
-                        if (shielded.blockedByGear) {
-                            window.showToast && window.showToast('장착 방패가 경험치 차감을 막았습니다.');
-                        } else if (shielded.absorbed > 0) {
-                            const left = shieldHpOf({ ...stu, ...shielded.updates });
-                            window.showToast && window.showToast(`🛡️ 절대 방패가 ${shielded.absorbed} XP를 막았습니다 (남은 내구 ${left})`);
-                        }
+                    const shielded = applyFullXpDeduct(stu, dAmt, applyShieldToXpDeduct);
+                    Object.assign(updates, shielded.updates);
+                    dAmt = shielded.remainingDeduct;
+                    if (shielded.blockedByGear) {
+                        window.showToast && window.showToast('장착 방패가 경험치 차감을 막았습니다.');
+                    } else if (shielded.absorbed > 0) {
+                        const left = shieldHpOf({ ...stu, ...shielded.updates });
+                        window.showToast && window.showToast(`🛡️ 절대 방패가 ${shielded.absorbed} XP를 막았습니다 (남은 내구 ${left})`);
                     }
 
                     if (dAmt > 0) {
-                        const cur = type === 'bong' ? bong : xp;
-                        const nextV = cur - dAmt;
-                        updates[type] = type === 'bong' ? normalizeBongValue(nextV) : Math.max(0, Math.floor(nextV));
+                        updates.xp = Math.max(0, Math.floor(xp - dAmt));
                     }
 
                     if (Object.keys(updates).length === 0) return;
@@ -34159,7 +34180,14 @@ ${subjectLine}
                     if (type === 'xp') {
                         batch.set(r, { xp: Math.floor(xp + amt) }, { merge: true });
                     } else {
-                        batch.set(r, { bong: normalizeBongValue(bong + amt) }, { merge: true });
+                        const after = normalizeBongValue(bong + amt);
+                        const patch = studentBongLogPatch(
+                            d,
+                            after,
+                            plazaBongReason('bulkAdd', amt),
+                            { source: BONG_LOG_SOURCE.plazaBulkAdd, amount: amt },
+                        );
+                        batch.set(r, { bong: patch.bong, bongChangeLog: patch.bongChangeLog }, { merge: true });
                     }
                     n++;
                 });
@@ -34236,6 +34264,16 @@ ${subjectLine}
 
                     if (Object.keys(updates).length === 0) return;
 
+                    if (type === 'bong' && updates.bong != null) {
+                        const patch = studentBongLogPatch(
+                            stu,
+                            updates.bong,
+                            plazaBongReason('bulkDeduct', -Math.abs(amount)),
+                            { source: BONG_LOG_SOURCE.plazaBulkDeduct, amount: -Math.abs(amount) },
+                        );
+                        updates.bong = patch.bong;
+                        updates.bongChangeLog = patch.bongChangeLog;
+                    }
                     batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', did), updates, { merge: true });
                 });
                 await batch.commit();

@@ -31411,6 +31411,11 @@ ${subjectLine}
                     : '';
             }
             window.renderShopGroupBuyModalContent(shopId);
+            // 현황 모달이 z-index가 더 높아 입금 창을 가리지 않게 닫습니다.
+            const overview = document.getElementById('shopGroupBuyStudentOverviewModal');
+            if (overview) overview.classList.add('hidden');
+            const adminModal = document.getElementById('shopGroupBuyAdminModal');
+            if (adminModal) adminModal.classList.add('hidden');
             const modal = document.getElementById('shopGroupBuyModal');
             if (modal) modal.classList.remove('hidden');
         };

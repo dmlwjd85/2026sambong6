@@ -96,10 +96,14 @@ export function classifyBongLog(log) {
     const reason = String(log.reason || '').slice(0, MAX_REASON_LEN);
 
     if (source === 'bankTransferIn' || source === 'bankTransferOut') return 'transfer';
-    if (source === 'itemRefund' || source === 'busSeatRefund') return 'refund';
+    if (source === 'itemRefund' || source === 'busSeatRefund' || source === 'groupBuyRefund' || source === 'groupBuyResetRefund') return 'refund';
     if (source === 'bankTermMaturity' || source === 'bankTermEarly') return 'saving';
     if (/^bankLoan/.test(source)) return 'loan';
-    if (source === 'skinPurchase') return 'spending';
+    if (source === 'skinPurchase' || source === 'groupBuyContribute') return 'spending';
+    if (source === 'groupBuyPayout') return 'income';
+    if (source === 'plazaReward' || source === 'plazaBulkAdd' || source === 'plazaBulkDeduct' || source === 'plazaEditStat') {
+        return num(log.delta) < 0 ? 'other' : 'income';
+    }
 
     if (/환불/.test(reason)) return 'refund';
     if (/이체|송금/.test(reason)) return 'transfer';

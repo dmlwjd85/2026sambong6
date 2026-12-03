@@ -678,4 +678,48 @@ describe('더 데려간 펫 값: 보상이 나올 수 없으면 받지 않아요
         assert.equal(lost.fee, 0);
         assert.equal(lost.exp, 1);
     });
+    it('면제 까닭(feeWaive)을 알려 줘요: 보스 보상 끝 / 하루 횟수 끝 / 낸 경우는 빈 값', () => {
+        const maxedProg = { season: 1, paid: [1], firsts: [1], winsWeek: R.raidWeekKey(DAY), wins: { 1: 3 } };
+        assert.equal(R.claimRaidReward(maxedProg, run(7, false), { id: 'a', today: DAY, settings: cfg }).feeWaive, 'boss');
+        assert.equal(R.claimRaidReward(maxedProg, run(8, true), { id: 'a', today: DAY, settings: cfg }).feeWaive, 'boss');
+        const dayProg = { season: 1, paid: [1], firsts: [1], day: DAY, dayRewards: 3, winsWeek: R.raidWeekKey(DAY), wins: { 1: 1 } };
+        assert.equal(R.claimRaidReward(dayProg, run(9, false), { id: 'a', today: DAY, settings: cfg }).feeWaive, 'day');
+        assert.equal(R.claimRaidReward(dayProg, run(10, true), { id: 'a', today: DAY, settings: cfg }).feeWaive, 'day');
+        const okProg = { season: 1, paid: [1], firsts: [1], day: DAY, dayRewards: 0 };
+        const paid = R.claimRaidReward(okProg, run(11, false), { id: 'a', today: DAY, settings: cfg });
+        assert.equal(paid.fee, 2);
+        assert.equal(paid.feeWaive, '');
+    });
+});
+
+describe('출발 전 펫 값 안내(raidExtraFeeFor)', async () => {
+    const R = await import('./petRaid.js');
+    const cfg = R.sanitizeRaidSettings({ maxClears: 3, extraFee: 2 });
+    const DAY = '2026-12-02';
+    const wk = R.raidWeekKey(DAY);
+    it('보상을 다 받은 보스는 0, 아니면 설정한 값 그대로', () => {
+        const prog = { season: 1, paid: [1, 2], firsts: [1, 2], winsWeek: wk, wins: { 1: 3, 2: 2 } };
+        assert.equal(R.raidExtraFeeFor(prog, cfg, 1, DAY), 0);
+        assert.equal(R.raidExtraFeeFor(prog, cfg, 2, DAY), 2);
+        assert.equal(R.raidExtraFeeFor(prog, cfg, 3, DAY), 2);
+    });
+    it('새 주(월요일)가 되면 다시 값을 내요', () => {
+        const prog = { season: 1, paid: [1], firsts: [1], winsWeek: wk, wins: { 1: 3 } };
+        assert.equal(R.raidExtraFeeFor(prog, cfg, 1, '2026-12-07'), 2);
+    });
+    it('횟수 제한을 끄면(maxClears 0) 늘 설정한 값', () => {
+        const off = R.sanitizeRaidSettings({ maxClears: 0, extraFee: 3 });
+        assert.equal(R.raidExtraFeeFor({ season: 1, wins: { 1: 99 } }, off, 1, DAY), 3);
+    });
+    it('정산(claimRaidReward)의 면제 조건과 같다', () => {
+        const mem = (id, owner) => ({ id, name: id, petName: 'p', species: 'emberkit', stage: 1, level: 5, enhance: 0, type: 'fire', power: 200, ...(owner ? { owner } : {}) });
+        for (const wins of [0, 1, 2, 3, 4]) {
+            for (const win of [true, false]) {
+                const prog = { season: 1, paid: [1], firsts: [1], day: DAY, dayRewards: 0, winsWeek: wk, wins: { 1: wins } };
+                const run = { id: `x${wins}${win}`, stage: 1, win, pending: false, members: [mem('a'), mem('a#2', 'a')], boss: cfg.stages[0], extraFee: 2 };
+                const per = R.raidExtraFeeFor(prog, cfg, 1, DAY);
+                assert.equal(R.claimRaidReward(prog, run, { id: 'a', today: DAY, settings: cfg }).fee, per * 1, `wins ${wins} win ${win}`);
+            }
+        }
+    });
 });

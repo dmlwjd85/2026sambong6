@@ -843,7 +843,7 @@
         .plaza-cards-sm .plaza-card { padding: 0.3rem !important; border-radius: 0.65rem !important; }
         .plaza-cards-sm .plaza-card-face { font-size: 1.35rem !important; margin-bottom: 0.15rem !important; }
         .plaza-cards-sm .plaza-card-lv { font-size: 7px !important; padding: 0 0.25rem !important; }
-        .plaza-cards-sm .plaza-card-name { font-size: 8px !important; }
+        .plaza-cards-sm .plaza-card-name { font-size: 12px !important; }
         .plaza-card-status {
             font-size: 8px;
             font-weight: 800;
@@ -871,14 +871,14 @@
 
         .plaza-cards-md .plaza-card { padding: 0.4rem !important; }
         .plaza-cards-md .plaza-card-face { font-size: 1.75rem !important; }
-        .plaza-cards-md .plaza-card-name { font-size: 9px !important; }
+        .plaza-cards-md .plaza-card-name { font-size: 13px !important; }
 
         .plaza-cards-lg .plaza-card { padding: 0.55rem !important; }
         .plaza-cards-lg .plaza-card-face { font-size: 2.25rem !important; }
         @media (min-width: 640px) {
             .plaza-cards-lg .plaza-card-face { font-size: 2.75rem !important; }
         }
-        .plaza-cards-lg .plaza-card-name { font-size: 11px !important; }
+        .plaza-cards-lg .plaza-card-name { font-size: 15px !important; }
         /* 넓은 화면의 좁은 카드 칸: 말줄임 없이 이름 전체를 칸 안에서 줄바꿈합니다. */
         @media (min-width: 640px) {
             .plaza-card-name:not(.plaza-staff-name) {
@@ -886,7 +886,28 @@
                 overflow: visible;
                 text-overflow: clip;
                 word-break: keep-all;
+                overflow-wrap: normal;
                 line-height: 1.25;
+            }
+        }
+        /* 교실 TV(큰 화면): 뒤에서 봐도 이름이 읽히게 한 단계 더 키워요. */
+        @media (min-width: 1280px) {
+            .plaza-cards-md .plaza-card-name:not(.plaza-staff-name),
+            .plaza-cards.plaza-cards-seating .plaza-card-name:not(.plaza-staff-name) {
+                font-size: 15px !important;
+                padding: 0.22rem 0.32rem !important;
+            }
+            .plaza-cards-lg .plaza-card-name:not(.plaza-staff-name) {
+                font-size: 17px !important;
+            }
+        }
+        @media (min-width: 1600px) {
+            .plaza-cards-md .plaza-card-name:not(.plaza-staff-name),
+            .plaza-cards.plaza-cards-seating .plaza-card-name:not(.plaza-staff-name) {
+                font-size: 17px !important;
+            }
+            .plaza-cards-lg .plaza-card-name:not(.plaza-staff-name) {
+                font-size: 19px !important;
             }
         }
 
@@ -907,7 +928,13 @@
                 -webkit-line-clamp: 2;
                 line-height: 1.35;
                 word-break: keep-all;
-                letter-spacing: -0.02em;
+                overflow-wrap: normal;
+                letter-spacing: 0.01em;
+            }
+            .plaza-card-name:not(.plaza-staff-name) {
+                display: flex;
+                -webkit-line-clamp: unset;
+                -webkit-box-orient: unset;
             }
             .plaza-card {
                 min-height: 9.6rem;
@@ -1010,8 +1037,8 @@
                 margin-bottom: 0.08rem !important;
             }
             .plaza-cards-seating .plaza-card-name {
-                font-size: 10px !important;
-                padding: 0.12rem 0.15rem !important;
+                font-size: 12px !important;
+                padding: 0.16rem 0.18rem !important;
             }
             .plaza-cards-seating .plaza-card-stats {
                 padding: 0.12rem 0.14rem !important;
@@ -5419,6 +5446,30 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .plaza-card-name:not(.plaza-staff-name) {
             color: #ffffff;
         }
+        .plaza-name-mark {
+            flex: 0 0 auto;
+            font-size: 0.95em;
+            line-height: 1;
+            filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.75));
+        }
+        .plaza-name-text {
+            min-width: 0;
+            font-weight: inherit;
+            word-break: keep-all;
+            overflow-wrap: normal;
+        }
+        @media (max-width: 639px) {
+            .plaza-cards-seating .plaza-name-text {
+                display: -webkit-box;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: 2;
+                overflow: hidden;
+            }
+        }
+        /* 아주 좁은 자리표 칸에서는 등급 이모지를 숨겨 이름 글자에 자리를 줘요. */
+        @container (max-width: 4.2rem) {
+            .plaza-name-mark { display: none; }
+        }
         .summer-bubbles { opacity: 0.22; }
         #appNavDock {
             backdrop-filter: none;
@@ -7035,13 +7086,58 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             mask-image: linear-gradient(to bottom, transparent 38%, #000 74%);
         }
         /* 이름표·Lv·수치 줄은 짙은 판 위에 — 어떤 무늬 위에서도 글자가 또렷하고, 수치 줄 아래로 무늬가 비치지 않게 불투명 */
-        /* 이름표·Lv는 8~11px라 쨈 본문(작은 글자용)으로 써요. 본문 Bold는 14px 이상용이라 Regular로 둬요 */
+        /* 이름표는 교실 TV·태블릿에서 읽히게 굵게 두고, 검정 외곽 그림자로 배경과 대비를 줘요.
+           등급마다 이름 색·테두리·빛(정적 box-shadow)이 달라요. 매 프레임 움직임은 쓰지 않아요. */
         .plaza-tier .plaza-card-name {
             font-family: 'JJAEM Body', 'Noto Sans KR', sans-serif;
-            font-weight: 400;
-            background-color: var(--pt-plate);
-            border-color: var(--pt-plate-edge);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 0 rgba(0, 0, 0, 0.35);
+            font-weight: 900;
+        }
+        .plaza-card.plaza-tier .plaza-card-name:not(.plaza-staff-name) {
+            color: var(--pt-name, #ffffff);
+            background-color: var(--pt-name-plate, var(--pt-plate));
+            background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 58%);
+            border-width: 1.5px;
+            border-style: solid;
+            border-color: var(--pt-name-edge, var(--pt-plate-edge));
+            border-radius: 0.45rem;
+            box-shadow: var(--pt-name-glow, 0 1px 0 rgba(0, 0, 0, 0.35)), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+            text-shadow:
+                0 0 1px #000,
+                1px 0 0 #000,
+                -1px 0 0 #000,
+                0 1px 0 #000,
+                0 -1px 0 #000,
+                0 2px 3px rgba(0, 0, 0, 0.72);
+            -webkit-text-stroke: 0.3px rgba(0, 0, 0, 0.45);
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            word-break: keep-all;
+            overflow-wrap: normal;
+            line-height: 1.25;
+            letter-spacing: 0.01em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.14em;
+            padding: 0.2rem 0.28rem;
+            min-height: 1.45em;
+            z-index: 12;
+        }
+        /* 수호자·전설 이름표만 작은 표식을 붙입니다. 색만 바꾸고 움직이지 않아요. */
+        .plaza-card.plaza-tier-guardian .plaza-card-name:not(.plaza-staff-name)::after,
+        .plaza-card.plaza-tier-legend .plaza-card-name:not(.plaza-staff-name)::after {
+            content: '★';
+            flex: 0 0 auto;
+            font-size: 0.72em;
+            line-height: 1;
+            text-shadow: 0 0 4px currentColor;
+        }
+        .plaza-card.plaza-tier-guardian .plaza-card-name:not(.plaza-staff-name)::after { color: #f0abfc; }
+        .plaza-card.plaza-tier-legend .plaza-card-name:not(.plaza-staff-name)::after { color: #fde68a; }
+        @container (max-width: 4.2rem) {
+            .plaza-card.plaza-tier-guardian .plaza-card-name:not(.plaza-staff-name)::after,
+            .plaza-card.plaza-tier-legend .plaza-card-name:not(.plaza-staff-name)::after { display: none; }
         }
         .plaza-tier .plaza-card-lv {
             font-family: 'JJAEM Body', 'Noto Sans KR', sans-serif;
@@ -7073,6 +7169,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             --pt-g1: #6b7585; --pt-g2: #3d4553; --pt-g3: #1f242d;
             --pt-edge: #a8b3c2; --pt-deep: #141920; --pt-ink: #e2e8f0;
             --pt-plate: #0f141c; --pt-plate-edge: rgba(203, 213, 225, 0.22);
+            --pt-name: #f8fafc; --pt-name-plate: #111827; --pt-name-edge: #cbd5e1;
+            --pt-name-glow: 0 1px 2px rgba(0, 0, 0, 0.55);
             --pt-ray: 22.5deg; --pt-ray-a: 0.035; --pt-ray-b: 0.05; --pt-core: 0.07;
             --pt-fs: 36px; --pt-fa: 0.05; --pt-fb: 0.09;
         }
@@ -7081,6 +7179,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             --pt-g1: #3cc283; --pt-g2: #148150; --pt-g3: #07402a;
             --pt-edge: #6ee7a8; --pt-deep: #04251a; --pt-ink: #a7f3c8;
             --pt-plate: #061f16; --pt-plate-edge: rgba(134, 239, 172, 0.3);
+            --pt-name: #d1fae5; --pt-name-plate: #052e1c; --pt-name-edge: #6ee7a8;
+            --pt-name-glow: 0 0 0 1px rgba(110, 231, 168, 0.28), 0 1px 3px rgba(4, 47, 28, 0.55);
             --pt-ray: 15deg; --pt-ray-a: 0.07; --pt-ray-b: 0.08; --pt-core: 0.15;
             --pt-fs: 26px; --pt-fa: 0.09; --pt-fb: 0.14;
             --pt-spark:
@@ -7092,6 +7192,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             --pt-g1: #3b97d6; --pt-g2: #155f93; --pt-g3: #0a2d50;
             --pt-edge: #93dcff; --pt-deep: #061d36; --pt-ink: #c9ecff;
             --pt-plate: #081a2e; --pt-plate-edge: rgba(125, 211, 252, 0.3);
+            --pt-name: #e0f2fe; --pt-name-plate: #082f49; --pt-name-edge: #7dd3fc;
+            --pt-name-glow: 0 0 0 1px rgba(125, 211, 252, 0.32), 0 1px 4px rgba(8, 47, 73, 0.55);
             --pt-ray: 10deg; --pt-ray-a: 0.09; --pt-ray-b: 0.09; --pt-core: 0.17;
             --pt-fs: 20px; --pt-fa: 0.12; --pt-fb: 0.18;
             --pt-spark:
@@ -7106,6 +7208,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             --pt-g1: #e6b040; --pt-g2: #9a6510; --pt-g3: #4a2b04;
             --pt-edge: #fde68a; --pt-deep: #2c1902; --pt-ink: #fde68a; --pt-rim: rgba(253, 230, 138, 0.55);
             --pt-plate: #1f1405; --pt-plate-edge: rgba(253, 224, 71, 0.4);
+            --pt-name: #fffbeb; --pt-name-plate: #1c1403; --pt-name-edge: #facc15;
+            --pt-name-glow: 0 0 0 1px rgba(250, 204, 21, 0.45), 0 0 8px rgba(202, 138, 4, 0.35), 0 2px 6px rgba(120, 53, 15, 0.4);
             --pt-ray: 7.5deg; --pt-ray-a: 0.13; --pt-ray-b: 0.11; --pt-core: 0.22;
             --pt-fs: 15px; --pt-fa: 0.15; --pt-fb: 0.2;
             --pt-spark:
@@ -7122,6 +7226,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             --pt-g1: #b46ae6; --pt-g2: #6c22a3; --pt-g3: #2a0a47;
             --pt-edge: #f0c4ff; --pt-deep: #1c0632; --pt-ink: #f5d0fe; --pt-rim: rgba(240, 171, 252, 0.6);
             --pt-plate: #1a0a2c; --pt-plate-edge: rgba(240, 171, 252, 0.42);
+            --pt-name: #fae8ff; --pt-name-plate: #1e0933; --pt-name-edge: #e879f9;
+            --pt-name-glow: 0 0 0 1px rgba(232, 121, 249, 0.55), 0 0 10px rgba(192, 38, 211, 0.5), 0 2px 8px rgba(88, 28, 135, 0.45);
             --pt-ray: 6deg; --pt-ray-a: 0.15; --pt-ray-b: 0.12; --pt-core: 0.26;
             --pt-fs: 13px; --pt-fa: 0.16; --pt-fb: 0.22;
             --pt-spark:
@@ -7140,6 +7246,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             --pt-g1: #f0506c; --pt-g2: #a3123a; --pt-g3: #3e0313;
             --pt-edge: #fcd34d; --pt-deep: #2a020c; --pt-ink: #fde68a; --pt-rim: rgba(252, 211, 77, 0.85);
             --pt-plate: #24050f; --pt-plate-edge: rgba(252, 211, 77, 0.55);
+            --pt-name: #fef3c7; --pt-name-plate: #2a0510; --pt-name-edge: #fbbf24;
+            --pt-name-glow: 0 0 0 1px rgba(251, 191, 36, 0.7), 0 0 12px rgba(244, 63, 94, 0.55), 0 0 4px rgba(252, 211, 77, 0.45);
             --pt-ray-rgb: 255, 214, 120;
             --pt-ray: 4.5deg; --pt-ray-a: 0.17; --pt-ray-b: 0.13; --pt-core: 0.3;
             --pt-fs: 11px; --pt-fa: 0.17; --pt-fb: 0.24;

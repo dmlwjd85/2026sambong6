@@ -216,3 +216,51 @@ describe('광장 카드 좁은 화면(폰 6칸 자리표)', () => {
         assert.match(src, /plaza-card-extra plaza-hp-badge absolute/);
     });
 });
+
+describe('광장 이름표 등급 꾸밈', () => {
+    it('학생 이름표에 등급 표시와 이름 글자가 나뉘고, 말줄임(truncate)은 쓰지 않아요', () => {
+        assert.match(src, /class="plaza-card-name font-black w-full text-center" data-rank="\$\{lv\.info\.ring\}"/);
+        assert.match(src, /plaza-name-mark" aria-hidden="true">\$\{lv\.info\.prop/);
+        assert.match(src, /plaza-name-text">\$\{idLabel\}<\/span>/);
+        const studentNameLine = src.split('\n').find((l) => l.includes('data-rank="${lv.info.ring}"'));
+        assert.ok(studentNameLine, '학생 이름표 줄이 있어야 해요');
+        assert.doesNotMatch(studentNameLine, /truncate/);
+    });
+
+    it('등급마다 이름 색·이름판·테두리·빛이 CSS 변수로 달라요', () => {
+        const vars = ['--pt-name', '--pt-name-plate', '--pt-name-edge', '--pt-name-glow'];
+        for (const ring of RINGS) {
+            const m = css.match(new RegExp(`\\.plaza-tier-${ring}\\s*\\{([^}]*)\\}`));
+            assert.ok(m, `.plaza-tier-${ring} 규칙이 있어야 해요`);
+            for (const v of vars) {
+                assert.match(m[1], new RegExp(`${v}\\s*:`), `${ring} 에 ${v} 가 있어야 해요`);
+            }
+        }
+        assert.match(css, /\.plaza-card\.plaza-tier \.plaza-card-name:not\(\.plaza-staff-name\) \{[^}]*color: var\(--pt-name/);
+        assert.match(css, /background-color: var\(--pt-name-plate/);
+        assert.match(css, /border-color: var\(--pt-name-edge/);
+        assert.match(css, /box-shadow: var\(--pt-name-glow/);
+    });
+
+    it('이름표는 굵고 검정 외곽이 있고, 매 프레임 움직임은 없어요', () => {
+        assert.match(css, /\.plaza-tier \.plaza-card-name \{[^}]*font-weight: 900;/);
+        const nameBlock = sliceBetween(css, '.plaza-card.plaza-tier .plaza-card-name:not(.plaza-staff-name) {', '.plaza-card.plaza-tier-guardian .plaza-card-name:not(.plaza-staff-name)::after,');
+        assert.match(nameBlock, /text-shadow:/);
+        assert.match(nameBlock, /overflow: visible;/);
+        assert.match(nameBlock, /word-break: keep-all;/);
+        assert.match(nameBlock, /overflow-wrap: normal;/);
+        assert.doesNotMatch(nameBlock, /animation:/);
+        assert.doesNotMatch(nameBlock, /will-change:/);
+        assert.match(css, /\.plaza-cards-md \.plaza-card-name \{ font-size: 13px !important; \}/);
+        assert.match(css, /\.plaza-cards-seating \.plaza-card-name \{\s*font-size: 12px !important;/);
+        assert.match(css, /교실 TV\(큰 화면\)/);
+        assert.match(css, /@media \(min-width: 1600px\) \{/);
+    });
+
+    it('수호자·전설 이름표만 별 표식이 있고 움직이지 않아요', () => {
+        assert.match(css, /\.plaza-card\.plaza-tier-guardian \.plaza-card-name:not\(\.plaza-staff-name\)::after,\s*\.plaza-card\.plaza-tier-legend \.plaza-card-name:not\(\.plaza-staff-name\)::after \{/);
+        assert.match(css, /content: '★';/);
+        assert.doesNotMatch(css, /\.plaza-card-name[^{]*::after[^{]*animation:/);
+        assert.doesNotMatch(css, /plaza-tier-saenaegi[^{]*::after/);
+    });
+});

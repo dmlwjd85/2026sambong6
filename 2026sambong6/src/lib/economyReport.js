@@ -54,8 +54,8 @@ export const ECONOMY_LEARNING_GOALS = Object.freeze([
         evidence: '투자 원금, 투자 비중',
     },
     {
-        feature: '부동산(자리)·버스 좌석 경매',
-        activity: '교실 자리와 버스 좌석을 사고 경매로 가격이 정해집니다.',
+        feature: '부동산(자리)·버스 좌석·숙소 예약',
+        activity: '교실 자리와 버스 좌석을 사고, 숙소 방을 예약합니다.',
         goal: '수요와 공급에 따라 가격이 정해지는 시장의 원리를 경험한다.',
         evidence: '부동산·좌석 거래 기록',
     },
@@ -96,10 +96,10 @@ export function classifyBongLog(log) {
     const reason = String(log.reason || '').slice(0, MAX_REASON_LEN);
 
     if (source === 'bankTransferIn' || source === 'bankTransferOut') return 'transfer';
-    if (source === 'itemRefund' || source === 'busSeatRefund' || source === 'groupBuyRefund' || source === 'groupBuyResetRefund') return 'refund';
+    if (source === 'itemRefund' || source === 'busSeatRefund' || source === 'lodgeRefund' || source === 'groupBuyRefund' || source === 'groupBuyResetRefund') return 'refund';
     if (source === 'bankTermMaturity' || source === 'bankTermEarly') return 'saving';
     if (/^bankLoan/.test(source)) return 'loan';
-    if (source === 'skinPurchase' || source === 'groupBuyContribute') return 'spending';
+    if (source === 'skinPurchase' || source === 'groupBuyContribute' || source === 'lodgeBook') return 'spending';
     if (source === 'groupBuyPayout') return 'income';
     if (source === 'plazaReward' || source === 'plazaBulkAdd' || source === 'plazaBulkDeduct' || source === 'plazaEditStat') {
         return num(log.delta) < 0 ? 'other' : 'income';

@@ -59,11 +59,14 @@ export const QUEST_CANCEL_LOG_LIMIT = 60;
 export const QUEST_CANCEL_REASON_PREFIX = '퀘스트 취소';
 
 /** 취소 기록 목록에 하나를 더해요(최근 것만 남겨요). */
-export function recordQuestCancel(list, { id, name = '', date = '', timestamp = 0 } = {}, limit = QUEST_CANCEL_LOG_LIMIT) {
+export function recordQuestCancel(list, { id, name = '', date = '', timestamp = 0, by = '' } = {}, limit = QUEST_CANCEL_LOG_LIMIT) {
     const cur = (Array.isArray(list) ? list : []).filter((c) => c && c.id && c.date);
     const qid = String(id || '').trim();
     if (!qid || !date) return cur.slice(-limit);
-    return cur.concat({ id: qid, name: String(name || qid).slice(0, 60), date: String(date), timestamp: Math.max(0, Math.floor(Number(timestamp) || 0)) }).slice(-limit);
+    const row = { id: qid, name: String(name || qid).slice(0, 60), date: String(date), timestamp: Math.max(0, Math.floor(Number(timestamp) || 0)) };
+    const actor = String(by || '').trim().slice(0, 40);
+    if (actor) row.by = actor;
+    return cur.concat(row).slice(-limit);
 }
 
 /**

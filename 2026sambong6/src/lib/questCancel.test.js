@@ -13,6 +13,9 @@ describe('눌렀다가 취소한 퀘스트 표시(#107)', () => {
         assert.equal(list.length, QUEST_CANCEL_LOG_LIMIT);
         assert.equal(list[list.length - 1].id, `q${QUEST_CANCEL_LOG_LIMIT + 4}`);
         assert.deepEqual(recordQuestCancel(null, { id: '', date: DAY }), []);
+        const withBy = recordQuestCancel([], { id: 'q1', name: '독서', date: DAY, timestamp: 1, by: '5' });
+        assert.equal(withBy[0].by, '5');
+        assert.equal(recordQuestCancel([], { id: 'q1', name: '독서', date: DAY, timestamp: 1 })[0].by, undefined);
     });
 
     it('그날 취소했으면 취소로, 다시 완료하면 완료로 봐요', () => {

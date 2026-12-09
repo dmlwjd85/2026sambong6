@@ -37,6 +37,12 @@ import {
     downloadAdminStudentCsv as exportStudentCsvFile,
 } from './lib/adminDataExport.js';
 import {
+    defaultQuestCheckRange,
+    downloadQuestCheckXlsx,
+    normalizeQuestCheckRange,
+    questCheckPresetRange,
+} from './lib/questCheckExport.js';
+import {
     QUIZ_RESULTS_COLLECTION,
     QUIZ_RESULTS_READ_LIMIT,
     aggregateQuizResults,
@@ -1475,7 +1481,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.22';
+        const APP_VERSION = 'v2.23';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -22850,6 +22856,7 @@ ${subjectLine}
             renderConvenienceAdminPanel();
             renderQuestManagementAdminPanel();
             renderJobManagementAdminPanel();
+            initQuestCheckExportDefaults();
 
             if (typeof window.renderQuizBankAdmin === 'function') window.renderQuizBankAdmin();
         }
@@ -24422,6 +24429,83 @@ ${subjectLine}
             }
         };
 
+        function paintQuestCheckPresetButtons(panel, preset) {
+            if (!panel) return;
+            panel.querySelectorAll('[data-quest-check-preset]').forEach((btn) => {
+                const on = btn.getAttribute('data-quest-check-preset') === preset;
+                btn.className = on
+                    ? 'js-quest-check-preset bg-lime-600 text-white text-[10px] font-bold py-1.5 px-3 rounded-lg min-h-[44px]'
+                    : 'js-quest-check-preset bg-slate-800 text-slate-300 text-[10px] font-bold py-1.5 px-3 rounded-lg border border-slate-600 min-h-[44px]';
+            });
+        }
+
+        function initQuestCheckExportDefaults() {
+            const range = defaultQuestCheckRange();
+            document.querySelectorAll('.js-quest-check-export').forEach((panel) => {
+                const from = panel.querySelector('.js-quest-check-from');
+                const to = panel.querySelector('.js-quest-check-to');
+                const wasEmpty = !!(from && to && !from.value && !to.value);
+                if (from && !from.value) from.value = range.start;
+                if (to && !to.value) to.value = range.end;
+                if (wasEmpty) paintQuestCheckPresetButtons(panel, 'week');
+            });
+        }
+
+        window.setQuestCheckExportPreset = function(el, preset) {
+            const panel = el && el.closest ? el.closest('.js-quest-check-export') : null;
+            if (!panel) return;
+            const range = questCheckPresetRange(preset);
+            const from = panel.querySelector('.js-quest-check-from');
+            const to = panel.querySelector('.js-quest-check-to');
+            if (from) from.value = range.start;
+            if (to) to.value = range.end;
+            paintQuestCheckPresetButtons(panel, preset === 'today' || preset === 'month' ? preset : 'week');
+        };
+
+        /** 선생님: 날짜를 골라 퀘스트 체크 내역 엑셀(.xlsx)을 받습니다. */
+        window.downloadQuestCheckExcel = async function(el) {
+            if (!window.playerState || !window.playerState.isAdmin) {
+                return window.customAlert('선생님만 퀘스트 체크 내역을 받을 수 있습니다.');
+            }
+            const panel = el && el.closest ? el.closest('.js-quest-check-export') : document.querySelector('.js-quest-check-export');
+            const from = panel && panel.querySelector('.js-quest-check-from');
+            const to = panel && panel.querySelector('.js-quest-check-to');
+            const status = panel && panel.querySelector('.js-quest-check-status');
+            const parsed = normalizeQuestCheckRange(from && from.value, to && to.value);
+            if (!parsed.ok) {
+                if (status) status.textContent = parsed.error;
+                return window.customAlert(parsed.error);
+            }
+            try {
+                window.showGlobalLoading('엑셀 파일을 만드는 중…');
+                if (status) status.textContent = '서버 데이터 새로고침 중…';
+                if (typeof refreshStudentsCacheFromServer === 'function') {
+                    try {
+                        await withRetry(() => refreshStudentsCacheFromServer(), { retries: 2, baseDelayMs: 500 });
+                    } catch (eRefresh) {
+                        console.warn('questCheckExport refreshStudentsCacheFromServer', eRefresh);
+                    }
+                }
+                if (status) status.textContent = '엑셀 파일 생성 중…';
+                const result = await downloadQuestCheckXlsx({
+                    students: window.allStudentsData || [],
+                    studentIds: getActiveStudentIds(),
+                    getName: (sid) => STUDENT_NAMES[String(sid)] || String(sid),
+                    questCatalog: getQuestCatalog(),
+                    startYmd: parsed.start,
+                    endYmd: parsed.end,
+                });
+                if (status) status.textContent = `✅ ${result.fileName} · ${result.detailCount}건`;
+                await window.customAlert(`✅ 엑셀 다운로드를 시작했습니다.\n파일: ${result.fileName}\n상세 ${result.detailCount}건`);
+            } catch (e) {
+                console.error('downloadQuestCheckExcel', e);
+                if (status) status.textContent = '내보내기 실패 — 다시 시도해 주세요';
+                await window.customAlert('엑셀 다운로드에 실패했습니다.\n' + (e && e.message ? e.message : String(e)));
+            } finally {
+                window.hideGlobalLoading();
+            }
+        };
+
         let _lastResearchStats = null;
         let _researchPeriod = 'week'; // today | week | all
 
@@ -24859,6 +24943,7 @@ ${subjectLine}
 
             const summaryHtml = `평균 <span class="text-emerald-300">${avg.toFixed(1)}</span>/${total} · 전원완료 <span class="text-yellow-300">${allClearStudents}</span>명`;
             summaryEls.forEach((el) => { el.innerHTML = summaryHtml; });
+            initQuestCheckExportDefaults();
         };
 
         window.renderHallOfFame = function(students) {
@@ -30832,7 +30917,10 @@ ${subjectLine}
             const now = new Date();
             const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             if(qInfo) {
-                window.playerState.questHistory.push({ id: qId, name: qInfo.name, date: dateStr, timestamp: now.getTime(), xp: finalXp, bong: finalBong });
+                const actorId = String(localStorage.getItem('sambong_student_id') || (window.playerState && window.playerState.id) || '');
+                const hist = { id: qId, name: qInfo.name, date: dateStr, timestamp: now.getTime(), xp: finalXp, bong: finalBong };
+                if (actorId) hist.by = actorId;
+                window.playerState.questHistory.push(hist);
                 rememberLocalQuestComplete(qId, dateStr);
             }
 
@@ -30918,6 +31006,7 @@ ${subjectLine}
                         name: cancelMeta ? cancelMeta.name : qId,
                         date: getLocalDateStr(),
                         timestamp: Date.now(),
+                        by: String(localStorage.getItem('sambong_student_id') || (window.playerState && window.playerState.id) || ''),
                     });
                 }
                 if (window.playerState.questHistory) {

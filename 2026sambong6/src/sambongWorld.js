@@ -800,6 +800,27 @@ import {
     BUS_SEAT_PRICE_MAX,
 } from './lib/busSeats.js';
 import {
+    LODGE_CAPACITY_MAX,
+    LODGE_DEFAULT_CAPACITY,
+    LODGE_DEFAULT_PRICE,
+    LODGE_PRICE_MAX,
+    applyLodgeAdminAssign,
+    applyLodgeAdminRemove,
+    applyLodgeBook,
+    applyLodgeCancel,
+    applyLodgeSettings,
+    applyLodgeWalletChanges,
+    emptyLodgeState,
+    lodgeBookBlockReason,
+    lodgeRoomLabel,
+    lodgeRoomOf,
+    lodgeSummary,
+    resetLodgeForNextTrip,
+    sanitizeLodgeCapacity,
+    sanitizeLodgePrice,
+    sanitizeLodgeState,
+} from './lib/lodgeRooms.js';
+import {
     closeOpenLesson,
     emptyOpenLessonState,
     openLessonById,
@@ -4656,7 +4677,7 @@ function redrawPlazaGrantsUi() {
                         <button type="button" onclick="window.pickRosterFile()" class="bg-lime-700 hover:bg-lime-600 text-white text-[10px] font-bold py-2 px-3 rounded border border-lime-400">엑셀·CSV로 명단 올리기</button>
                         <input type="file" id="rosterFileInput" accept=".xlsx,.xls,.csv" class="sr-only" tabindex="-1" aria-hidden="true" onchange="window.onRosterFilePicked(event)">
                     </div>
-                    <p class="text-[9px] text-lime-100/70 mt-1">번호·이름·성별·별칭을 적어 올리면 아래 표가 채워집니다. 확인 후 「명단 저장」을 눌러야 반영됩니다. 빠진 번호는 지우지 않고 비활성으로 남깁니다.</p>
+                    <p class="text-[9px] text-lime-100/70 mt-1">번호·이름·성별·별칭을 적어 올리면 아래 표가 채워집니다. 확인 후 「명단 저장」을 눌러야 반영됩니다. 빠진 번호는 지우지 않고 비활성으로 남깁니다. 성별은 숙소 예약(여학생 1·2호방, 남학생 3·4호방)에도 쓰입니다.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 mb-3">
                     <button type="button" onclick="window.addClassRosterRow()" class="bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-bold py-2 px-3 rounded border border-slate-600">+ 학생 추가</button>
@@ -5197,7 +5218,8 @@ function redrawPlazaGrantsUi() {
         window.allStudentsData = []; 
         window.gmData = null; 
         window.gmaData = null;
-        window.busSeatState = emptyBusState(); 
+        window.busSeatState = emptyBusState();
+        window.lodgeState = emptyLodgeState();
                 window.globalSettings = { raidPassword: '', raidPasswordNeedsSetup: true, shieldStock: SHIELD_STOCK_DEFAULT, lastAutoXpTime: '', morningActivityNotice: '', screenNotice: null, classToolShare: null, thoughtBoard: emptyThoughtBoard(), classBoard: emptyClassBoard(), openLesson: emptyOpenLessonState(), customShopItems: [], convenienceItems: [], deletedQuestIds: [], customQuests: [], deletedJobIds: [], customJobs: [], jobOverrides: {}, constitutionItems: [], weekendRaidRewardXp: 40, weekendRaidRewardBong: 20, birthdayCelebrations: [], lotto: null, worldCupBet: null, musicTimeQueue: [], learningThermometer: null, classTimetable: null, classElection: null, rpsGame: null, worldSettings: { ...DEFAULT_WORLD_SETTINGS }, shopDiscount: { enabled: false, percent: 0, startAt: 0, endAt: 0, scope: 'skins' } };
         applyWorldBranding();
         /** 공동구매 풀 스냅샷: shopId → { contributions: { 학번: B } } */
@@ -5228,6 +5250,7 @@ function redrawPlazaGrantsUi() {
         let unsubscribeClassBoard = null;
         let unsubscribeOpenLesson = null;
         let unsubscribeBusSeats = null;
+        let unsubscribeLodge = null;
         let unsubscribeBoardRooms = null;
         let _classBoardDocReady = false;
         let _openLessonDocReady = false;
@@ -10285,6 +10308,9 @@ ${subjectLine}
             if (g === 'estate' && id === 'bus' && typeof window.renderBusSeats === 'function') {
                 window.renderBusSeats();
             }
+            if (g === 'estate' && id === 'lodge' && typeof window.renderLodgeRooms === 'function') {
+                window.renderLodgeRooms();
+            }
         };
 
         window.switchShopSub = function(sub) {
@@ -10334,6 +10360,7 @@ ${subjectLine}
                     window.switchInnerPane('estate', innerPaneState.estate || 'classroom');
                     if (typeof window.renderEstate === 'function') window.renderEstate();
                     if (typeof window.renderBusSeats === 'function') window.renderBusSeats();
+                    if (typeof window.renderLodgeRooms === 'function') window.renderLodgeRooms();
                 }
             }
             const ecoSec = document.getElementById('economySection');
@@ -23336,6 +23363,16 @@ ${subjectLine}
                             if (typeof window.renderBusSeats === 'function') window.renderBusSeats();
                         });
 
+                        if (unsubscribeLodge) unsubscribeLodge();
+                        unsubscribeLodge = onSnapshot(doc(db, 'artifacts', appId, 'public', 'data', 'estate', 'lodge'), (snap) => {
+                            if (snap.exists()) {
+                                window.lodgeState = sanitizeLodgeState(snap.data());
+                            } else {
+                                window.lodgeState = emptyLodgeState();
+                            }
+                            if (typeof window.renderLodgeRooms === 'function') window.renderLodgeRooms();
+                        });
+
                         if (unsubscribeClassBoard) unsubscribeClassBoard();
                         unsubscribeClassBoard = onSnapshot(getClassBoardDocRef(), (snap) => {
                             if (!snap.exists()) return;
@@ -25754,6 +25791,646 @@ ${subjectLine}
                 await window.customAlert('버스를 다음 여행용으로 초기화했습니다. 낸 봉은 돌려주지 않았습니다.');
             } catch (e) {
                 console.error('masterResetBusForNextTrip', e);
+                await window.customAlert('저장 실패: ' + (e && e.message ? e.message : String(e)));
+            }
+        };
+
+        function lodgeDocRef() {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'estate', 'lodge');
+        }
+
+        function lodgeStudentName(sid) {
+            const id = String(sid || '');
+            if (!id) return '';
+            return STUDENT_NAMES[id] || id;
+        }
+
+        /** 명단 성별. 남/여가 아니면 예약을 막기 위해 null. */
+        function studentLodgeGender(studentId) {
+            const sid = String(studentId || '');
+            const roster = (window.classMeta && Array.isArray(window.classMeta.roster))
+                ? window.classMeta.roster
+                : [];
+            const entry = roster.find((r) => String(r.id) === sid);
+            if (entry) {
+                if (entry.gender === 'F' || entry.gender === 'M') return entry.gender;
+                return null;
+            }
+            if (STUDENT_GENDERS[sid] === 'F' || STUDENT_GENDERS[sid] === 'M') return STUDENT_GENDERS[sid];
+            return null;
+        }
+
+        function lodgeBuyErrorMessage(code, extra = {}) {
+            const unit = getCurrencyUnit();
+            const roomGender = extra.roomGender === 'F' ? '여학생' : (extra.roomGender === 'M' ? '남학생' : '');
+            return {
+                guest: '학생만 숙소를 예약할 수 있습니다.',
+                login: '로그인 후 예약할 수 있습니다.',
+                gender: '명단에 성별(남/여)이 없어요. 선생님께 알려 주세요.',
+                closed: '선생님이 숙소 예약을 닫아 두었습니다.',
+                roomClosed: '이 방은 지금은 닫혀 있습니다.',
+                wrongGender: roomGender
+                    ? `이 방은 ${roomGender}만 예약할 수 있습니다.`
+                    : '이 방은 내 성별로 예약할 수 없습니다.',
+                self: '이미 이 방을 예약했습니다.',
+                full: extra.capacity != null
+                    ? `방이 가득 찼습니다. (정원 ${extra.capacity}명)`
+                    : '방이 가득 찼습니다.',
+                funds: extra.need != null
+                    ? `잔액이 부족합니다. (필요 ${formatBongAmount(extra.need)}, 지갑 ${formatBongAmount(extra.wallet || 0)}${extra.credit ? `, 기존 방 환불 ${formatBongAmount(extra.credit)}` : ''})`
+                    : '잔액이 부족합니다.',
+                missing: '방을 찾을 수 없습니다.',
+                missingStudent: '학생을 찾을 수 없습니다.',
+            }[code] || ('숙소 예약에 실패했습니다. ' + code);
+        }
+
+        function markLodgeAdminDirty() {
+            window._lodgeAdminDirty = true;
+            const hint = document.getElementById('lodgeHint');
+            if (hint && !/저장 안 한/.test(hint.textContent || '')) {
+                hint.textContent = `${hint.textContent} · 저장 안 한 변경 있음`;
+            }
+        }
+
+        window.renderLodgeRooms = function (opts) {
+            const grid = document.getElementById('lodgeRoomGrid');
+            if (!grid) return;
+            const force = !!(opts && opts.force);
+            if (window._lodgeAdminDirty && !force) {
+                const sumLive = lodgeSummary(sanitizeLodgeState(window.lodgeState));
+                const hintLive = document.getElementById('lodgeHint');
+                if (hintLive && !/저장 안 한/.test(hintLive.textContent || '')) {
+                    hintLive.textContent = `여학생 ${sumLive.girls}/${sumLive.girlsCapacity}명 · 남학생 ${sumLive.boys}/${sumLive.boysCapacity}명 · 저장 안 한 변경 있음`;
+                }
+                return;
+            }
+            window.lodgeState = sanitizeLodgeState(window.lodgeState);
+            const admin = !!(window.playerState && window.playerState.isAdmin);
+            const tripBtn = document.getElementById('btnLodgeTripReset');
+            const adminBar = document.getElementById('lodgeAdminBar');
+            if (tripBtn) tripBtn.style.display = admin ? 'block' : 'none';
+            if (adminBar) adminBar.classList.toggle('hidden', !admin);
+            const openEl = document.getElementById('lodgeBookingOpen');
+            if (admin && openEl && !window._lodgeAdminDirty) {
+                openEl.checked = window.lodgeState.bookingOpen !== false;
+            }
+            const bulkPriceEl = document.getElementById('lodgeBulkPrice');
+            const bulkCapEl = document.getElementById('lodgeBulkCapacity');
+            if (admin && !window._lodgeAdminDirty) {
+                if (bulkPriceEl) bulkPriceEl.value = String(LODGE_DEFAULT_PRICE);
+                if (bulkCapEl) bulkCapEl.value = String(LODGE_DEFAULT_CAPACITY);
+            }
+            const sum = lodgeSummary(window.lodgeState);
+            const hint = document.getElementById('lodgeHint');
+            const meId = window.playerState && !window.playerState.isGuest && !admin
+                ? String(window.playerState.id || '')
+                : '';
+            const myGender = meId ? studentLodgeGender(meId) : null;
+            if (hint) {
+                let line = window.lodgeState.bookingOpen
+                    ? `여학생 ${sum.girls}/${sum.girlsCapacity}명 · 남학생 ${sum.boys}/${sum.boysCapacity}명`
+                    : '지금은 학생 예약이 닫혀 있습니다.';
+                if (meId && !myGender) line += ' · 명단에 내 성별이 없어 예약할 수 없습니다.';
+                hint.textContent = line;
+            }
+            const myRoom = meId ? lodgeRoomOf(window.lodgeState, meId) : null;
+            grid.innerHTML = window.lodgeState.rooms.map((room) => {
+                const girls = room.gender === 'F';
+                const block = meId
+                    ? lodgeBookBlockReason(room, {
+                        gender: myGender,
+                        bookingOpen: window.lodgeState.bookingOpen,
+                        studentId: meId,
+                    })
+                    : (admin ? null : 'login');
+                const mine = !!(myRoom && myRoom.id === room.id);
+                let cls = `lodge-card ${girls ? 'is-girls' : 'is-boys'}`;
+                if (mine) cls += ' is-mine';
+                if (!room.open) cls += ' is-off';
+                if (room.occupants.length >= room.capacity) cls += ' is-full';
+                if (!admin && block && block !== 'self') cls += ' is-blocked';
+                const names = room.occupants.length
+                    ? `<ul>${room.occupants.map((occ) => {
+                        const nm = escapeHtmlAttr(lodgeStudentName(occ.id));
+                        const kick = admin
+                            ? `<button type="button" class="text-[9px] text-rose-200 font-bold" onclick="event.stopPropagation(); window.removeLodgeOccupant(${room.id}, '${String(occ.id).replace(/[^0-9A-Za-z_-]/g, '')}')">내보내기</button>`
+                            : '';
+                        return `<li><span>${nm}${mine && occ.id === meId ? ' · 나' : ''}</span>${kick}</li>`;
+                    }).join('')}</ul>`
+                    : '<p class="is-empty">아직 아무도 없어요</p>';
+                const reasonText = (!admin && block && block !== 'self')
+                    ? `<p class="lodge-card-reason">${escapeHtmlAttr(lodgeBuyErrorMessage(block, { roomGender: room.gender, capacity: room.capacity }))}</p>`
+                    : '';
+                let actions = '';
+                if (admin) {
+                    const options = ['<option value="">학생 선택</option>']
+                        .concat(getActiveStudentIds()
+                            .filter((sid) => studentLodgeGender(sid) === room.gender)
+                            .map((sid) => {
+                                const id = String(sid);
+                                const here = room.occupants.some((o) => o.id === id);
+                                return `<option value="${id}" ${here ? 'disabled' : ''}>${escapeHtmlGb(STUDENT_NAMES[id] || id)} (${id}번)${here ? ' · 이 방' : ''}</option>`;
+                            }))
+                        .join('');
+                    actions = `<div class="lodge-admin-row">
+                        <label>정원
+                            <input type="number" class="lodge-admin-capacity w-16" data-lodge-id="${room.id}" min="1" max="${LODGE_CAPACITY_MAX}" value="${room.capacity}">
+                        </label>
+                        <label>가격 (${getCurrencyUnit()})
+                            <input type="number" class="lodge-admin-price w-16" data-lodge-id="${room.id}" min="0" max="${LODGE_PRICE_MAX}" value="${room.price}">
+                        </label>
+                        <label class="flex items-center gap-1">
+                            <input type="checkbox" class="lodge-admin-open" data-lodge-id="${room.id}" ${room.open ? 'checked' : ''}>
+                            <span>방 열기</span>
+                        </label>
+                    </div>
+                    <div class="lodge-admin-row">
+                        <label class="flex-1 min-w-[8rem]">이 방에 넣기
+                            <select class="lodge-admin-add w-full" data-lodge-id="${room.id}">${options}</select>
+                        </label>
+                        <button type="button" class="bg-rose-700 hover:bg-rose-600 text-white" onclick="window.assignLodgeOccupant(${room.id})">넣기</button>
+                    </div>`;
+                } else if (mine) {
+                    actions = `<div class="lodge-card-actions">
+                        <button type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600" onclick="window.cancelLodgeRoom()">예약 취소</button>
+                    </div>`;
+                } else if (!block) {
+                    actions = `<div class="lodge-card-actions">
+                        <button type="button" class="bg-rose-600 hover:bg-rose-500 text-white" onclick="window.bookLodgeRoom(${room.id})">예약하기 · ${escapeHtmlAttr(formatBongAmount(room.price))}</button>
+                    </div>`;
+                }
+                return `<article class="${cls}" data-lodge-room="${room.id}">
+                    <div class="lodge-card-top">
+                        <div>
+                            <h4 class="lodge-card-title">${lodgeRoomLabel(room.id)}</h4>
+                            <p class="lodge-card-gender">${girls ? '여학생 전용' : '남학생 전용'}</p>
+                        </div>
+                        <p class="lodge-card-meta">${room.occupants.length}/${room.capacity}명 · ${escapeHtmlAttr(formatBongAmount(room.price))}</p>
+                    </div>
+                    ${reasonText}
+                    <div class="lodge-card-list">${names}</div>
+                    ${actions}
+                </article>`;
+            }).join('');
+            if (admin) bindLodgeAdminGrid(grid);
+        };
+
+        function bindLodgeAdminGrid(grid) {
+            if (!grid || grid.dataset.lodgeAdminBound === '1') return;
+            grid.dataset.lodgeAdminBound = '1';
+            const mark = () => markLodgeAdminDirty();
+            grid.addEventListener('change', (e) => {
+                const t = e.target;
+                if (!t) return;
+                if (t.classList.contains('lodge-admin-open')
+                    || t.classList.contains('lodge-admin-capacity')
+                    || t.classList.contains('lodge-admin-price')) mark();
+            });
+            grid.addEventListener('input', (e) => {
+                const t = e.target;
+                if (t && (t.classList.contains('lodge-admin-capacity') || t.classList.contains('lodge-admin-price'))) mark();
+            });
+            const openEl = document.getElementById('lodgeBookingOpen');
+            if (openEl && openEl.dataset.lodgeBound !== '1') {
+                openEl.dataset.lodgeBound = '1';
+                openEl.addEventListener('change', mark);
+            }
+        }
+
+        window.applyLodgeBulkFields = function () {
+            if (!window.playerState || !window.playerState.isAdmin) return;
+            const price = sanitizeLodgePrice(document.getElementById('lodgeBulkPrice') && document.getElementById('lodgeBulkPrice').value, LODGE_DEFAULT_PRICE);
+            const cap = sanitizeLodgeCapacity(document.getElementById('lodgeBulkCapacity') && document.getElementById('lodgeBulkCapacity').value, LODGE_DEFAULT_CAPACITY);
+            document.querySelectorAll('.lodge-admin-open').forEach((chk) => {
+                if (!chk.checked) return;
+                const id = chk.getAttribute('data-lodge-id');
+                const p = document.querySelector(`.lodge-admin-price[data-lodge-id="${id}"]`);
+                const c = document.querySelector(`.lodge-admin-capacity[data-lodge-id="${id}"]`);
+                if (p) p.value = String(price);
+                if (c) c.value = String(cap);
+            });
+            markLodgeAdminDirty();
+        };
+
+        function collectLodgeAdminUpdates() {
+            const rooms = [];
+            document.querySelectorAll('.lodge-admin-open').forEach((chk) => {
+                const id = Math.floor(Number(chk.getAttribute('data-lodge-id')));
+                if (!Number.isFinite(id)) return;
+                const priceEl = document.querySelector(`.lodge-admin-price[data-lodge-id="${id}"]`);
+                const capEl = document.querySelector(`.lodge-admin-capacity[data-lodge-id="${id}"]`);
+                rooms.push({
+                    id,
+                    open: !!chk.checked,
+                    price: sanitizeLodgePrice(priceEl && priceEl.value, LODGE_DEFAULT_PRICE),
+                    capacity: sanitizeLodgeCapacity(capEl && capEl.value, LODGE_DEFAULT_CAPACITY),
+                });
+            });
+            return rooms;
+        }
+
+        function applyLodgeWalletWrites(transaction, applied, walletSnaps, reasonFor) {
+            const nextWallets = {};
+            (applied.refunds || []).forEach((row) => {
+                const id = String(row.studentId || '');
+                const amt = Math.max(0, Math.floor(Number(row.amount) || 0));
+                if (!id || amt <= 0) return;
+                if (nextWallets[id] == null) {
+                    const snap = walletSnaps[id];
+                    nextWallets[id] = snap && snap.exists() ? (Number((snap.data() || {}).bong) || 0) : 0;
+                }
+                nextWallets[id] += amt;
+            });
+            Object.keys(nextWallets).forEach((id) => {
+                writeBusSeatWallet(
+                    transaction,
+                    walletSnaps[id],
+                    id,
+                    nextWallets[id],
+                    reasonFor(id),
+                    { source: 'lodgeRefund' }
+                );
+            });
+        }
+
+        window.saveLodgeSettings = async function () {
+            if (!window.playerState || !window.playerState.isAdmin) {
+                return window.customAlert('마스터만 숙소 설정을 저장할 수 있습니다.');
+            }
+            const rooms = collectLodgeAdminUpdates();
+            if (!rooms.length) return window.customAlert('방 설정 칸을 찾을 수 없습니다.');
+            const openEl = document.getElementById('lodgeBookingOpen');
+            const bookingOpen = !!(openEl && openEl.checked);
+            const preview = applyLodgeSettings({
+                state: window.lodgeState,
+                bookingOpen,
+                rooms,
+            });
+            const refundN = (preview.refunds || []).length;
+            let msg = bookingOpen ? '학생 예약을 연 채로 저장할까요?' : '학생 예약을 닫은 채로 저장할까요?';
+            if (refundN) msg += `\n방 닫기·정원 줄이기로 ${refundN}명에게 낸 봉을 돌려줍니다.`;
+            const ok = await window.customConfirm(msg);
+            if (!ok) return;
+            if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
+            const authOk = await ensureAnonAuthReady();
+            if (!authOk) return window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
+            const batchId = `lodgeset_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            try {
+                await runWithNetworkRetry(async () => {
+                    await runTransaction(db, async (transaction) => {
+                        const ref = lodgeDocRef();
+                        const snap = await transaction.get(ref);
+                        const live = sanitizeLodgeState(snap.exists() ? snap.data() : emptyLodgeState());
+                        const previewLive = applyLodgeSettings({ state: live, bookingOpen, rooms });
+                        const walletIds = new Set((previewLive.refunds || []).map((r) => String(r.studentId || '')).filter(Boolean));
+                        const sorted = Array.from(walletIds).sort();
+                        const walletSnaps = {};
+                        for (let i = 0; i < sorted.length; i += 1) {
+                            walletSnaps[sorted[i]] = await transaction.get(studentWalletRef(sorted[i]));
+                        }
+                        const applied = applyLodgeSettings({
+                            state: live,
+                            bookingOpen,
+                            rooms,
+                            batchId,
+                        });
+                        transaction.set(ref, applied.state);
+                        applyLodgeWalletWrites(transaction, applied, walletSnaps, () => '숙소 설정 환불');
+                    });
+                }, '숙소 설정 저장');
+                window._lodgeAdminDirty = false;
+                window.renderLodgeRooms({ force: true });
+                await window.customAlert('숙소 설정을 저장했습니다.');
+            } catch (e) {
+                console.error('saveLodgeSettings', e);
+                await window.customAlert('저장 실패: ' + (e && e.message ? e.message : String(e)));
+            }
+        };
+
+        window.bookLodgeRoom = async function (roomId) {
+            if (window._lodgeBookRunning) return;
+            if (!window.playerState || window.playerState.isGuest || window.playerState.isAdmin) {
+                return window.customAlert('학생만 숙소를 예약할 수 있습니다.');
+            }
+            const rid = Math.floor(Number(roomId));
+            window.lodgeState = sanitizeLodgeState(window.lodgeState);
+            const room = window.lodgeState.rooms.find((r) => r.id === rid);
+            if (!room) return;
+            const buyerId = String(window.playerState.id || '');
+            const gender = studentLodgeGender(buyerId);
+            const preview = applyLodgeBook({
+                state: window.lodgeState,
+                roomId: rid,
+                studentId: buyerId,
+                gender,
+                buyerBong: Number(window.playerState.bong) || 0,
+            });
+            if (!preview.ok) {
+                return window.customAlert(lodgeBuyErrorMessage(preview.reason, preview));
+            }
+            let confirmMsg = `${lodgeRoomLabel(rid)}을(를) ${formatBongAmount(preview.charge)}에 예약할까요?`;
+            if (preview.vacatedRoomId) {
+                confirmMsg += `\n지금 ${lodgeRoomLabel(preview.vacatedRoomId)}에 있어서, 그 방을 비우고 낸 봉을 받은 뒤 이 방 값을 냅니다.`;
+            }
+            window._lodgeBookRunning = true;
+            try {
+                const ok = await window.customConfirm(confirmMsg);
+                if (!ok) return;
+                if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
+                const authOk = await ensureAnonAuthReady();
+                if (!authOk) return window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
+                const purchaseId = `lodge_${rid}_${buyerId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+                let appliedBuyerBong = null;
+                let appliedCharge = preview.charge;
+                let appliedState = null;
+                await runWithNetworkRetry(async () => {
+                    await runTransaction(db, async (transaction) => {
+                        const ref = lodgeDocRef();
+                        const snap = await transaction.get(ref);
+                        const live = sanitizeLodgeState(snap.exists() ? snap.data() : emptyLodgeState());
+                        const liveMine = lodgeRoomOf(live, buyerId);
+                        const walletIds = new Set([buyerId]);
+                        const sorted = Array.from(walletIds).sort();
+                        const walletSnaps = {};
+                        for (let i = 0; i < sorted.length; i += 1) {
+                            walletSnaps[sorted[i]] = await transaction.get(studentWalletRef(sorted[i]));
+                        }
+                        const buyerSnap = walletSnaps[buyerId];
+                        const buyerExists = !!(buyerSnap && buyerSnap.exists());
+                        const buyerLiveBong = buyerExists
+                            ? (Number((buyerSnap.data() || {}).bong) || 0)
+                            : (Number(window.playerState.bong) || 0);
+                        const applied = applyLodgeBook({
+                            state: live,
+                            roomId: rid,
+                            studentId: buyerId,
+                            gender,
+                            buyerBong: buyerLiveBong,
+                            purchaseId,
+                        });
+                        if (!applied.ok) throw Object.assign(new Error(applied.reason), { extra: applied });
+                        if (applied.already) {
+                            appliedBuyerBong = buyerLiveBong;
+                            appliedState = live;
+                            return;
+                        }
+                        const nextWallets = applyLodgeWalletChanges({
+                            buyerId,
+                            buyerBong: buyerLiveBong,
+                            charge: applied.charge,
+                            refunds: applied.refunds,
+                            otherBongs: {},
+                        });
+                        transaction.set(ref, applied.state);
+                        Object.keys(nextWallets).forEach((id) => {
+                            const isBuyer = id === buyerId;
+                            writeBusSeatWallet(
+                                transaction,
+                                walletSnaps[id],
+                                id,
+                                nextWallets[id],
+                                isBuyer
+                                    ? `숙소 ${lodgeRoomLabel(rid)} 예약`
+                                    : `숙소 ${lodgeRoomLabel((liveMine && liveMine.id) || rid)} 환불`,
+                                {
+                                    source: isBuyer ? 'lodgeBook' : 'lodgeRefund',
+                                    roomId: rid,
+                                    purchaseId,
+                                }
+                            );
+                        });
+                        appliedBuyerBong = nextWallets[buyerId];
+                        appliedCharge = applied.charge;
+                        appliedState = applied.state;
+                    });
+                }, '숙소 예약');
+                if (Number.isFinite(Number(appliedBuyerBong))) {
+                    window.playerState.bong = normalizeBongValue(appliedBuyerBong);
+                }
+                if (appliedState) window.lodgeState = appliedState;
+                if (typeof updateUI === 'function') updateUI();
+                if (typeof window.renderLodgeRooms === 'function') window.renderLodgeRooms({ force: true });
+                await window.customAlert(`🛏️ ${lodgeRoomLabel(rid)}을(를) ${formatBongAmount(appliedCharge)}에 예약했습니다.`);
+            } catch (e) {
+                const code = String(e && e.message ? e.message : e);
+                console.error('bookLodgeRoom', e);
+                await window.customAlert(lodgeBuyErrorMessage(code, (e && e.extra) || {}));
+            } finally {
+                window._lodgeBookRunning = false;
+            }
+        };
+
+        window.cancelLodgeRoom = async function () {
+            if (window._lodgeBookRunning) return;
+            if (!window.playerState || window.playerState.isGuest || window.playerState.isAdmin) {
+                return window.customAlert('학생만 숙소 예약을 취소할 수 있습니다.');
+            }
+            const buyerId = String(window.playerState.id || '');
+            window.lodgeState = sanitizeLodgeState(window.lodgeState);
+            const mine = lodgeRoomOf(window.lodgeState, buyerId);
+            if (!mine) return window.customAlert('예약한 숙소가 없습니다.');
+            const occ = mine.occupants.find((o) => o.id === buyerId);
+            const paid = occ ? Number(occ.paid) || 0 : 0;
+            const ok = await window.customConfirm(
+                `${lodgeRoomLabel(mine.id)} 예약을 취소하고 낸 ${formatBongAmount(paid)}을(를) 돌려받을까요?`
+            );
+            if (!ok) return;
+            if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
+            const authOk = await ensureAnonAuthReady();
+            if (!authOk) return window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
+            window._lodgeBookRunning = true;
+            const refundId = `lodgecancel_${buyerId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            try {
+                let appliedBuyerBong = null;
+                await runWithNetworkRetry(async () => {
+                    await runTransaction(db, async (transaction) => {
+                        const ref = lodgeDocRef();
+                        const snap = await transaction.get(ref);
+                        const live = sanitizeLodgeState(snap.exists() ? snap.data() : emptyLodgeState());
+                        const walletSnap = await transaction.get(studentWalletRef(buyerId));
+                        const buyerExists = !!(walletSnap && walletSnap.exists());
+                        const buyerLiveBong = buyerExists
+                            ? (Number((walletSnap.data() || {}).bong) || 0)
+                            : (Number(window.playerState.bong) || 0);
+                        const applied = applyLodgeCancel({
+                            state: live,
+                            studentId: buyerId,
+                            refundId,
+                        });
+                        if (!applied.ok) throw Object.assign(new Error(applied.reason), { extra: applied });
+                        if (applied.already) {
+                            appliedBuyerBong = buyerLiveBong;
+                            return;
+                        }
+                        const nextWallets = applyLodgeWalletChanges({
+                            buyerId,
+                            buyerBong: buyerLiveBong,
+                            charge: 0,
+                            refunds: applied.refunds,
+                            otherBongs: {},
+                        });
+                        transaction.set(ref, applied.state);
+                        if (nextWallets[buyerId] != null) {
+                            writeBusSeatWallet(
+                                transaction,
+                                walletSnap,
+                                buyerId,
+                                nextWallets[buyerId],
+                                `숙소 ${lodgeRoomLabel(applied.roomId)} 취소 환불`,
+                                { source: 'lodgeRefund', roomId: applied.roomId, refundId }
+                            );
+                            appliedBuyerBong = nextWallets[buyerId];
+                        }
+                        window.lodgeState = applied.state;
+                    });
+                }, '숙소 예약 취소');
+                if (Number.isFinite(Number(appliedBuyerBong))) {
+                    window.playerState.bong = normalizeBongValue(appliedBuyerBong);
+                }
+                if (typeof updateUI === 'function') updateUI();
+                window.renderLodgeRooms({ force: true });
+                await window.customAlert(`🛏️ ${lodgeRoomLabel(mine.id)} 예약을 취소했습니다.`);
+            } catch (e) {
+                const code = String(e && e.message ? e.message : e);
+                console.error('cancelLodgeRoom', e);
+                await window.customAlert(lodgeBuyErrorMessage(code, (e && e.extra) || {}));
+            } finally {
+                window._lodgeBookRunning = false;
+            }
+        };
+
+        window.assignLodgeOccupant = async function (roomId) {
+            if (!window.playerState || !window.playerState.isAdmin) return;
+            if (window._lodgeAdminDirty) {
+                return window.customAlert('방 정원·가격을 먼저 저장해 주세요.');
+            }
+            const sel = document.querySelector(`.lodge-admin-add[data-lodge-id="${roomId}"]`);
+            const selectedId = sel && sel.value ? String(sel.value) : '';
+            if (!selectedId) return window.customAlert('넣을 학생을 고르세요.');
+            const gender = studentLodgeGender(selectedId);
+            const preview = applyLodgeAdminAssign({
+                state: window.lodgeState,
+                roomId,
+                selectedId,
+                gender,
+            });
+            if (!preview.ok) {
+                return window.customAlert(lodgeBuyErrorMessage(preview.reason, preview));
+            }
+            let msg = `${lodgeStudentName(selectedId)}을(를) ${lodgeRoomLabel(roomId)}에 넣을까요?`;
+            if (preview.kind === 'move') {
+                msg = `${lodgeStudentName(selectedId)}을(를) ${lodgeRoomLabel(preview.movedFromRoomId)}에서 ${lodgeRoomLabel(roomId)}으로 옮길까요?`;
+            }
+            const ok = await window.customConfirm(msg);
+            if (!ok) return;
+            if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
+            const authOk = await ensureAnonAuthReady();
+            if (!authOk) return window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
+            const actionId = `lodgeadm_${roomId}_${selectedId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            try {
+                await runWithNetworkRetry(async () => {
+                    await runTransaction(db, async (transaction) => {
+                        const ref = lodgeDocRef();
+                        const snap = await transaction.get(ref);
+                        const live = sanitizeLodgeState(snap.exists() ? snap.data() : emptyLodgeState());
+                        const applied = applyLodgeAdminAssign({
+                            state: live,
+                            roomId,
+                            selectedId,
+                            gender,
+                            actionId,
+                        });
+                        if (!applied.ok) throw Object.assign(new Error(applied.reason), { extra: applied });
+                        transaction.set(ref, applied.state);
+                        window.lodgeState = applied.state;
+                    });
+                }, '숙소 학생 배치');
+                window.renderLodgeRooms({ force: true });
+                await window.customAlert(`✅ ${lodgeStudentName(selectedId)}을(를) ${lodgeRoomLabel(roomId)}에 넣었습니다.`);
+            } catch (e) {
+                const code = String(e && e.message ? e.message : e);
+                console.error('assignLodgeOccupant', e);
+                await window.customAlert(lodgeBuyErrorMessage(code, (e && e.extra) || {}));
+            }
+        };
+
+        window.removeLodgeOccupant = async function (roomId, studentId) {
+            if (!window.playerState || !window.playerState.isAdmin) return;
+            if (window._lodgeAdminDirty) {
+                return window.customAlert('방 정원·가격을 먼저 저장해 주세요.');
+            }
+            const name = lodgeStudentName(studentId);
+            const ok = await window.customConfirm(`${name}을(를) ${lodgeRoomLabel(roomId)}에서 내보내고 낸 봉을 돌려줄까요?`);
+            if (!ok) return;
+            if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
+            const authOk = await ensureAnonAuthReady();
+            if (!authOk) return window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
+            const actionId = `lodgerm_${roomId}_${studentId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            try {
+                await runWithNetworkRetry(async () => {
+                    await runTransaction(db, async (transaction) => {
+                        const ref = lodgeDocRef();
+                        const snap = await transaction.get(ref);
+                        const live = sanitizeLodgeState(snap.exists() ? snap.data() : emptyLodgeState());
+                        const walletSnap = await transaction.get(studentWalletRef(studentId));
+                        const applied = applyLodgeAdminRemove({
+                            state: live,
+                            roomId,
+                            studentId,
+                            actionId,
+                        });
+                        if (!applied.ok) throw Object.assign(new Error(applied.reason), { extra: applied });
+                        transaction.set(ref, applied.state);
+                        if (!applied.already && applied.refunds.length) {
+                            applyLodgeWalletWrites(
+                                transaction,
+                                applied,
+                                { [studentId]: walletSnap },
+                                () => `숙소 ${lodgeRoomLabel(roomId)} 내보내기 환불`
+                            );
+                        }
+                        window.lodgeState = applied.state;
+                    });
+                }, '숙소 학생 내보내기');
+                window.renderLodgeRooms({ force: true });
+                await window.customAlert(`✅ ${name}을(를) ${lodgeRoomLabel(roomId)}에서 내보냈습니다.`);
+            } catch (e) {
+                const code = String(e && e.message ? e.message : e);
+                console.error('removeLodgeOccupant', e);
+                await window.customAlert(lodgeBuyErrorMessage(code, (e && e.extra) || {}));
+            }
+        };
+
+        window.masterResetLodgeForNextTrip = async function () {
+            if (!window.playerState || !window.playerState.isAdmin) {
+                return window.customAlert('마스터만 숙소를 초기화할 수 있습니다.');
+            }
+            if (window._lodgeAdminDirty) {
+                return window.customAlert('방 정원·가격을 먼저 저장해 주세요.');
+            }
+            const ok = await window.customConfirm(
+                '다음 여행을 위해 숙소를 완전히 초기화할까요?\n\n예약·이력을 모두 지웁니다.\n이미 낸 방값은 돌려주지 않습니다.\n정원·가격·열림만 남습니다.'
+            );
+            if (!ok) return;
+            if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
+            const authOk = await ensureAnonAuthReady();
+            if (!authOk) return window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
+            try {
+                await runWithNetworkRetry(async () => {
+                    await runTransaction(db, async (transaction) => {
+                        const ref = lodgeDocRef();
+                        const snap = await transaction.get(ref);
+                        const live = sanitizeLodgeState(snap.exists() ? snap.data() : emptyLodgeState());
+                        const next = resetLodgeForNextTrip(live);
+                        transaction.set(ref, next);
+                        window.lodgeState = next;
+                    });
+                }, '숙소 다음 여행 초기화');
+                window._lodgeAdminDirty = false;
+                window.renderLodgeRooms({ force: true });
+                await window.customAlert('숙소를 다음 여행용으로 초기화했습니다. 낸 봉은 돌려주지 않았습니다.');
+            } catch (e) {
+                console.error('masterResetLodgeForNextTrip', e);
                 await window.customAlert('저장 실패: ' + (e && e.message ? e.message : String(e)));
             }
         };

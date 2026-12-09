@@ -5910,6 +5910,75 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             }
         }
 
+        /* 숙소 예약 (1~4호방) */
+        .lodge-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+        }
+        @media (min-width: 640px) {
+            .lodge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        .lodge-card {
+            border-radius: 1.25rem;
+            padding: 0.9rem 0.95rem 1rem;
+            background: #0f172a;
+            border: 1px solid #334155;
+        }
+        .lodge-card.is-girls { border-color: #f9a8d4; background: linear-gradient(180deg, rgba(190, 24, 93, 0.18), #0f172a 46%); }
+        .lodge-card.is-boys { border-color: #7dd3fc; background: linear-gradient(180deg, rgba(14, 116, 144, 0.22), #0f172a 46%); }
+        .lodge-card.is-mine { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55); }
+        .lodge-card.is-full { opacity: 0.92; }
+        .lodge-card.is-off { opacity: 0.55; filter: grayscale(0.35); }
+        .lodge-card.is-blocked { opacity: 0.72; }
+        .lodge-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin-bottom: 0.45rem;
+        }
+        .lodge-card-title { font-size: 0.95rem; font-weight: 900; color: #fff; }
+        .lodge-card-gender { font-size: 10px; font-weight: 800; }
+        .lodge-card.is-girls .lodge-card-gender { color: #fbcfe8; }
+        .lodge-card.is-boys .lodge-card-gender { color: #bae6fd; }
+        .lodge-card-meta { font-size: 10px; font-weight: 800; color: #fde68a; }
+        .lodge-card-reason { font-size: 10px; font-weight: 800; color: #fda4af; margin: 0.2rem 0 0.45rem; }
+        .lodge-card-list {
+            min-height: 3.2rem;
+            margin: 0.35rem 0 0.55rem;
+            padding: 0.45rem 0.55rem;
+            border-radius: 0.8rem;
+            background: rgba(2, 6, 23, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            font-size: 11px;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+        .lodge-card-list li { display: flex; justify-content: space-between; gap: 0.4rem; align-items: center; }
+        .lodge-card-list .is-empty { color: #64748b; font-weight: 700; }
+        .lodge-card-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .lodge-card-actions button {
+            font-size: 10px;
+            font-weight: 800;
+            border-radius: 0.7rem;
+            padding: 0.45rem 0.7rem;
+        }
+        .lodge-admin-row { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: end; margin-top: 0.55rem; }
+        .lodge-admin-row label { font-size: 10px; font-weight: 800; color: #cbd5e1; }
+        .lodge-admin-row input[type="number"],
+        .lodge-admin-row select {
+            display: block;
+            margin-top: 0.2rem;
+            background: #020617;
+            border: 1px solid #475569;
+            color: #fff;
+            border-radius: 0.5rem;
+            padding: 0.35rem 0.45rem;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
         /* 수업도구 — 보드게임(오목) */
         .boardgame-panel {
             display: flex;

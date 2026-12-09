@@ -1149,6 +1149,58 @@ describe('firestore rules: admins 허용목록', { skip: emulatorOn ? false : 'F
         await assertFails(setDoc(doc(guest, path), { seats }, { merge: true }));
     });
 
+    it('숙소는 4방·성별·정원 모양만 저장하고 지우지 못한다', async () => {
+        const path = 'artifacts/class1/public/data/estate/lodge';
+        const room = (id, gender, extra = {}) => ({
+            id,
+            gender,
+            capacity: 6,
+            price: 10,
+            open: true,
+            occupants: [],
+            ...extra,
+        });
+        const valid = {
+            bookingOpen: true,
+            rooms: [
+                room(1, 'F', { occupants: [{ id: '2', paid: 10 }] }),
+                room(2, 'F'),
+                room(3, 'M'),
+                room(4, 'M'),
+            ],
+            purchaseHistory: [],
+        };
+        const db = anon().firestore();
+        await assertSucceeds(setDoc(doc(db, path), valid));
+        await assertSucceeds(setDoc(doc(db, path), {
+            ...valid,
+            bookingOpen: false,
+            rooms: [
+                room(1, 'F'),
+                room(2, 'F', { capacity: 8, price: 0 }),
+                room(3, 'M', { occupants: [{ id: '1', paid: 0 }] }),
+                room(4, 'M', { open: false }),
+            ],
+        }));
+        await assertFails(setDoc(doc(db, path), {
+            ...valid,
+            rooms: [room(1, 'M'), room(2, 'F'), room(3, 'M'), room(4, 'M')],
+        }));
+        await assertFails(setDoc(doc(db, path), {
+            ...valid,
+            rooms: [
+                room(1, 'F', { occupants: [{ id: '2', paid: 10 }, { id: '3', paid: 10 }, { id: '6', paid: 10 }, { id: '7', paid: 10 }, { id: '10', paid: 10 }, { id: '13', paid: 10 }, { id: '99', paid: 10 }] }),
+                room(2, 'F'),
+                room(3, 'M'),
+                room(4, 'M'),
+            ],
+        }));
+        await assertFails(setDoc(doc(db, path), { bookingOpen: true, rooms: [], purchaseHistory: [] }));
+        await assertFails(deleteDoc(doc(db, path)));
+        const guest = testEnv.unauthenticatedContext().firestore();
+        await assertFails(setDoc(doc(guest, path), valid));
+    });
+
     it('익명 로그인은 OX 문제 은행과 마스터 PIN을 저장하고, 로그인 없으면 저장하지 못한다', async () => {
         const db = anon().firestore();
         await assertSucceeds(setDoc(doc(db, 'artifacts/class1/public/data/oxQuizBank/bank'), {

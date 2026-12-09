@@ -235,6 +235,67 @@ service cloud.firestore {
       return string(request.path).matches('^/databases/[^/]+/documents/artifacts/[^/]+/public/data/estate/state$');
     }
 
+    function isEstateLodgeDoc() {
+      return string(request.path).matches('^/databases/[^/]+/documents/artifacts/[^/]+/public/data/estate/lodge$');
+    }
+
+    // 숙소 4방. 성별(1·2여 / 3·4남)·정원 초과·이력 길이를 문서 모양으로 묶습니다.
+    // 학생 성별 값은 명단에 있어 규칙에서 학번과 대조하지 못합니다. 앱 트랜잭션이 막습니다.
+    function lodgeOccupantShape(o) {
+      return o is map
+        && o.id is string
+        && o.id.size() >= 1
+        && o.id.size() <= 20
+        && o.paid is int
+        && o.paid >= 0
+        && o.paid <= 5000;
+    }
+
+    function lodgeRoomShape(r, expectedId, expectedGender) {
+      return r is map
+        && r.id == expectedId
+        && r.gender == expectedGender
+        && r.capacity is int && r.capacity >= 1 && r.capacity <= 20
+        && r.price is int && r.price >= 0 && r.price <= 5000
+        && r.open is bool
+        && r.occupants is list
+        && r.occupants.size() <= r.capacity
+        && (r.occupants.size() == 0
+          || (lodgeOccupantShape(r.occupants[0])
+            && (r.occupants.size() < 2 || lodgeOccupantShape(r.occupants[1]))
+            && (r.occupants.size() < 3 || lodgeOccupantShape(r.occupants[2]))
+            && (r.occupants.size() < 4 || lodgeOccupantShape(r.occupants[3]))
+            && (r.occupants.size() < 5 || lodgeOccupantShape(r.occupants[4]))
+            && (r.occupants.size() < 6 || lodgeOccupantShape(r.occupants[5]))
+            && (r.occupants.size() < 7 || lodgeOccupantShape(r.occupants[6]))
+            && (r.occupants.size() < 8 || lodgeOccupantShape(r.occupants[7]))
+            && (r.occupants.size() < 9 || lodgeOccupantShape(r.occupants[8]))
+            && (r.occupants.size() < 10 || lodgeOccupantShape(r.occupants[9]))
+            && (r.occupants.size() < 11 || lodgeOccupantShape(r.occupants[10]))
+            && (r.occupants.size() < 12 || lodgeOccupantShape(r.occupants[11]))
+            && (r.occupants.size() < 13 || lodgeOccupantShape(r.occupants[12]))
+            && (r.occupants.size() < 14 || lodgeOccupantShape(r.occupants[13]))
+            && (r.occupants.size() < 15 || lodgeOccupantShape(r.occupants[14]))
+            && (r.occupants.size() < 16 || lodgeOccupantShape(r.occupants[15]))
+            && (r.occupants.size() < 17 || lodgeOccupantShape(r.occupants[16]))
+            && (r.occupants.size() < 18 || lodgeOccupantShape(r.occupants[17]))
+            && (r.occupants.size() < 19 || lodgeOccupantShape(r.occupants[18]))
+            && (r.occupants.size() < 20 || lodgeOccupantShape(r.occupants[19]))));
+    }
+
+    function lodgeShapeOk() {
+      let d = request.resource.data;
+      return d.bookingOpen is bool
+        && d.rooms is list
+        && d.rooms.size() == 4
+        && d.purchaseHistory is list
+        && d.purchaseHistory.size() <= 40
+        && lodgeRoomShape(d.rooms[0], 1, 'F')
+        && lodgeRoomShape(d.rooms[1], 2, 'F')
+        && lodgeRoomShape(d.rooms[2], 3, 'M')
+        && lodgeRoomShape(d.rooms[3], 4, 'M');
+    }
+
     // 자리 배열이 없거나 비어 있으면 기존 주인·임시 배치를 지우지 못합니다.
     function estateSeatsPresent() {
       return request.resource.data.seats is list
@@ -856,6 +917,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 숙소 예약. 공개 와일드카드와 OR 되지 않게 빼 둡니다.
+    // 로그인한 사용자만 모양에 맞는 문서를 만들고 고칩니다. 삭제는 금지입니다.
+    match /artifacts/{appId}/public/data/estate/lodge {
+      allow read: if true;
+      allow create: if signedIn() && lodgeShapeOk();
+      allow update: if signedIn() && lodgeShapeOk();
+      allow delete: if false;
+    }
+
     // 공개 와일드카드와 OR 되므로, 이 문서의 쓰기는 여기서만 허용합니다.
     // #68: 로그인한 사용자(익명 포함)가 GM 전용 키와 shopDiscount를 만들고 고칩니다.
     // 익명 인증에는 학번이 없어 규칙만으로 학생과 마스터를 나누지 않습니다.
@@ -1169,6 +1239,7 @@ service cloud.firestore {
         && !isApprovedClassIdDoc()
         && !isOxQuizBankDoc()
         && !isEstateStateDoc()
+        && !isEstateLodgeDoc()
         && !isAlkkagiLiveDoc()
         && !isBoardGameRoomDoc()
         && studentClassXpSlotAllowed();

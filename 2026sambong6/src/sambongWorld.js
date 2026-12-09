@@ -1454,7 +1454,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.20';
+        const APP_VERSION = 'v2.22';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -24059,7 +24059,7 @@ ${subjectLine}
                                 ${plazaPetHtml(displayData)}
                                 <div class="plaza-card-lv text-[8px] font-bold ${lv.info.textColor} bg-slate-900/50 px-1.5 py-0.5 rounded">Lv.${exactLv}<span class="plaza-rank-name"> ${lv.info.name}</span></div>
                             </div>
-                            <div class="plaza-card-name font-bold text-white bg-slate-900 px-1 py-0.5 rounded text-[9px] sm:text-[10px] w-full text-center truncate border border-slate-700">${idLabel}</div>
+                            <div class="plaza-card-name font-black w-full text-center" data-rank="${lv.info.ring}" title="${escapeHtmlAttr(idLabel)}"><span class="plaza-name-mark" aria-hidden="true">${lv.info.prop || ''}</span><span class="plaza-name-text">${idLabel}</span></div>
                             ${praiseBtn}
                             ${buildPlazaStatusMessageHtml(displayData)}
                         </div>

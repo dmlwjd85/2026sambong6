@@ -1482,11 +1482,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-<<<<<<< HEAD
-        const APP_VERSION = 'v2.23';
-=======
         const APP_VERSION = 'v2.24';
->>>>>>> 3d7eae7 (숙소 호실을 자리 5개로 나눠 버스처럼 사게 함 (v2.24))
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -26046,7 +26042,9 @@ ${subjectLine}
                         : '';
                     const click = (!admin && !spaceBlock)
                         ? `onclick="window.bookLodgeRoom(${room.id}, ${space.id})"`
-                        : '';
+                        : (!admin && spaceBlock && spaceBlock !== 'login')
+                            ? `onclick="window.explainLodgeSpaceBlock(${room.id}, ${space.id})"`
+                            : '';
                     return `<div class="${sCls}" data-lodge-room="${room.id}" data-lodge-space="${space.id}" ${click}>
                         <span class="lodge-space-no">${space.id}번</span>
                         <span class="lodge-space-name">${escapeHtmlAttr(label)}</span>
@@ -26083,7 +26081,7 @@ ${subjectLine}
                             <select class="lodge-admin-add w-full" data-lodge-id="${room.id}">${options}</select>
                         </label>
                         <label>자리
-                            <select class="lodge-admin-space w-20" data-lodge-id="${room.id}">${spaceOpts}</select>
+                            <select class="lodge-admin-space min-w-[8.5rem]" data-lodge-id="${room.id}">${spaceOpts}</select>
                         </label>
                         <button type="button" class="bg-rose-700 hover:bg-rose-600 text-white" onclick="window.assignLodgeOccupant(${room.id})">넣기</button>
                     </div>`;
@@ -26232,6 +26230,28 @@ ${subjectLine}
                 console.error('saveLodgeSettings', e);
                 await window.customAlert('저장 실패: ' + (e && e.message ? e.message : String(e)));
             }
+        };
+
+        window.explainLodgeSpaceBlock = function (roomId, spaceId) {
+            window.lodgeState = sanitizeLodgeState(window.lodgeState);
+            const room = (window.lodgeState.rooms || []).find((r) => r.id === Math.floor(Number(roomId)));
+            if (!room) return;
+            const space = (room.spaces || []).find((s) => s.id === Math.floor(Number(spaceId)));
+            const meId = window.playerState && !window.playerState.isGuest && !window.playerState.isAdmin
+                ? String(window.playerState.id || '')
+                : '';
+            const block = lodgeBookBlockReason(room, {
+                gender: meId ? studentLodgeGender(meId) : null,
+                bookingOpen: window.lodgeState.bookingOpen,
+                studentId: meId,
+                space,
+            });
+            if (!block) return;
+            return window.customAlert(lodgeBuyErrorMessage(block, {
+                roomGender: room.gender,
+                roomId: room.id,
+                spaceId: space ? space.id : spaceId,
+            }));
         };
 
         window.bookLodgeRoom = async function (roomId, spaceId) {

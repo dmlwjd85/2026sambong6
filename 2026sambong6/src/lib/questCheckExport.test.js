@@ -196,6 +196,6 @@ describe('퀘스트 체크 엑셀은 선생님만', () => {
         const body = src.slice(start, start + 500);
         assert.match(body, /isAdmin/);
         assert.match(body, /선생님만/);
-        assert.match(src, /APP_VERSION = 'v2\.23'/);
+        assert.match(src, /APP_VERSION = 'v2\.24'/);
     });
 });

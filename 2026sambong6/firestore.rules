@@ -241,59 +241,7 @@ service cloud.firestore {
 
     // 숙소 4방·호실당 자리 5개. 성별(1·2여 / 3·4남)·이력·held 길이를 문서 모양으로 묶습니다.
     // 학생 성별 값은 명단에 있어 규칙에서 학번과 대조하지 못합니다. 앱 트랜잭션이 막습니다.
-    function lodgeOwnerOk(owner) {
-      return owner == null
-        || (owner is string && owner.size() >= 1 && owner.size() <= 20);
-    }
-
-    function lodgeSpaceShape(s, expectedId) {
-      return s is map
-        && s.id == expectedId
-        && lodgeOwnerOk(s.owner)
-        && s.paid is int
-        && s.paid >= 0
-        && s.paid <= 5000;
-    }
-
-    function lodgeHeldShape(h) {
-      return h is map
-        && h.id is string
-        && h.id.size() >= 1
-        && h.id.size() <= 20
-        && h.paid is int
-        && h.paid >= 0
-        && h.paid <= 5000
-        && h.roomId is int
-        && h.roomId >= 1
-        && h.roomId <= 4;
-    }
-
-    function lodgeHeldListOk(held) {
-      return held is list
-        && held.size() <= 20
-        && (held.size() == 0
-          || (lodgeHeldShape(held[0])
-            && (held.size() < 2 || lodgeHeldShape(held[1]))
-            && (held.size() < 3 || lodgeHeldShape(held[2]))
-            && (held.size() < 4 || lodgeHeldShape(held[3]))
-            && (held.size() < 5 || lodgeHeldShape(held[4]))
-            && (held.size() < 6 || lodgeHeldShape(held[5]))
-            && (held.size() < 7 || lodgeHeldShape(held[6]))
-            && (held.size() < 8 || lodgeHeldShape(held[7]))
-            && (held.size() < 9 || lodgeHeldShape(held[8]))
-            && (held.size() < 10 || lodgeHeldShape(held[9]))
-            && (held.size() < 11 || lodgeHeldShape(held[10]))
-            && (held.size() < 12 || lodgeHeldShape(held[11]))
-            && (held.size() < 13 || lodgeHeldShape(held[12]))
-            && (held.size() < 14 || lodgeHeldShape(held[13]))
-            && (held.size() < 15 || lodgeHeldShape(held[14]))
-            && (held.size() < 16 || lodgeHeldShape(held[15]))
-            && (held.size() < 17 || lodgeHeldShape(held[16]))
-            && (held.size() < 18 || lodgeHeldShape(held[17]))
-            && (held.size() < 19 || lodgeHeldShape(held[18]))
-            && (held.size() < 20 || lodgeHeldShape(held[19]))));
-    }
-
+    // 자리 주인을 칸마다 풀면 규칙 식 한도(1000)를 넘기므로, 방·자리 개수와 성별만 묶습니다.
     function lodgeRoomShape(r, expectedId, expectedGender) {
       return r is map
         && r.id == expectedId
@@ -301,12 +249,7 @@ service cloud.firestore {
         && r.price is int && r.price >= 0 && r.price <= 5000
         && r.open is bool
         && r.spaces is list
-        && r.spaces.size() == 5
-        && lodgeSpaceShape(r.spaces[0], 1)
-        && lodgeSpaceShape(r.spaces[1], 2)
-        && lodgeSpaceShape(r.spaces[2], 3)
-        && lodgeSpaceShape(r.spaces[3], 4)
-        && lodgeSpaceShape(r.spaces[4], 5);
+        && r.spaces.size() == 5;
     }
 
     function lodgeShapeOk() {
@@ -316,7 +259,8 @@ service cloud.firestore {
         && d.rooms.size() == 4
         && d.purchaseHistory is list
         && d.purchaseHistory.size() <= 40
-        && lodgeHeldListOk(d.held)
+        && d.held is list
+        && d.held.size() <= 20
         && lodgeRoomShape(d.rooms[0], 1, 'F')
         && lodgeRoomShape(d.rooms[1], 2, 'F')
         && lodgeRoomShape(d.rooms[2], 3, 'M')

@@ -1,23 +1,24 @@
 /**
- * 숙소 예약 (1~4호방).
- * 1·2호는 여학생만, 3·4호는 남학생만. 한 학생은 한 방만 잡을 수 있습니다.
- * 버스 자리처럼 봉을 내고 예약하며, 취소·이동 시 낸 봉만 돌려줍니다.
+ * 숙소 예약 (1~4호방, 호실당 자리 1~5).
+ * 1·2호는 여학생만, 3·4호는 남학생만. 한 학생은 자리 하나만 잡을 수 있습니다.
+ * 버스 자리처럼 빈 자리를 골라 봉을 내고 사며, 취소·이동 시 낸 봉만 돌려줍니다.
+ * 예전 방 단위 예약(occupants)은 빈 자리에 옮겨 심고, 넘치면 같은 성별 다른 방·held에 둡니다.
  */
 
 export const LODGE_ROOM_COUNT = 4;
 export const LODGE_ROOM_IDS = Object.freeze([1, 2, 3, 4]);
+export const LODGE_SPACES_PER_ROOM = 5;
+export const LODGE_SPACE_IDS = Object.freeze([1, 2, 3, 4, 5]);
 export const LODGE_ROOM_GENDER = Object.freeze({
     1: 'F',
     2: 'F',
     3: 'M',
     4: 'M',
 });
-export const LODGE_DEFAULT_CAPACITY = 6;
-export const LODGE_CAPACITY_MIN = 1;
-export const LODGE_CAPACITY_MAX = 20;
 export const LODGE_DEFAULT_PRICE = 10;
 export const LODGE_PRICE_MAX = 5000;
 export const LODGE_HISTORY_LIMIT = 40;
+export const LODGE_HELD_LIMIT = 20;
 
 function cleanId(raw) {
     const id = String(raw || '').trim().slice(0, 20);
@@ -34,10 +35,6 @@ export function sanitizeLodgePrice(raw, fallback = LODGE_DEFAULT_PRICE) {
     return clipInt(raw, 0, LODGE_PRICE_MAX, fallback);
 }
 
-export function sanitizeLodgeCapacity(raw, fallback = LODGE_DEFAULT_CAPACITY) {
-    return clipInt(raw, LODGE_CAPACITY_MIN, LODGE_CAPACITY_MAX, fallback);
-}
-
 export function sanitizeLodgePaid(raw) {
     return clipInt(raw, 0, LODGE_PRICE_MAX, 0);
 }
@@ -46,6 +43,14 @@ export function lodgeRoomLabel(roomId) {
     const id = Math.floor(Number(roomId));
     if (!Number.isFinite(id) || id < 1 || id > LODGE_ROOM_COUNT) return '숙소';
     return `${id}호방`;
+}
+
+export function lodgeSpaceLabel(roomId, spaceId) {
+    const sid = Math.floor(Number(spaceId));
+    const spacePart = Number.isFinite(sid) && sid >= 1 && sid <= LODGE_SPACES_PER_ROOM
+        ? ` ${sid}번`
+        : '';
+    return `${lodgeRoomLabel(roomId)}${spacePart}`;
 }
 
 export function lodgeGenderLabel(gender) {
@@ -64,18 +69,21 @@ export function normalizeLodgeGender(raw) {
     return null;
 }
 
-function emptyOccupant(id, paid = 0) {
-    return { id, paid: sanitizeLodgePaid(paid) };
+function emptySpace(id) {
+    return { id, owner: null, paid: 0 };
+}
+
+function emptySpaces() {
+    return LODGE_SPACE_IDS.map((id) => emptySpace(id));
 }
 
 function emptyRoom(id) {
     return {
         id,
         gender: LODGE_ROOM_GENDER[id],
-        capacity: LODGE_DEFAULT_CAPACITY,
         price: LODGE_DEFAULT_PRICE,
         open: true,
-        occupants: [],
+        spaces: emptySpaces(),
     };
 }
 
@@ -83,37 +91,101 @@ export function emptyLodgeState() {
     return {
         bookingOpen: true,
         rooms: LODGE_ROOM_IDS.map((id) => emptyRoom(id)),
+        held: [],
         purchaseHistory: [],
     };
 }
 
 function sanitizeOccupant(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const id = cleanId(raw.id);
+    const id = cleanId(raw.id || raw.owner);
     if (!id) return null;
-    return emptyOccupant(id, raw.paid);
+    return { id, paid: sanitizeLodgePaid(raw.paid) };
+}
+
+function sanitizeSpace(raw, expectedId) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    // owner만 학생 번호로 봅니다. id는 자리 번호라서 비어 있는 칸의 주인으로 쓰면 안 됩니다.
+    const owner = cleanId(src.owner);
+    return {
+        id: expectedId,
+        owner: owner || null,
+        paid: owner ? sanitizeLodgePaid(src.paid) : 0,
+    };
+}
+
+function sanitizeHeldRow(raw) {
+    const occ = sanitizeOccupant(raw);
+    if (!occ) return null;
+    const roomId = Math.floor(Number(raw && raw.roomId));
+    return {
+        id: occ.id,
+        paid: occ.paid,
+        roomId: Number.isFinite(roomId) && roomId >= 1 && roomId <= LODGE_ROOM_COUNT
+            ? roomId
+            : 1,
+    };
+}
+
+function firstEmptySpace(room) {
+    return (room && Array.isArray(room.spaces) ? room.spaces : []).find((s) => s && !s.owner) || null;
+}
+
+function spaceById(room, spaceId) {
+    const id = Math.floor(Number(spaceId));
+    if (!Number.isFinite(id)) return null;
+    return (room && Array.isArray(room.spaces) ? room.spaces : []).find((s) => s && s.id === id) || null;
+}
+
+function occupiedCount(room) {
+    return (room && Array.isArray(room.spaces) ? room.spaces : []).reduce((n, s) => n + (s && s.owner ? 1 : 0), 0);
+}
+
+export function lodgeOccupiedCount(room) {
+    return occupiedCount(room);
+}
+
+function placeOnSpace(space, studentId, paid) {
+    const id = cleanId(studentId);
+    space.owner = id || null;
+    space.paid = id ? sanitizeLodgePaid(paid) : 0;
+}
+
+function clearSpace(space) {
+    if (!space) return null;
+    const owner = cleanId(space.owner);
+    if (!owner) {
+        space.owner = null;
+        space.paid = 0;
+        return null;
+    }
+    const occ = { id: owner, paid: sanitizeLodgePaid(space.paid) };
+    space.owner = null;
+    space.paid = 0;
+    return occ;
 }
 
 function sanitizeRoom(raw, expectedId) {
     const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    const id = expectedId;
-    const capacity = sanitizeLodgeCapacity(src.capacity, LODGE_DEFAULT_CAPACITY);
-    const seen = new Set();
-    const occupants = [];
+    const spaces = emptySpaces();
+    if (Array.isArray(src.spaces) && src.spaces.length) {
+        LODGE_SPACE_IDS.forEach((sid, i) => {
+            const byId = src.spaces.find((s) => Math.floor(Number(s && s.id)) === sid);
+            spaces[i] = sanitizeSpace(byId || src.spaces[i], sid);
+        });
+    }
+    const leftover = [];
     (Array.isArray(src.occupants) ? src.occupants : []).forEach((row) => {
         const occ = sanitizeOccupant(row);
-        if (!occ || seen.has(occ.id)) return;
-        if (occupants.length >= capacity) return;
-        seen.add(occ.id);
-        occupants.push(occ);
+        if (occ) leftover.push(occ);
     });
     return {
-        id,
-        gender: LODGE_ROOM_GENDER[id],
-        capacity,
+        id: expectedId,
+        gender: LODGE_ROOM_GENDER[expectedId],
         price: sanitizeLodgePrice(src.price, LODGE_DEFAULT_PRICE),
         open: src.open !== false,
-        occupants,
+        spaces,
+        leftover,
     };
 }
 
@@ -125,15 +197,23 @@ function sanitizeHistoryEntry(raw) {
     const studentId = cleanId(raw.studentId);
     const kind = String(raw.kind || 'book').slice(0, 20);
     const prevRoomId = Math.floor(Number(raw.prevRoomId));
+    const spaceId = Math.floor(Number(raw.spaceId));
+    const prevSpaceId = Math.floor(Number(raw.prevSpaceId));
     return {
         id,
         studentId,
         roomId,
+        spaceId: Number.isFinite(spaceId) && spaceId >= 1 && spaceId <= LODGE_SPACES_PER_ROOM
+            ? spaceId
+            : null,
         price: sanitizeLodgePaid(raw.price),
         kind: kind || 'book',
         at: Number.isFinite(Number(raw.at)) ? Number(raw.at) : 0,
         prevRoomId: Number.isFinite(prevRoomId) && prevRoomId >= 1 && prevRoomId <= LODGE_ROOM_COUNT
             ? prevRoomId
+            : null,
+        prevSpaceId: Number.isFinite(prevSpaceId) && prevSpaceId >= 1 && prevSpaceId <= LODGE_SPACES_PER_ROOM
+            ? prevSpaceId
             : null,
     };
 }
@@ -146,15 +226,66 @@ export function sanitizeLodgeHistory(raw) {
         .slice(-LODGE_HISTORY_LIMIT);
 }
 
-function dedupeOccupantsAcrossRooms(rooms) {
+function placeOccupantIntoRooms(rooms, occ, seen) {
+    if (!occ || !occ.id || seen.has(occ.id)) return true;
+    const preferId = Math.floor(Number(occ.roomId));
+    const prefer = rooms.find((r) => r.id === preferId) || null;
+    // 닫힌 방에는 자동으로 넣지 않습니다. 선생님이 직접 넣을 때만 닫힌 방을 씁니다.
+    let slot = prefer && prefer.open !== false ? firstEmptySpace(prefer) : null;
+    if (!slot) {
+        const gender = (prefer && prefer.gender) || LODGE_ROOM_GENDER[preferId] || null;
+        const alt = rooms.find((r) => r.open !== false && (!gender || r.gender === gender) && firstEmptySpace(r));
+        slot = alt ? firstEmptySpace(alt) : null;
+    }
+    if (!slot) return false;
+    placeOnSpace(slot, occ.id, occ.paid);
+    seen.add(occ.id);
+    return true;
+}
+
+/**
+ * 예전 occupants 배열·넘친 예약을 빈 자리에 심습니다.
+ * 같은 방이 가득이면 같은 성별 다른 방, 그래도 남으면 held에 두어 봉을 잃지 않게 합니다.
+ */
+function migrateOccupantsIntoSpaces(rooms, extraHeld) {
     const seen = new Set();
     rooms.forEach((room) => {
-        room.occupants = room.occupants.filter((occ) => {
-            if (!occ || seen.has(occ.id)) return false;
-            seen.add(occ.id);
-            return true;
+        (room.spaces || []).forEach((space) => {
+            if (!space || !space.owner) return;
+            if (seen.has(space.owner)) {
+                clearSpace(space);
+                return;
+            }
+            seen.add(space.owner);
         });
     });
+    const queue = [];
+    rooms.forEach((room) => {
+        (room.leftover || []).forEach((occ) => {
+            if (!occ || !occ.id || seen.has(occ.id)) return;
+            queue.push({ id: occ.id, paid: occ.paid, roomId: room.id });
+        });
+        delete room.leftover;
+    });
+    (Array.isArray(extraHeld) ? extraHeld : []).forEach((row) => {
+        const held = sanitizeHeldRow(row);
+        if (!held || seen.has(held.id)) return;
+        queue.push(held);
+    });
+    const held = [];
+    queue.forEach((occ) => {
+        if (!placeOccupantIntoRooms(rooms, occ, seen)) {
+            if (held.length < LODGE_HELD_LIMIT && !held.some((h) => h.id === occ.id)) {
+                held.push({
+                    id: occ.id,
+                    paid: sanitizeLodgePaid(occ.paid),
+                    roomId: Math.floor(Number(occ.roomId)) || 1,
+                });
+                seen.add(occ.id);
+            }
+        }
+    });
+    return held;
 }
 
 export function sanitizeLodgeState(raw) {
@@ -167,10 +298,11 @@ export function sanitizeLodgeState(raw) {
         byId.set(expected, sanitizeRoom(r, expected));
     });
     const rooms = LODGE_ROOM_IDS.map((id) => byId.get(id) || emptyRoom(id));
-    dedupeOccupantsAcrossRooms(rooms);
+    const held = migrateOccupantsIntoSpaces(rooms, src.held);
     return {
         bookingOpen: src.bookingOpen !== false,
         rooms,
+        held,
         purchaseHistory: sanitizeLodgeHistory(src.purchaseHistory),
     };
 }
@@ -195,8 +327,25 @@ function occupancyOnBoard(board, studentId) {
     if (!id) return null;
     const rooms = board && Array.isArray(board.rooms) ? board.rooms : [];
     for (const room of rooms) {
-        const occ = (room.occupants || []).find((o) => o && o.id === id);
-        if (occ) return { room, occupant: occ };
+        const space = (room.spaces || []).find((s) => s && s.owner === id);
+        if (space) {
+            return {
+                room,
+                space,
+                occupant: { id, paid: sanitizeLodgePaid(space.paid) },
+                held: false,
+            };
+        }
+    }
+    const held = (board && Array.isArray(board.held) ? board.held : [])
+        .find((h) => h && h.id === id);
+    if (held) {
+        return {
+            room: roomById(board, held.roomId) || { id: held.roomId, gender: LODGE_ROOM_GENDER[held.roomId] },
+            space: null,
+            occupant: { id, paid: sanitizeLodgePaid(held.paid) },
+            held: true,
+        };
     }
     return null;
 }
@@ -210,12 +359,20 @@ export function lodgeRoomOf(state, studentId) {
     return found ? found.room : null;
 }
 
-function removeOccupant(room, studentId) {
+export function lodgeSpaceOf(state, studentId) {
+    const found = findLodgeOccupancy(state, studentId);
+    return found ? found.space : null;
+}
+
+function removeOccupant(board, studentId) {
     const id = cleanId(studentId);
-    const idx = room.occupants.findIndex((o) => o.id === id);
-    if (idx < 0) return null;
-    const [occ] = room.occupants.splice(idx, 1);
-    return occ;
+    const found = occupancyOnBoard(board, id);
+    if (!found) return null;
+    if (found.held) {
+        board.held = (board.held || []).filter((h) => h && h.id !== id);
+        return found.occupant;
+    }
+    return clearSpace(found.space);
 }
 
 function alreadyResult(board, extra = {}) {
@@ -227,17 +384,19 @@ function alreadyResult(board, extra = {}) {
         charge: 0,
         refunds: [],
         vacatedRoomId: null,
+        vacatedSpaceId: null,
         ...extra,
     };
 }
 
 /**
- * 학생이 방을 예약합니다.
- * 다른 방에 있으면 그 방을 비우고 낸 봉을 돌려받은 뒤 새 방 값을 냅니다.
+ * 학생이 방의 특정 자리를 예약합니다.
+ * 다른 자리에 있으면 그 자리를 비우고 낸 봉을 돌려받은 뒤 새 자리 값을 냅니다.
  */
 export function applyLodgeBook({
     state,
     roomId,
+    spaceId,
     studentId,
     gender,
     buyerBong,
@@ -251,11 +410,15 @@ export function applyLodgeBook({
     const rid = Math.floor(Number(roomId));
     const room = roomById(board, rid);
     if (!room) return { ok: false, reason: 'missing', state: board };
+    const sid = Math.floor(Number(spaceId));
+    const space = spaceById(room, sid);
+    if (!space) return { ok: false, reason: 'missingSpace', state: board, roomId: rid };
 
     const pid = String(purchaseId || '').trim().slice(0, 80);
     if (pid && historyHasId(board, pid)) {
         return alreadyResult(board, {
             roomId: rid,
+            spaceId: sid,
             purchaseId: pid,
             buyerBong: Math.floor(Number(buyerBong) || 0),
         });
@@ -274,26 +437,29 @@ export function applyLodgeBook({
     }
 
     const current = occupancyOnBoard(board, buyer);
-    if (current && current.room.id === rid) {
-        return { ok: false, reason: 'self', state: board, roomId: rid };
+    if (current && !current.held && current.room.id === rid && current.space && current.space.id === sid) {
+        return { ok: false, reason: 'self', state: board, roomId: rid, spaceId: sid };
     }
-    if (room.occupants.length >= room.capacity) {
-        return { ok: false, reason: 'full', state: board, capacity: room.capacity };
+    if (space.owner && space.owner !== buyer) {
+        return { ok: false, reason: 'taken', state: board, roomId: rid, spaceId: sid };
     }
 
     const refunds = [];
     let vacatedRoomId = null;
+    let vacatedSpaceId = null;
     let vacateCredit = 0;
     if (current) {
         const paid = sanitizeLodgePaid(current.occupant.paid);
-        removeOccupant(current.room, buyer);
-        vacatedRoomId = current.room.id;
+        removeOccupant(board, buyer);
+        vacatedRoomId = current.room && current.room.id != null ? current.room.id : null;
+        vacatedSpaceId = current.space ? current.space.id : null;
         vacateCredit = paid;
         if (paid > 0) {
             refunds.push({
                 studentId: buyer,
                 amount: paid,
-                roomId: current.room.id,
+                roomId: vacatedRoomId,
+                spaceId: vacatedSpaceId,
                 kind: 'vacate',
             });
         }
@@ -313,28 +479,32 @@ export function applyLodgeBook({
         };
     }
 
-    room.occupants.push(emptyOccupant(buyer, price));
+    placeOnSpace(space, buyer, price);
     if (pid) {
         pushHistory(board, {
             id: pid,
             studentId: buyer,
             roomId: rid,
+            spaceId: sid,
             price,
             kind: 'book',
             at: Date.now(),
             prevRoomId: vacatedRoomId,
+            prevSpaceId: vacatedSpaceId,
         });
     }
 
     return {
         ok: true,
         already: false,
-        state: board,
+        state: sanitizeLodgeState(board),
         buyerBong: nextBuyerBong,
         charge: price,
         refunds,
         roomId: rid,
+        spaceId: sid,
         vacatedRoomId,
+        vacatedSpaceId,
         purchaseId: pid,
     };
 }
@@ -355,15 +525,18 @@ export function applyLodgeCancel({
     const found = occupancyOnBoard(board, id);
     if (!found) return { ok: false, reason: 'missing', state: board, refunds: [] };
     const paid = sanitizeLodgePaid(found.occupant.paid);
-    removeOccupant(found.room, id);
+    const roomId = found.room && found.room.id != null ? found.room.id : null;
+    const spaceId = found.space ? found.space.id : null;
+    removeOccupant(board, id);
     const refunds = paid > 0
-        ? [{ studentId: id, amount: paid, roomId: found.room.id, kind: 'cancel' }]
+        ? [{ studentId: id, amount: paid, roomId, spaceId, kind: 'cancel' }]
         : [];
     if (rid) {
         pushHistory(board, {
             id: rid,
             studentId: id,
-            roomId: found.room.id,
+            roomId: roomId || 1,
+            spaceId,
             price: paid,
             kind: 'cancel',
             at: Date.now(),
@@ -372,21 +545,23 @@ export function applyLodgeCancel({
     return {
         ok: true,
         already: false,
-        state: board,
+        state: sanitizeLodgeState(board),
         refunds,
         paid,
-        roomId: found.room.id,
+        roomId,
+        spaceId,
         refundId: rid,
     };
 }
 
 /**
- * 마스터가 학생을 방에 넣거나, selectedId가 비면 그 방에서 한 명을 지정해 빼지 않고
- * 방 설정만 맞춥니다. 학생을 빼려면 applyLodgeAdminRemove 를 씁니다.
+ * 마스터가 학생을 특정 자리에 넣습니다.
+ * 그 자리에 다른 학생이 있고 넣을 학생도 자리가 있으면 둘을 바꿉니다.
  */
 export function applyLodgeAdminAssign({
     state,
     roomId,
+    spaceId,
     selectedId = null,
     gender = null,
     actionId = '',
@@ -394,11 +569,20 @@ export function applyLodgeAdminAssign({
     const board = sanitizeLodgeState(state);
     const room = roomById(board, Math.floor(Number(roomId)));
     if (!room) return { ok: false, reason: 'missing', state: board, refunds: [] };
+    const sid = Math.floor(Number(spaceId));
+    let space = spaceById(room, sid);
+    if (!space) {
+        space = firstEmptySpace(room);
+    }
+    if (!space) {
+        return { ok: false, reason: 'taken', state: board, refunds: [], roomId: room.id };
+    }
     const aid = String(actionId || '').trim().slice(0, 80);
     if (aid && historyHasId(board, aid)) {
         return alreadyResult(board, {
             refunds: [],
             roomId: room.id,
+            spaceId: space.id,
             actionId: aid,
             selectedId: cleanId(selectedId) || null,
             kind: 'already',
@@ -421,83 +605,146 @@ export function applyLodgeAdminAssign({
         };
     }
     const current = occupancyOnBoard(board, selected);
-    if (current && current.room.id === room.id) {
+    if (current && !current.held && current.room.id === room.id && current.space && current.space.id === space.id) {
         return {
             ok: true,
             already: false,
             state: board,
             refunds: [],
             roomId: room.id,
+            spaceId: space.id,
             selectedId: selected,
             kind: 'keep',
             movedFromRoomId: null,
+            movedFromSpaceId: null,
             actionId: aid,
         };
     }
-    if (room.occupants.length >= room.capacity) {
-        return { ok: false, reason: 'full', state: board, refunds: [], capacity: room.capacity };
+    const occupantId = cleanId(space.owner);
+    if (occupantId && occupantId !== selected) {
+        if (current && !current.held && current.space) {
+            const aPaid = sanitizeLodgePaid(current.space.paid);
+            const bPaid = sanitizeLodgePaid(space.paid);
+            placeOnSpace(current.space, occupantId, bPaid);
+            placeOnSpace(space, selected, aPaid);
+            if (aid) {
+                pushHistory(board, {
+                    id: aid,
+                    studentId: selected,
+                    roomId: room.id,
+                    spaceId: space.id,
+                    price: aPaid,
+                    kind: 'swap',
+                    at: Date.now(),
+                    prevRoomId: current.room.id,
+                    prevSpaceId: current.space.id,
+                });
+            }
+            return {
+                ok: true,
+                already: false,
+                state: sanitizeLodgeState(board),
+                refunds: [],
+                roomId: room.id,
+                spaceId: space.id,
+                selectedId: selected,
+                kind: 'swap',
+                movedFromRoomId: current.room.id,
+                movedFromSpaceId: current.space.id,
+                paid: aPaid,
+                actionId: aid,
+            };
+        }
+        return {
+            ok: false,
+            reason: 'taken',
+            state: board,
+            refunds: [],
+            roomId: room.id,
+            spaceId: space.id,
+        };
     }
+
     const refunds = [];
     let movedFromRoomId = null;
+    let movedFromSpaceId = null;
     let carry = 0;
     if (current) {
         carry = sanitizeLodgePaid(current.occupant.paid);
-        removeOccupant(current.room, selected);
-        movedFromRoomId = current.room.id;
+        removeOccupant(board, selected);
+        movedFromRoomId = current.room && current.room.id != null ? current.room.id : null;
+        movedFromSpaceId = current.space ? current.space.id : null;
     }
-    room.occupants.push(emptyOccupant(selected, carry));
+    placeOnSpace(space, selected, carry);
     if (aid) {
         pushHistory(board, {
             id: aid,
             studentId: selected,
             roomId: room.id,
+            spaceId: space.id,
             price: carry,
             kind: movedFromRoomId ? 'move' : 'admin',
             at: Date.now(),
             prevRoomId: movedFromRoomId,
+            prevSpaceId: movedFromSpaceId,
         });
     }
     return {
         ok: true,
         already: false,
-        state: board,
+        state: sanitizeLodgeState(board),
         refunds,
         roomId: room.id,
+        spaceId: space.id,
         selectedId: selected,
         kind: movedFromRoomId ? 'move' : 'assign',
         movedFromRoomId,
+        movedFromSpaceId,
         paid: carry,
         actionId: aid,
     };
 }
 
-/** 마스터가 방에서 학생을 빼고 낸 봉을 돌려줍니다. */
+/** 마스터가 자리에서 학생을 빼고 낸 봉을 돌려줍니다. */
 export function applyLodgeAdminRemove({
     state,
     roomId,
+    spaceId,
     studentId,
     actionId = '',
 } = {}) {
     const board = sanitizeLodgeState(state);
     const room = roomById(board, Math.floor(Number(roomId)));
     if (!room) return { ok: false, reason: 'missing', state: board, refunds: [] };
-    const id = cleanId(studentId);
+    let id = cleanId(studentId);
+    const sid = Math.floor(Number(spaceId));
+    const space = spaceById(room, sid);
+    if (!id && space && space.owner) id = space.owner;
     if (!id) return { ok: false, reason: 'missingStudent', state: board, refunds: [] };
     const aid = String(actionId || '').trim().slice(0, 80);
     if (aid && historyHasId(board, aid)) {
-        return alreadyResult(board, { refunds: [], roomId: room.id, actionId: aid, kind: 'already' });
+        return alreadyResult(board, { refunds: [], roomId: room.id, spaceId: space ? space.id : null, actionId: aid, kind: 'already' });
     }
-    const occ = removeOccupant(room, id);
+    const found = occupancyOnBoard(board, id);
+    if (!found) return { ok: false, reason: 'missing', state: board, refunds: [] };
+    if (!found.held && found.room.id !== room.id) {
+        return { ok: false, reason: 'missing', state: board, refunds: [] };
+    }
+    if (space && space.owner && space.owner !== id) {
+        return { ok: false, reason: 'missing', state: board, refunds: [] };
+    }
+    const occ = removeOccupant(board, id);
     if (!occ) return { ok: false, reason: 'missing', state: board, refunds: [] };
     const paid = sanitizeLodgePaid(occ.paid);
     const refunds = paid > 0
-        ? [{ studentId: id, amount: paid, roomId: room.id, kind: 'remove' }]
+        ? [{ studentId: id, amount: paid, roomId: room.id, spaceId: found.space ? found.space.id : sid || null, kind: 'remove' }]
         : [];
     if (aid) {
         pushHistory(board, {
             id: aid,
             studentId: id,
             roomId: room.id,
+            spaceId: found.space ? found.space.id : sid || null,
             price: paid,
             kind: 'remove',
             at: Date.now(),
@@ -506,37 +753,62 @@ export function applyLodgeAdminRemove({
     return {
         ok: true,
         already: false,
-        state: board,
+        state: sanitizeLodgeState(board),
         refunds,
         paid,
         roomId: room.id,
+        spaceId: found.space ? found.space.id : sid || null,
         studentId: id,
         kind: 'remove',
         actionId: aid,
     };
 }
 
-function refundRoomOccupants(room, kind) {
+function refundRoomSpaces(room, kind) {
     const refunds = [];
-    room.occupants.forEach((occ) => {
-        const paid = sanitizeLodgePaid(occ.paid);
+    (room.spaces || []).forEach((space) => {
+        if (!space || !space.owner) return;
+        const paid = sanitizeLodgePaid(space.paid);
         if (paid > 0) {
             refunds.push({
-                studentId: occ.id,
+                studentId: space.owner,
                 amount: paid,
                 roomId: room.id,
+                spaceId: space.id,
+                kind,
+            });
+        }
+        clearSpace(space);
+    });
+    return refunds;
+}
+
+function refundHeldForRoom(board, roomId, kind) {
+    const refunds = [];
+    const keep = [];
+    (board.held || []).forEach((row) => {
+        if (!row || Math.floor(Number(row.roomId)) !== roomId) {
+            if (row) keep.push(row);
+            return;
+        }
+        const paid = sanitizeLodgePaid(row.paid);
+        if (paid > 0) {
+            refunds.push({
+                studentId: row.id,
+                amount: paid,
+                roomId,
+                spaceId: null,
                 kind,
             });
         }
     });
-    room.occupants = [];
+    board.held = keep;
     return refunds;
 }
 
 /**
- * 마스터가 예약 열림·방별 정원·가격·열림을 맞춥니다.
- * 정원이 줄어 넘치면 뒤쪽 학생부터 빼고 낸 봉을 돌려줍니다.
- * 방을 닫으면 그 방 학생을 모두 빼고 환불합니다.
+ * 마스터가 예약 열림·방별 가격·열림을 맞춥니다.
+ * 방을 닫으면 그 방 자리·held 학생을 모두 빼고 환불합니다.
  */
 export function applyLodgeSettings({
     state,
@@ -552,30 +824,19 @@ export function applyLodgeSettings({
         const room = roomById(board, u && u.id);
         if (!room) return;
         if (u.price != null) room.price = sanitizeLodgePrice(u.price, room.price);
-        if (u.capacity != null) room.capacity = sanitizeLodgeCapacity(u.capacity, room.capacity);
         const becomeClosed = u.open === false;
-        if (becomeClosed && room.occupants.length) {
-            refunds.push(...refundRoomOccupants(room, 'release'));
+        if (becomeClosed && (occupiedCount(room) || (board.held || []).some((h) => h && h.roomId === room.id))) {
+            refunds.push(...refundRoomSpaces(room, 'release'));
+            refunds.push(...refundHeldForRoom(board, room.id, 'release'));
         }
         if (u.open != null) room.open = u.open !== false;
-        while (room.occupants.length > room.capacity) {
-            const occ = room.occupants.pop();
-            const paid = sanitizeLodgePaid(occ && occ.paid);
-            if (occ && paid > 0) {
-                refunds.push({
-                    studentId: occ.id,
-                    amount: paid,
-                    roomId: room.id,
-                    kind: 'overflow',
-                });
-            }
-        }
     });
     if (bid) {
         pushHistory(board, {
             id: bid,
             studentId: '',
             roomId: 1,
+            spaceId: null,
             price: 0,
             kind: 'settings',
             at: Date.now(),
@@ -591,7 +852,7 @@ export function applyLodgeSettings({
 /**
  * 다음 여행을 위한 초기화.
  * 예약·이력을 지우고, 낸 봉은 돌려주지 않습니다.
- * 정원·가격·열림만 남깁니다.
+ * 가격·열림만 남깁니다.
  */
 export function resetLodgeForNextTrip(state) {
     const prev = sanitizeLodgeState(state);
@@ -599,11 +860,11 @@ export function resetLodgeForNextTrip(state) {
     next.bookingOpen = prev.bookingOpen;
     next.rooms.forEach((room, i) => {
         const src = prev.rooms[i];
-        room.capacity = src ? src.capacity : LODGE_DEFAULT_CAPACITY;
         room.price = src ? src.price : LODGE_DEFAULT_PRICE;
         room.open = src ? src.open : true;
-        room.occupants = [];
+        room.spaces = emptySpaces();
     });
+    next.held = [];
     next.purchaseHistory = [];
     return next;
 }
@@ -639,28 +900,35 @@ export function lodgeSummary(state) {
     const board = sanitizeLodgeState(state);
     const girls = board.rooms.filter((r) => r.gender === 'F');
     const boys = board.rooms.filter((r) => r.gender === 'M');
-    const count = (rooms) => rooms.reduce((n, r) => n + r.occupants.length, 0);
-    const cap = (rooms) => rooms.reduce((n, r) => n + (r.open ? r.capacity : 0), 0);
+    const count = (rooms) => rooms.reduce((n, r) => n + occupiedCount(r), 0);
+    const cap = (rooms) => rooms.reduce((n, r) => n + (r.open ? LODGE_SPACES_PER_ROOM : 0), 0);
+    const held = Array.isArray(board.held) ? board.held.length : 0;
     return {
         bookingOpen: board.bookingOpen,
-        total: count(board.rooms),
+        total: count(board.rooms) + held,
         capacity: cap(board.rooms),
         girls: count(girls),
         girlsCapacity: cap(girls),
         boys: count(boys),
         boysCapacity: cap(boys),
+        held,
         closedRooms: board.rooms.filter((r) => !r.open).length,
     };
 }
 
-export function lodgeBookBlockReason(room, { gender, bookingOpen, studentId } = {}) {
+export function lodgeBookBlockReason(room, { gender, bookingOpen, studentId, space } = {}) {
     if (!room) return 'missing';
     if (bookingOpen === false) return 'closed';
     if (!room.open) return 'roomClosed';
     const g = normalizeLodgeGender(gender);
     if (!g) return 'gender';
     if (room.gender !== g) return 'wrongGender';
-    if (studentId && room.occupants.some((o) => o.id === cleanId(studentId))) return 'self';
-    if (room.occupants.length >= room.capacity) return 'full';
+    const sid = cleanId(studentId);
+    if (space) {
+        if (sid && space.owner === sid) return 'self';
+        if (space.owner) return 'taken';
+        return null;
+    }
+    if (occupiedCount(room) >= LODGE_SPACES_PER_ROOM) return 'full';
     return null;
 }

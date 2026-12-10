@@ -2028,7 +2028,7 @@
             <div class="mb-4 flex flex-wrap justify-between items-end gap-2">
                 <div>
                     <h3 class="text-base font-bold text-rose-200">숙소 예약</h3>
-                    <p class="text-[10px] sm:text-xs text-slate-400 mt-1">1·2호방은 여학생만, 3·4호방은 남학생만 예약할 수 있습니다. 한 사람은 한 방만 잡을 수 있고, 취소하면 낸 봉을 돌려받습니다.</p>
+                    <p class="text-[10px] sm:text-xs text-slate-400 mt-1">1·2호방은 여학생만, 3·4호방은 남학생만 예약할 수 있습니다. 호실마다 자리 5개가 있고, 한 사람은 자리 하나만 잡을 수 있습니다. 취소하면 낸 봉을 돌려받습니다.</p>
                     <p id="lodgeHint" class="text-[10px] text-rose-200/80 font-bold mt-1">—</p>
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0">
@@ -2036,7 +2036,7 @@
                 </div>
             </div>
             <div id="lodgeAdminBar" class="hidden mb-3 glass-panel p-3 rounded-2xl border border-rose-500/40 bg-slate-900/80">
-                <p class="text-[10px] text-rose-100 font-bold mb-2">마스터 · 예약을 열고 닫고, 방마다 정원과 가격을 맞춘 뒤 저장하세요. 방을 닫거나 정원을 줄이면 넘치는 학생에게 낸 봉을 돌려줍니다.</p>
+                <p class="text-[10px] text-rose-100 font-bold mb-2">마스터 · 예약을 열고 닫고, 방마다 가격을 맞춘 뒤 저장하세요. 호실당 자리는 5개로 고정입니다. 방을 닫으면 그 방 학생에게 낸 봉을 돌려줍니다.</p>
                 <div class="flex flex-wrap items-end gap-2">
                     <label class="flex items-center gap-2 text-[10px] text-slate-200 font-bold bg-slate-950/70 border border-slate-700 rounded-xl px-3 py-2">
                         <input id="lodgeBookingOpen" type="checkbox" class="rounded border-slate-600">
@@ -2044,9 +2044,6 @@
                     </label>
                     <label class="text-[10px] text-slate-300 font-bold">일괄 가격
                         <input id="lodgeBulkPrice" type="number" min="0" step="1" value="10" class="mt-1 w-24 bg-slate-950 border border-slate-600 text-white px-2 py-1.5 rounded text-xs font-bold">
-                    </label>
-                    <label class="text-[10px] text-slate-300 font-bold">일괄 정원
-                        <input id="lodgeBulkCapacity" type="number" min="1" max="20" step="1" value="6" class="mt-1 w-24 bg-slate-950 border border-slate-600 text-white px-2 py-1.5 rounded text-xs font-bold">
                     </label>
                     <button type="button" onclick="window.applyLodgeBulkFields()" class="bg-slate-800 hover:bg-slate-700 text-rose-100 text-[10px] font-bold py-2 px-3 rounded-xl border border-rose-600/60">열린 방에 넣기</button>
                     <button type="button" onclick="window.saveLodgeSettings()" class="bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold py-2 px-4 rounded-xl">설정 저장</button>

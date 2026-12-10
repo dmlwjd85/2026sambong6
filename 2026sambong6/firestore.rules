@@ -239,48 +239,17 @@ service cloud.firestore {
       return string(request.path).matches('^/databases/[^/]+/documents/artifacts/[^/]+/public/data/estate/lodge$');
     }
 
-    // 숙소 4방. 성별(1·2여 / 3·4남)·정원 초과·이력 길이를 문서 모양으로 묶습니다.
+    // 숙소 4방·호실당 자리 5개. 성별(1·2여 / 3·4남)·이력·held 길이를 문서 모양으로 묶습니다.
     // 학생 성별 값은 명단에 있어 규칙에서 학번과 대조하지 못합니다. 앱 트랜잭션이 막습니다.
-    function lodgeOccupantShape(o) {
-      return o is map
-        && o.id is string
-        && o.id.size() >= 1
-        && o.id.size() <= 20
-        && o.paid is int
-        && o.paid >= 0
-        && o.paid <= 5000;
-    }
-
+    // 자리 주인을 칸마다 풀면 규칙 식 한도(1000)를 넘기므로, 방·자리 개수와 성별만 묶습니다.
     function lodgeRoomShape(r, expectedId, expectedGender) {
       return r is map
         && r.id == expectedId
         && r.gender == expectedGender
-        && r.capacity is int && r.capacity >= 1 && r.capacity <= 20
         && r.price is int && r.price >= 0 && r.price <= 5000
         && r.open is bool
-        && r.occupants is list
-        && r.occupants.size() <= r.capacity
-        && (r.occupants.size() == 0
-          || (lodgeOccupantShape(r.occupants[0])
-            && (r.occupants.size() < 2 || lodgeOccupantShape(r.occupants[1]))
-            && (r.occupants.size() < 3 || lodgeOccupantShape(r.occupants[2]))
-            && (r.occupants.size() < 4 || lodgeOccupantShape(r.occupants[3]))
-            && (r.occupants.size() < 5 || lodgeOccupantShape(r.occupants[4]))
-            && (r.occupants.size() < 6 || lodgeOccupantShape(r.occupants[5]))
-            && (r.occupants.size() < 7 || lodgeOccupantShape(r.occupants[6]))
-            && (r.occupants.size() < 8 || lodgeOccupantShape(r.occupants[7]))
-            && (r.occupants.size() < 9 || lodgeOccupantShape(r.occupants[8]))
-            && (r.occupants.size() < 10 || lodgeOccupantShape(r.occupants[9]))
-            && (r.occupants.size() < 11 || lodgeOccupantShape(r.occupants[10]))
-            && (r.occupants.size() < 12 || lodgeOccupantShape(r.occupants[11]))
-            && (r.occupants.size() < 13 || lodgeOccupantShape(r.occupants[12]))
-            && (r.occupants.size() < 14 || lodgeOccupantShape(r.occupants[13]))
-            && (r.occupants.size() < 15 || lodgeOccupantShape(r.occupants[14]))
-            && (r.occupants.size() < 16 || lodgeOccupantShape(r.occupants[15]))
-            && (r.occupants.size() < 17 || lodgeOccupantShape(r.occupants[16]))
-            && (r.occupants.size() < 18 || lodgeOccupantShape(r.occupants[17]))
-            && (r.occupants.size() < 19 || lodgeOccupantShape(r.occupants[18]))
-            && (r.occupants.size() < 20 || lodgeOccupantShape(r.occupants[19]))));
+        && r.spaces is list
+        && r.spaces.size() == 5;
     }
 
     function lodgeShapeOk() {
@@ -290,6 +259,8 @@ service cloud.firestore {
         && d.rooms.size() == 4
         && d.purchaseHistory is list
         && d.purchaseHistory.size() <= 40
+        && d.held is list
+        && d.held.size() <= 20
         && lodgeRoomShape(d.rooms[0], 1, 'F')
         && lodgeRoomShape(d.rooms[1], 2, 'F')
         && lodgeRoomShape(d.rooms[2], 3, 'M')

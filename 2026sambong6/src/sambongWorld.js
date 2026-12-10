@@ -806,10 +806,9 @@ import {
     BUS_SEAT_PRICE_MAX,
 } from './lib/busSeats.js';
 import {
-    LODGE_CAPACITY_MAX,
-    LODGE_DEFAULT_CAPACITY,
     LODGE_DEFAULT_PRICE,
     LODGE_PRICE_MAX,
+    LODGE_SPACES_PER_ROOM,
     applyLodgeAdminAssign,
     applyLodgeAdminRemove,
     applyLodgeBook,
@@ -818,11 +817,13 @@ import {
     applyLodgeWalletChanges,
     emptyLodgeState,
     lodgeBookBlockReason,
+    findLodgeOccupancy,
+    lodgeOccupiedCount,
     lodgeRoomLabel,
     lodgeRoomOf,
+    lodgeSpaceLabel,
     lodgeSummary,
     resetLodgeForNextTrip,
-    sanitizeLodgeCapacity,
     sanitizeLodgePrice,
     sanitizeLodgeState,
 } from './lib/lodgeRooms.js';
@@ -1481,7 +1482,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.23';
+        const APP_VERSION = 'v2.24';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -25917,10 +25918,12 @@ ${subjectLine}
                 wrongGender: roomGender
                     ? `이 방은 ${roomGender}만 예약할 수 있습니다.`
                     : '이 방은 내 성별로 예약할 수 없습니다.',
-                self: '이미 이 방을 예약했습니다.',
-                full: extra.capacity != null
-                    ? `방이 가득 찼습니다. (정원 ${extra.capacity}명)`
-                    : '방이 가득 찼습니다.',
+                self: '이미 이 자리를 예약했습니다.',
+                taken: extra.spaceId != null
+                    ? `${lodgeSpaceLabel(extra.roomId, extra.spaceId)}은(는) 이미 다른 학생이 잡았습니다.`
+                    : '이미 다른 학생이 잡은 자리입니다.',
+                full: `방이 가득 찼습니다. (자리 ${LODGE_SPACES_PER_ROOM}개)`,
+                missingSpace: '자리를 찾을 수 없습니다.',
                 funds: extra.need != null
                     ? `잔액이 부족합니다. (필요 ${formatBongAmount(extra.need)}, 지갑 ${formatBongAmount(extra.wallet || 0)}${extra.credit ? `, 기존 방 환불 ${formatBongAmount(extra.credit)}` : ''})`
                     : '잔액이 부족합니다.',
@@ -25960,10 +25963,8 @@ ${subjectLine}
                 openEl.checked = window.lodgeState.bookingOpen !== false;
             }
             const bulkPriceEl = document.getElementById('lodgeBulkPrice');
-            const bulkCapEl = document.getElementById('lodgeBulkCapacity');
             if (admin && !window._lodgeAdminDirty) {
                 if (bulkPriceEl) bulkPriceEl.value = String(LODGE_DEFAULT_PRICE);
-                if (bulkCapEl) bulkCapEl.value = String(LODGE_DEFAULT_CAPACITY);
             }
             const sum = lodgeSummary(window.lodgeState);
             const hint = document.getElementById('lodgeHint');
@@ -25971,16 +25972,33 @@ ${subjectLine}
                 ? String(window.playerState.id || '')
                 : '';
             const myGender = meId ? studentLodgeGender(meId) : null;
+            const myOcc = meId ? findLodgeOccupancy(window.lodgeState, meId) : null;
             if (hint) {
                 let line = window.lodgeState.bookingOpen
                     ? `여학생 ${sum.girls}/${sum.girlsCapacity}명 · 남학생 ${sum.boys}/${sum.boysCapacity}명`
                     : '지금은 학생 예약이 닫혀 있습니다.';
+                if (sum.held) line += ` · 자리 대기 ${sum.held}명`;
                 if (meId && !myGender) line += ' · 명단에 내 성별이 없어 예약할 수 없습니다.';
+                if (myOcc && myOcc.held) line += ' · 예약한 자리가 가득 차 선생님 확인을 기다리는 중입니다.';
                 hint.textContent = line;
             }
-            const myRoom = meId ? lodgeRoomOf(window.lodgeState, meId) : null;
-            grid.innerHTML = window.lodgeState.rooms.map((room) => {
+            const myRoom = myOcc ? myOcc.room : null;
+            const held = Array.isArray(window.lodgeState.held) ? window.lodgeState.held : [];
+            const heldHtml = (admin && held.length)
+                ? `<article class="lodge-card lodge-held-card">
+                    <h4 class="lodge-card-title">자리 없이 남은 예약</h4>
+                    <p class="lodge-card-reason">예전 정원으로 예약한 학생이 자리 5개를 넘었습니다. 봉은 그대로 있고, 빈 자리가 생기면 자동으로 들어갑니다. 내보내면 낸 봉을 돌려줍니다.</p>
+                    <ul class="lodge-card-list">${held.map((row) => {
+                        const id = String(row.id || '').replace(/[^0-9A-Za-z_-]/g, '');
+                        const nm = escapeHtmlAttr(lodgeStudentName(row.id));
+                        return `<li><span>${nm} · ${escapeHtmlAttr(lodgeRoomLabel(row.roomId))} 대기 · ${escapeHtmlAttr(formatBongAmount(row.paid))}</span>
+                            <button type="button" class="text-[9px] text-rose-200 font-bold" onclick="window.removeLodgeOccupant(${Number(row.roomId) || 1}, '${id}')">내보내기</button></li>`;
+                    }).join('')}</ul>
+                </article>`
+                : '';
+            grid.innerHTML = heldHtml + window.lodgeState.rooms.map((room) => {
                 const girls = room.gender === 'F';
+                const occN = lodgeOccupiedCount(room);
                 const block = meId
                     ? lodgeBookBlockReason(room, {
                         gender: myGender,
@@ -25992,20 +26010,48 @@ ${subjectLine}
                 let cls = `lodge-card ${girls ? 'is-girls' : 'is-boys'}`;
                 if (mine) cls += ' is-mine';
                 if (!room.open) cls += ' is-off';
-                if (room.occupants.length >= room.capacity) cls += ' is-full';
-                if (!admin && block && block !== 'self') cls += ' is-blocked';
-                const names = room.occupants.length
-                    ? `<ul>${room.occupants.map((occ) => {
-                        const nm = escapeHtmlAttr(lodgeStudentName(occ.id));
-                        const kick = admin
-                            ? `<button type="button" class="text-[9px] text-rose-200 font-bold" onclick="event.stopPropagation(); window.removeLodgeOccupant(${room.id}, '${String(occ.id).replace(/[^0-9A-Za-z_-]/g, '')}')">내보내기</button>`
-                            : '';
-                        return `<li><span>${nm}${mine && occ.id === meId ? ' · 나' : ''}</span>${kick}</li>`;
-                    }).join('')}</ul>`
-                    : '<p class="is-empty">아직 아무도 없어요</p>';
-                const reasonText = (!admin && block && block !== 'self')
-                    ? `<p class="lodge-card-reason">${escapeHtmlAttr(lodgeBuyErrorMessage(block, { roomGender: room.gender, capacity: room.capacity }))}</p>`
+                if (occN >= LODGE_SPACES_PER_ROOM) cls += ' is-full';
+                if (!admin && block && block !== 'self' && block !== 'full') cls += ' is-blocked';
+                const reasonText = (!admin && block && block !== 'self' && block !== 'full')
+                    ? `<p class="lodge-card-reason">${escapeHtmlAttr(lodgeBuyErrorMessage(block, { roomGender: room.gender }))}</p>`
                     : '';
+                const spacesHtml = `<div class="lodge-spaces">${(room.spaces || []).map((space) => {
+                    const ownerId = space.owner ? String(space.owner) : '';
+                    const mineHere = !!(meId && ownerId === meId);
+                    const spaceBlock = meId
+                        ? lodgeBookBlockReason(room, {
+                            gender: myGender,
+                            bookingOpen: window.lodgeState.bookingOpen,
+                            studentId: meId,
+                            space,
+                        })
+                        : (admin ? null : 'login');
+                    let sCls = 'lodge-space';
+                    if (ownerId) sCls += ' is-taken';
+                    else sCls += ' is-empty';
+                    if (mineHere) sCls += ' is-mine';
+                    if (!admin && !spaceBlock) sCls += ' is-buyable';
+                    const label = ownerId
+                        ? `${lodgeStudentName(ownerId)}${mineHere ? ' · 나' : ''}`
+                        : '빈 자리';
+                    const paidText = ownerId
+                        ? formatBongAmount(space.paid)
+                        : formatBongAmount(room.price);
+                    const kick = admin && ownerId
+                        ? `<button type="button" class="lodge-space-kick" onclick="event.stopPropagation(); window.removeLodgeOccupant(${room.id}, '${ownerId.replace(/[^0-9A-Za-z_-]/g, '')}', ${space.id})">내보내기</button>`
+                        : '';
+                    const click = (!admin && !spaceBlock)
+                        ? `onclick="window.bookLodgeRoom(${room.id}, ${space.id})"`
+                        : (!admin && spaceBlock && spaceBlock !== 'login')
+                            ? `onclick="window.explainLodgeSpaceBlock(${room.id}, ${space.id})"`
+                            : '';
+                    return `<div class="${sCls}" data-lodge-room="${room.id}" data-lodge-space="${space.id}" ${click}>
+                        <span class="lodge-space-no">${space.id}번</span>
+                        <span class="lodge-space-name">${escapeHtmlAttr(label)}</span>
+                        <span class="lodge-space-paid">${escapeHtmlAttr(paidText)}</span>
+                        ${kick}
+                    </div>`;
+                }).join('')}</div>`;
                 let actions = '';
                 if (admin) {
                     const options = ['<option value="">학생 선택</option>']
@@ -26013,14 +26059,15 @@ ${subjectLine}
                             .filter((sid) => studentLodgeGender(sid) === room.gender)
                             .map((sid) => {
                                 const id = String(sid);
-                                const here = room.occupants.some((o) => o.id === id);
-                                return `<option value="${id}" ${here ? 'disabled' : ''}>${escapeHtmlGb(STUDENT_NAMES[id] || id)} (${id}번)${here ? ' · 이 방' : ''}</option>`;
+                                const here = (room.spaces || []).some((s) => s.owner === id);
+                                return `<option value="${id}">${escapeHtmlGb(STUDENT_NAMES[id] || id)} (${id}번)${here ? ' · 이 방' : ''}</option>`;
                             }))
                         .join('');
+                    const spaceOpts = (room.spaces || []).map((space) => {
+                        const who = space.owner ? ` · ${escapeHtmlGb(lodgeStudentName(space.owner))}` : ' · 비움';
+                        return `<option value="${space.id}">${space.id}번${who}</option>`;
+                    }).join('');
                     actions = `<div class="lodge-admin-row">
-                        <label>정원
-                            <input type="number" class="lodge-admin-capacity w-16" data-lodge-id="${room.id}" min="1" max="${LODGE_CAPACITY_MAX}" value="${room.capacity}">
-                        </label>
                         <label>가격 (${getCurrencyUnit()})
                             <input type="number" class="lodge-admin-price w-16" data-lodge-id="${room.id}" min="0" max="${LODGE_PRICE_MAX}" value="${room.price}">
                         </label>
@@ -26030,18 +26077,17 @@ ${subjectLine}
                         </label>
                     </div>
                     <div class="lodge-admin-row">
-                        <label class="flex-1 min-w-[8rem]">이 방에 넣기
+                        <label class="flex-1 min-w-[8rem]">학생
                             <select class="lodge-admin-add w-full" data-lodge-id="${room.id}">${options}</select>
+                        </label>
+                        <label>자리
+                            <select class="lodge-admin-space min-w-[8.5rem]" data-lodge-id="${room.id}">${spaceOpts}</select>
                         </label>
                         <button type="button" class="bg-rose-700 hover:bg-rose-600 text-white" onclick="window.assignLodgeOccupant(${room.id})">넣기</button>
                     </div>`;
                 } else if (mine) {
                     actions = `<div class="lodge-card-actions">
                         <button type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600" onclick="window.cancelLodgeRoom()">예약 취소</button>
-                    </div>`;
-                } else if (!block) {
-                    actions = `<div class="lodge-card-actions">
-                        <button type="button" class="bg-rose-600 hover:bg-rose-500 text-white" onclick="window.bookLodgeRoom(${room.id})">예약하기 · ${escapeHtmlAttr(formatBongAmount(room.price))}</button>
                     </div>`;
                 }
                 return `<article class="${cls}" data-lodge-room="${room.id}">
@@ -26050,10 +26096,10 @@ ${subjectLine}
                             <h4 class="lodge-card-title">${lodgeRoomLabel(room.id)}</h4>
                             <p class="lodge-card-gender">${girls ? '여학생 전용' : '남학생 전용'}</p>
                         </div>
-                        <p class="lodge-card-meta">${room.occupants.length}/${room.capacity}명 · ${escapeHtmlAttr(formatBongAmount(room.price))}</p>
+                        <p class="lodge-card-meta">${occN}/${LODGE_SPACES_PER_ROOM}자리 · ${escapeHtmlAttr(formatBongAmount(room.price))}</p>
                     </div>
                     ${reasonText}
-                    <div class="lodge-card-list">${names}</div>
+                    ${spacesHtml}
                     ${actions}
                 </article>`;
             }).join('');
@@ -26068,12 +26114,11 @@ ${subjectLine}
                 const t = e.target;
                 if (!t) return;
                 if (t.classList.contains('lodge-admin-open')
-                    || t.classList.contains('lodge-admin-capacity')
                     || t.classList.contains('lodge-admin-price')) mark();
             });
             grid.addEventListener('input', (e) => {
                 const t = e.target;
-                if (t && (t.classList.contains('lodge-admin-capacity') || t.classList.contains('lodge-admin-price'))) mark();
+                if (t && t.classList.contains('lodge-admin-price')) mark();
             });
             const openEl = document.getElementById('lodgeBookingOpen');
             if (openEl && openEl.dataset.lodgeBound !== '1') {
@@ -26085,14 +26130,11 @@ ${subjectLine}
         window.applyLodgeBulkFields = function () {
             if (!window.playerState || !window.playerState.isAdmin) return;
             const price = sanitizeLodgePrice(document.getElementById('lodgeBulkPrice') && document.getElementById('lodgeBulkPrice').value, LODGE_DEFAULT_PRICE);
-            const cap = sanitizeLodgeCapacity(document.getElementById('lodgeBulkCapacity') && document.getElementById('lodgeBulkCapacity').value, LODGE_DEFAULT_CAPACITY);
             document.querySelectorAll('.lodge-admin-open').forEach((chk) => {
                 if (!chk.checked) return;
                 const id = chk.getAttribute('data-lodge-id');
                 const p = document.querySelector(`.lodge-admin-price[data-lodge-id="${id}"]`);
-                const c = document.querySelector(`.lodge-admin-capacity[data-lodge-id="${id}"]`);
                 if (p) p.value = String(price);
-                if (c) c.value = String(cap);
             });
             markLodgeAdminDirty();
         };
@@ -26103,12 +26145,10 @@ ${subjectLine}
                 const id = Math.floor(Number(chk.getAttribute('data-lodge-id')));
                 if (!Number.isFinite(id)) return;
                 const priceEl = document.querySelector(`.lodge-admin-price[data-lodge-id="${id}"]`);
-                const capEl = document.querySelector(`.lodge-admin-capacity[data-lodge-id="${id}"]`);
                 rooms.push({
                     id,
                     open: !!chk.checked,
                     price: sanitizeLodgePrice(priceEl && priceEl.value, LODGE_DEFAULT_PRICE),
-                    capacity: sanitizeLodgeCapacity(capEl && capEl.value, LODGE_DEFAULT_CAPACITY),
                 });
             });
             return rooms;
@@ -26153,7 +26193,7 @@ ${subjectLine}
             });
             const refundN = (preview.refunds || []).length;
             let msg = bookingOpen ? '학생 예약을 연 채로 저장할까요?' : '학생 예약을 닫은 채로 저장할까요?';
-            if (refundN) msg += `\n방 닫기·정원 줄이기로 ${refundN}명에게 낸 봉을 돌려줍니다.`;
+            if (refundN) msg += `\n방 닫기로 ${refundN}명에게 낸 봉을 돌려줍니다.`;
             const ok = await window.customConfirm(msg);
             if (!ok) return;
             if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
@@ -26192,12 +26232,35 @@ ${subjectLine}
             }
         };
 
-        window.bookLodgeRoom = async function (roomId) {
+        window.explainLodgeSpaceBlock = function (roomId, spaceId) {
+            window.lodgeState = sanitizeLodgeState(window.lodgeState);
+            const room = (window.lodgeState.rooms || []).find((r) => r.id === Math.floor(Number(roomId)));
+            if (!room) return;
+            const space = (room.spaces || []).find((s) => s.id === Math.floor(Number(spaceId)));
+            const meId = window.playerState && !window.playerState.isGuest && !window.playerState.isAdmin
+                ? String(window.playerState.id || '')
+                : '';
+            const block = lodgeBookBlockReason(room, {
+                gender: meId ? studentLodgeGender(meId) : null,
+                bookingOpen: window.lodgeState.bookingOpen,
+                studentId: meId,
+                space,
+            });
+            if (!block) return;
+            return window.customAlert(lodgeBuyErrorMessage(block, {
+                roomGender: room.gender,
+                roomId: room.id,
+                spaceId: space ? space.id : spaceId,
+            }));
+        };
+
+        window.bookLodgeRoom = async function (roomId, spaceId) {
             if (window._lodgeBookRunning) return;
             if (!window.playerState || window.playerState.isGuest || window.playerState.isAdmin) {
                 return window.customAlert('학생만 숙소를 예약할 수 있습니다.');
             }
             const rid = Math.floor(Number(roomId));
+            const sid = Math.floor(Number(spaceId));
             window.lodgeState = sanitizeLodgeState(window.lodgeState);
             const room = window.lodgeState.rooms.find((r) => r.id === rid);
             if (!room) return;
@@ -26206,6 +26269,7 @@ ${subjectLine}
             const preview = applyLodgeBook({
                 state: window.lodgeState,
                 roomId: rid,
+                spaceId: sid,
                 studentId: buyerId,
                 gender,
                 buyerBong: Number(window.playerState.bong) || 0,
@@ -26213,9 +26277,9 @@ ${subjectLine}
             if (!preview.ok) {
                 return window.customAlert(lodgeBuyErrorMessage(preview.reason, preview));
             }
-            let confirmMsg = `${lodgeRoomLabel(rid)}을(를) ${formatBongAmount(preview.charge)}에 예약할까요?`;
+            let confirmMsg = `${lodgeSpaceLabel(rid, sid)}을(를) ${formatBongAmount(preview.charge)}에 예약할까요?`;
             if (preview.vacatedRoomId) {
-                confirmMsg += `\n지금 ${lodgeRoomLabel(preview.vacatedRoomId)}에 있어서, 그 방을 비우고 낸 봉을 받은 뒤 이 방 값을 냅니다.`;
+                confirmMsg += `\n지금 ${lodgeSpaceLabel(preview.vacatedRoomId, preview.vacatedSpaceId)}에 있어서, 그 자리를 비우고 낸 봉을 받은 뒤 이 자리 값을 냅니다.`;
             }
             window._lodgeBookRunning = true;
             try {
@@ -26224,7 +26288,7 @@ ${subjectLine}
                 if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
                 const authOk = await ensureAnonAuthReady();
                 if (!authOk) return window.customAlert('인증에 실패했습니다. 새로고침 후 다시 시도해 주세요.');
-                const purchaseId = `lodge_${rid}_${buyerId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+                const purchaseId = `lodge_${rid}_${sid}_${buyerId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
                 let appliedBuyerBong = null;
                 let appliedCharge = preview.charge;
                 let appliedState = null;
@@ -26248,6 +26312,7 @@ ${subjectLine}
                         const applied = applyLodgeBook({
                             state: live,
                             roomId: rid,
+                            spaceId: sid,
                             studentId: buyerId,
                             gender,
                             buyerBong: buyerLiveBong,
@@ -26275,11 +26340,12 @@ ${subjectLine}
                                 id,
                                 nextWallets[id],
                                 isBuyer
-                                    ? `숙소 ${lodgeRoomLabel(rid)} 예약`
+                                    ? `숙소 ${lodgeSpaceLabel(rid, sid)} 예약`
                                     : `숙소 ${lodgeRoomLabel((liveMine && liveMine.id) || rid)} 환불`,
                                 {
                                     source: isBuyer ? 'lodgeBook' : 'lodgeRefund',
                                     roomId: rid,
+                                    spaceId: sid,
                                     purchaseId,
                                 }
                             );
@@ -26295,7 +26361,7 @@ ${subjectLine}
                 if (appliedState) window.lodgeState = appliedState;
                 if (typeof updateUI === 'function') updateUI();
                 if (typeof window.renderLodgeRooms === 'function') window.renderLodgeRooms({ force: true });
-                await window.customAlert(`🛏️ ${lodgeRoomLabel(rid)}을(를) ${formatBongAmount(appliedCharge)}에 예약했습니다.`);
+                await window.customAlert(`🛏️ ${lodgeSpaceLabel(rid, sid)}을(를) ${formatBongAmount(appliedCharge)}에 예약했습니다.`);
             } catch (e) {
                 const code = String(e && e.message ? e.message : e);
                 console.error('bookLodgeRoom', e);
@@ -26312,12 +26378,14 @@ ${subjectLine}
             }
             const buyerId = String(window.playerState.id || '');
             window.lodgeState = sanitizeLodgeState(window.lodgeState);
-            const mine = lodgeRoomOf(window.lodgeState, buyerId);
+            const mine = findLodgeOccupancy(window.lodgeState, buyerId);
             if (!mine) return window.customAlert('예약한 숙소가 없습니다.');
-            const occ = mine.occupants.find((o) => o.id === buyerId);
-            const paid = occ ? Number(occ.paid) || 0 : 0;
+            const paid = mine.occupant ? Number(mine.occupant.paid) || 0 : 0;
+            const placeLabel = mine.space
+                ? lodgeSpaceLabel(mine.room.id, mine.space.id)
+                : lodgeRoomLabel(mine.room && mine.room.id);
             const ok = await window.customConfirm(
-                `${lodgeRoomLabel(mine.id)} 예약을 취소하고 낸 ${formatBongAmount(paid)}을(를) 돌려받을까요?`
+                `${placeLabel} 예약을 취소하고 낸 ${formatBongAmount(paid)}을(를) 돌려받을까요?`
             );
             if (!ok) return;
             if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
@@ -26374,7 +26442,7 @@ ${subjectLine}
                 }
                 if (typeof updateUI === 'function') updateUI();
                 window.renderLodgeRooms({ force: true });
-                await window.customAlert(`🛏️ ${lodgeRoomLabel(mine.id)} 예약을 취소했습니다.`);
+                await window.customAlert(`🛏️ ${placeLabel} 예약을 취소했습니다.`);
             } catch (e) {
                 const code = String(e && e.message ? e.message : e);
                 console.error('cancelLodgeRoom', e);
@@ -26387,24 +26455,30 @@ ${subjectLine}
         window.assignLodgeOccupant = async function (roomId) {
             if (!window.playerState || !window.playerState.isAdmin) return;
             if (window._lodgeAdminDirty) {
-                return window.customAlert('방 정원·가격을 먼저 저장해 주세요.');
+                return window.customAlert('방 가격을 먼저 저장해 주세요.');
             }
             const sel = document.querySelector(`.lodge-admin-add[data-lodge-id="${roomId}"]`);
+            const spaceSel = document.querySelector(`.lodge-admin-space[data-lodge-id="${roomId}"]`);
             const selectedId = sel && sel.value ? String(sel.value) : '';
+            const spaceId = spaceSel && spaceSel.value ? Math.floor(Number(spaceSel.value)) : 0;
             if (!selectedId) return window.customAlert('넣을 학생을 고르세요.');
+            if (!spaceId) return window.customAlert('넣을 자리를 고르세요.');
             const gender = studentLodgeGender(selectedId);
             const preview = applyLodgeAdminAssign({
                 state: window.lodgeState,
                 roomId,
+                spaceId,
                 selectedId,
                 gender,
             });
             if (!preview.ok) {
                 return window.customAlert(lodgeBuyErrorMessage(preview.reason, preview));
             }
-            let msg = `${lodgeStudentName(selectedId)}을(를) ${lodgeRoomLabel(roomId)}에 넣을까요?`;
+            let msg = `${lodgeStudentName(selectedId)}을(를) ${lodgeSpaceLabel(roomId, spaceId)}에 넣을까요?`;
             if (preview.kind === 'move') {
-                msg = `${lodgeStudentName(selectedId)}을(를) ${lodgeRoomLabel(preview.movedFromRoomId)}에서 ${lodgeRoomLabel(roomId)}으로 옮길까요?`;
+                msg = `${lodgeStudentName(selectedId)}을(를) ${lodgeSpaceLabel(preview.movedFromRoomId, preview.movedFromSpaceId)}에서 ${lodgeSpaceLabel(roomId, spaceId)}으로 옮길까요?`;
+            } else if (preview.kind === 'swap') {
+                msg = `${lodgeStudentName(selectedId)}과(와) ${lodgeSpaceLabel(roomId, spaceId)}의 학생을 자리를 바꿀까요?`;
             }
             const ok = await window.customConfirm(msg);
             if (!ok) return;
@@ -26421,6 +26495,7 @@ ${subjectLine}
                         const applied = applyLodgeAdminAssign({
                             state: live,
                             roomId,
+                            spaceId,
                             selectedId,
                             gender,
                             actionId,
@@ -26431,7 +26506,7 @@ ${subjectLine}
                     });
                 }, '숙소 학생 배치');
                 window.renderLodgeRooms({ force: true });
-                await window.customAlert(`✅ ${lodgeStudentName(selectedId)}을(를) ${lodgeRoomLabel(roomId)}에 넣었습니다.`);
+                await window.customAlert(`✅ ${lodgeStudentName(selectedId)}을(를) ${lodgeSpaceLabel(roomId, spaceId)}에 넣었습니다.`);
             } catch (e) {
                 const code = String(e && e.message ? e.message : e);
                 console.error('assignLodgeOccupant', e);
@@ -26439,13 +26514,16 @@ ${subjectLine}
             }
         };
 
-        window.removeLodgeOccupant = async function (roomId, studentId) {
+        window.removeLodgeOccupant = async function (roomId, studentId, spaceId) {
             if (!window.playerState || !window.playerState.isAdmin) return;
             if (window._lodgeAdminDirty) {
-                return window.customAlert('방 정원·가격을 먼저 저장해 주세요.');
+                return window.customAlert('방 가격을 먼저 저장해 주세요.');
             }
             const name = lodgeStudentName(studentId);
-            const ok = await window.customConfirm(`${name}을(를) ${lodgeRoomLabel(roomId)}에서 내보내고 낸 봉을 돌려줄까요?`);
+            const place = spaceId
+                ? lodgeSpaceLabel(roomId, spaceId)
+                : lodgeRoomLabel(roomId);
+            const ok = await window.customConfirm(`${name}을(를) ${place}에서 내보내고 낸 봉을 돌려줄까요?`);
             if (!ok) return;
             if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');
             const authOk = await ensureAnonAuthReady();
@@ -26461,6 +26539,7 @@ ${subjectLine}
                         const applied = applyLodgeAdminRemove({
                             state: live,
                             roomId,
+                            spaceId,
                             studentId,
                             actionId,
                         });
@@ -26478,7 +26557,7 @@ ${subjectLine}
                     });
                 }, '숙소 학생 내보내기');
                 window.renderLodgeRooms({ force: true });
-                await window.customAlert(`✅ ${name}을(를) ${lodgeRoomLabel(roomId)}에서 내보냈습니다.`);
+                await window.customAlert(`✅ ${name}을(를) ${place}에서 내보냈습니다.`);
             } catch (e) {
                 const code = String(e && e.message ? e.message : e);
                 console.error('removeLodgeOccupant', e);
@@ -26491,10 +26570,10 @@ ${subjectLine}
                 return window.customAlert('마스터만 숙소를 초기화할 수 있습니다.');
             }
             if (window._lodgeAdminDirty) {
-                return window.customAlert('방 정원·가격을 먼저 저장해 주세요.');
+                return window.customAlert('방 가격을 먼저 저장해 주세요.');
             }
             const ok = await window.customConfirm(
-                '다음 여행을 위해 숙소를 완전히 초기화할까요?\n\n예약·이력을 모두 지웁니다.\n이미 낸 방값은 돌려주지 않습니다.\n정원·가격·열림만 남습니다.'
+                '다음 여행을 위해 숙소를 완전히 초기화할까요?\n\n예약·이력을 모두 지웁니다.\n이미 낸 자리값은 돌려주지 않습니다.\n가격·열림만 남습니다.'
             );
             if (!ok) return;
             if (!db) return window.customAlert('데이터베이스에 연결되지 않았습니다.');

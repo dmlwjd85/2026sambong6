@@ -1149,25 +1149,34 @@ describe('firestore rules: admins 허용목록', { skip: emulatorOn ? false : 'F
         await assertFails(setDoc(doc(guest, path), { seats }, { merge: true }));
     });
 
-    it('숙소는 4방·성별·정원 모양만 저장하고 지우지 못한다', async () => {
+    it('숙소는 4방·성별·자리 5개 모양만 저장하고 지우지 못한다', async () => {
         const path = 'artifacts/class1/public/data/estate/lodge';
+        const space = (id, extra = {}) => ({
+            id,
+            owner: null,
+            paid: 0,
+            ...extra,
+        });
+        const spaces = (taken = null) => [1, 2, 3, 4, 5].map((id) => (
+            taken && taken.id === id ? space(id, taken) : space(id)
+        ));
         const room = (id, gender, extra = {}) => ({
             id,
             gender,
-            capacity: 6,
             price: 10,
             open: true,
-            occupants: [],
+            spaces: spaces(),
             ...extra,
         });
         const valid = {
             bookingOpen: true,
             rooms: [
-                room(1, 'F', { occupants: [{ id: '2', paid: 10 }] }),
+                room(1, 'F', { spaces: spaces({ id: 1, owner: '2', paid: 10 }) }),
                 room(2, 'F'),
                 room(3, 'M'),
                 room(4, 'M'),
             ],
+            held: [],
             purchaseHistory: [],
         };
         const db = anon().firestore();
@@ -1177,10 +1186,11 @@ describe('firestore rules: admins 허용목록', { skip: emulatorOn ? false : 'F
             bookingOpen: false,
             rooms: [
                 room(1, 'F'),
-                room(2, 'F', { capacity: 8, price: 0 }),
-                room(3, 'M', { occupants: [{ id: '1', paid: 0 }] }),
+                room(2, 'F', { price: 0 }),
+                room(3, 'M', { spaces: spaces({ id: 2, owner: '1', paid: 0 }) }),
                 room(4, 'M', { open: false }),
             ],
+            held: [{ id: '13', paid: 10, roomId: 1 }],
         }));
         await assertFails(setDoc(doc(db, path), {
             ...valid,
@@ -1189,13 +1199,13 @@ describe('firestore rules: admins 허용목록', { skip: emulatorOn ? false : 'F
         await assertFails(setDoc(doc(db, path), {
             ...valid,
             rooms: [
-                room(1, 'F', { occupants: [{ id: '2', paid: 10 }, { id: '3', paid: 10 }, { id: '6', paid: 10 }, { id: '7', paid: 10 }, { id: '10', paid: 10 }, { id: '13', paid: 10 }, { id: '99', paid: 10 }] }),
+                room(1, 'F', { spaces: [space(1), space(2), space(3)] }),
                 room(2, 'F'),
                 room(3, 'M'),
                 room(4, 'M'),
             ],
         }));
-        await assertFails(setDoc(doc(db, path), { bookingOpen: true, rooms: [], purchaseHistory: [] }));
+        await assertFails(setDoc(doc(db, path), { bookingOpen: true, rooms: [], held: [], purchaseHistory: [] }));
         await assertFails(deleteDoc(doc(db, path)));
         const guest = testEnv.unauthenticatedContext().firestore();
         await assertFails(setDoc(doc(guest, path), valid));

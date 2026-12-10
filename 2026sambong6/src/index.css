@@ -5944,6 +5944,44 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .lodge-card.is-boys .lodge-card-gender { color: #bae6fd; }
         .lodge-card-meta { font-size: 10px; font-weight: 800; color: #fde68a; }
         .lodge-card-reason { font-size: 10px; font-weight: 800; color: #fda4af; margin: 0.2rem 0 0.45rem; }
+        .lodge-spaces {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 0.35rem;
+            margin: 0.35rem 0 0.55rem;
+        }
+        .lodge-space {
+            min-height: 4.2rem;
+            padding: 0.35rem 0.2rem 0.4rem;
+            border-radius: 0.75rem;
+            border: 1px solid #475569;
+            background: #0f172a;
+            text-align: center;
+            color: #e2e8f0;
+        }
+        .lodge-space.is-empty { background: #0f172a; }
+        .lodge-space.is-taken { background: #134e4a; border-color: #2dd4bf; color: #ccfbf1; }
+        .lodge-space.is-mine { background: #3b2a08; border-color: #fbbf24; color: #fde68a; box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45); }
+        .lodge-space.is-buyable { cursor: pointer; }
+        .lodge-space.is-buyable:hover { border-color: #fbbf24; }
+        .lodge-space-no { display: block; font-size: 9px; font-weight: 800; color: #94a3b8; }
+        .lodge-space.is-taken .lodge-space-no,
+        .lodge-space.is-mine .lodge-space-no { color: inherit; opacity: 0.8; }
+        .lodge-space-name { display: block; font-size: 10px; font-weight: 900; line-height: 1.25; word-break: keep-all; margin-top: 0.1rem; }
+        .lodge-space-paid { display: block; font-size: 8px; font-weight: 800; color: #fbbf24; margin-top: 2px; }
+        .lodge-space-kick {
+            display: block;
+            width: 100%;
+            margin-top: 0.25rem;
+            font-size: 9px;
+            font-weight: 800;
+            color: #fecdd3;
+            background: rgba(127, 29, 29, 0.35);
+            border: 1px solid rgba(251, 113, 133, 0.45);
+            border-radius: 0.45rem;
+            padding: 0.15rem 0;
+        }
+        .lodge-held-card { border-color: #fbbf24; grid-column: 1 / -1; }
         .lodge-card-list {
             min-height: 3.2rem;
             margin: 0.35rem 0 0.55rem;

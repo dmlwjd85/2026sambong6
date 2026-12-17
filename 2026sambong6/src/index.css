@@ -22,6 +22,17 @@
             --s3-line-strong: rgba(227, 194, 102, 0.62);
             --s3-surface: linear-gradient(165deg, rgba(26, 31, 62, 0.95) 0%, rgba(17, 21, 47, 0.96) 100%);
             --s3-panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px rgba(4, 5, 23, 0.32);
+            /* 금속 테두리(밝은 금 → 짙은 금 → 다시 밝은 금), 가로 금띠, 짙은 남색 판, 위쪽 광택, 금빛 판 */
+            --s3-metal: linear-gradient(155deg, #fdf3c8 0%, #e3c266 20%, #9c7a2c 48%, #ecd88a 74%, #7d6022 100%);
+            --s3-metal-soft: linear-gradient(155deg, #d9c88a 0%, #b89a45 22%, #6f5a26 50%, #c2a955 76%, #5d4a1c 100%);
+            --s3-trim: linear-gradient(90deg, rgba(227, 194, 102, 0) 0%, #b08a30 14%, #fdf3c8 50%, #b08a30 86%, rgba(227, 194, 102, 0) 100%);
+            --s3-plate: linear-gradient(170deg, #1e2553 0%, #141939 46%, #0c1029 100%);
+            --s3-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 26%);
+            --s3-gold-plate: linear-gradient(180deg, #f9eab0 0%, #e3c266 46%, #b98f33 100%);
+            /* 틀 그림자: 금속 안쪽의 어두운 실선 + 옅은 금선 + 위쪽 푸른 빛 + 바닥 그림자 */
+            --s3-frame-shadow: inset 0 0 0 1px rgba(4, 5, 23, 0.9), inset 0 0 0 2px rgba(245, 231, 167, 0.1), inset 0 22px 34px -22px rgba(125, 155, 255, 0.14), 0 1px 0 rgba(4, 5, 23, 0.6), 0 16px 36px rgba(4, 5, 23, 0.5);
+            /* 타일(서브 탭·도구) 그림자: 아래 턱이 있는 볼록한 칸 */
+            --s3-tile-shadow: inset 0 0 0 1px rgba(4, 5, 23, 0.85), inset 0 -3px 0 rgba(4, 5, 23, 0.35), 0 3px 0 rgba(4, 5, 23, 0.55), 0 10px 18px rgba(4, 5, 23, 0.38);
         }
 
         body { color: #f8fafe; overflow-x: hidden; transition: background 0.5s ease-in-out; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -2388,26 +2399,31 @@
             85% { opacity: 0.35; }
             100% { transform: translate(var(--drift, 18px), -115vh) scale(1.15); opacity: 0; }
         }
-        /* 상단 글로우는 약하게만 두어 안개가 끼지 않게 합니다 */
+        /* 화면 전체 조명: 위에서 내려오는 은은한 금빛 + 가장자리를 눌러 주는 어둠 + 아주 옅은 마름모 무늬.
+           내용(#swipeWrapper, z-index 2) 뒤에 깔리고 눌리지 않아요. 클래스 이름은 예전 여름 테마 그대로예요. */
         .summer-sun-glow {
-            pointer-events: none; position: fixed; top: -20%; left: 50%; transform: translateX(-50%);
-            width: 140%; height: 18vh; z-index: 0;
-            opacity: 0.28;
-            background: radial-gradient(ellipse 50% 80% at 50% 100%, rgba(245, 231, 167, 0.5) 0%, transparent 70%);
+            pointer-events: none; position: fixed; inset: 0; z-index: 0;
+            background:
+                radial-gradient(ellipse 70% 42% at 50% 0%, rgba(245, 231, 167, 0.16) 0%, rgba(245, 231, 167, 0) 70%),
+                radial-gradient(ellipse 130% 100% at 50% 40%, rgba(4, 5, 23, 0) 52%, rgba(4, 5, 23, 0.5) 100%),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.022) 0, rgba(255, 255, 255, 0.022) 1px, transparent 1px, transparent 26px),
+                repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.022) 0, rgba(255, 255, 255, 0.022) 1px, transparent 1px, transparent 26px);
         }
 
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(227, 194, 102, 0.5); border-radius: 4px; }
 
-        /* 패널은 짙은 잉크 네이비 면 + 가는 금선이에요. 거의 불투명해서 글자가 배경에 묻히지 않아요.
-           그림자는 Tailwind 그림자·링 유틸(--tw-*)을 그대로 살리고 그 뒤에 덧붙여요.
+        /* 패널은 금속 테두리를 두른 짙은 남색 판이에요.
+           테두리는 투명하게 두고 배경을 두 겹으로 깔아요: 안쪽(padding-box)에는 판과 위쪽 광택,
+           테두리 자리(border-box)에는 금속 그라데이션. 이렇게 해야 둥근 모서리를 따라가요.
+           그림자는 Tailwind 그림자·링 유틸(--tw-*)을 그대로 살리고 그 뒤에 틀 그림자를 덧붙여요.
            backdrop-filter 는 태블릿에서 느려서 쓰지 않아요. */
         .glass-panel {
-            background: var(--s3-surface);
+            border: 2px solid transparent;
+            background: var(--s3-sheen) padding-box, var(--s3-plate) padding-box, var(--s3-metal) border-box;
             backdrop-filter: none;
-            border: 1px solid var(--s3-line);
-            box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), var(--s3-panel-shadow);
+            box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), var(--s3-frame-shadow);
         }
 
         /* 비상계엄: 학생 화면 전면 잠금(교사 연출 화면만 조작 가능) */
@@ -2522,9 +2538,6 @@
             #appNavDock {
                 top: 3.5rem;
                 bottom: auto;
-                border-top: 0;
-                border-bottom: 1px solid var(--s3-line-strong);
-                background: var(--s3-ink-900);
             }
             .app-nav-dock {
                 grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
@@ -2533,11 +2546,6 @@
             }
             .app-nav-item.is-active {
                 transform: translateY(2px);
-            }
-            .summer-sun-glow {
-                height: 16vh;
-                opacity: 0.22;
-                background: radial-gradient(ellipse 55% 85% at 50% 100%, rgba(245, 231, 167, 0.4) 0%, transparent 72%);
             }
             #swipeWrapper {
                 padding-top: 9.25rem !important;
@@ -2574,9 +2582,23 @@
             height: 2.35rem;
             border-radius: 0.8rem;
             overflow: hidden;
+            position: relative;
             background: var(--s3-ink-800);
-            box-shadow: 0 0 0 1px rgba(227, 194, 102, 0.22), 0 2px 8px rgba(0, 0, 0, 0.28);
+            /* 금테 한 줄 + 바깥 어두운 테 + 바닥 그림자 */
+            box-shadow: 0 0 0 1.5px #a8842e, 0 0 0 3px rgba(4, 5, 23, 0.7), 0 4px 10px rgba(0, 0, 0, 0.45);
             transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        /* 아이콘 그림 위에 얹는 유리 광택 (그림 위에 그려야 해서 ::after 를 써요) */
+        .app-nav-icon::after,
+        .app-sub-icon::after,
+        .app-tool-icon::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 46%);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
         }
         .app-nav-icon img {
             width: 100%;
@@ -2599,9 +2621,14 @@
             color: #f5e7a7;
             transform: translateY(-3px);
         }
+        /* 고른 메뉴: 밝은 금테 두 줄 + 금빛 후광 */
         .app-nav-item.is-active .app-nav-icon {
             transform: scale(1.08);
-            box-shadow: 0 0 0 2px #e3c266, 0 8px 16px rgba(227, 194, 102, 0.35);
+            box-shadow: 0 0 0 2px #fdf3c8, 0 0 0 4px #c9a13a, 0 0 16px 5px rgba(227, 194, 102, 0.55), 0 8px 16px rgba(0, 0, 0, 0.4);
+        }
+        .app-nav-item.is-active .app-nav-label {
+            color: #fdf3c8;
+            text-shadow: 0 1px 0 rgba(4, 5, 23, 0.7), 0 0 8px rgba(227, 194, 102, 0.35);
         }
         @media (min-width: 640px) {
             .app-nav-icon { width: 2.65rem; height: 2.65rem; border-radius: 0.9rem; }
@@ -2669,7 +2696,7 @@
             justify-content: center;
             font-size: 1.1rem;
             background: linear-gradient(160deg, var(--s3-ink-700), var(--s3-ink-800));
-            box-shadow: inset 0 0 0 1px rgba(227, 194, 102, 0.28), 0 2px 8px rgba(0,0,0,0.28);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1.5px #a8842e, 0 3px 8px rgba(0, 0, 0, 0.4);
         }
         .inner-pane.hidden { display: none !important; }
         .app-sub-item {
@@ -2679,29 +2706,39 @@
             gap: 0.25rem;
             padding: 0.45rem 0.25rem;
             border-radius: 1rem;
-            border: 1px solid var(--s3-line);
-            background: var(--s3-surface);
+            /* 금속 테두리를 두른 볼록한 타일 (패널과 같은 두 겹 배경) */
+            border: 2px solid transparent;
+            background: var(--s3-sheen) padding-box, var(--s3-plate) padding-box, var(--s3-metal-soft) border-box;
             color: #ffffff;
             font-size: 10px;
             font-weight: 800;
-            box-shadow: var(--s3-panel-shadow);
+            text-shadow: 0 1px 0 rgba(4, 5, 23, 0.6);
+            box-shadow: var(--s3-tile-shadow);
             transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
         }
         .app-sub-icon {
+            position: relative;
             width: 2.5rem;
             height: 2.5rem;
             border-radius: 0.85rem;
             overflow: hidden;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+            box-shadow: 0 0 0 1.5px #a8842e, 0 3px 8px rgba(0, 0, 0, 0.4);
         }
         .app-sub-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        /* 고른 서브 탭: 짙은 금빛 면 + 금색 테두리 */
+        /* 고른 서브 탭: 환한 금빛 판 + 짙은 글자 + 금빛 후광 */
         .app-sub-item.is-active {
-            border-color: var(--s3-gold-400);
-            background: linear-gradient(165deg, #7a6224 0%, #4a3a14 100%);
-            color: var(--s3-gold-100);
+            background:
+                linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 42%) padding-box,
+                var(--s3-gold-plate) padding-box,
+                linear-gradient(155deg, #fffbe6 0%, #f1d98a 30%, #8c6a22 100%) border-box;
+            color: #241a04;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
             transform: translateY(-2px);
-            box-shadow: 0 0 0 1px var(--s3-gold-400), 0 8px 20px rgba(227, 194, 102, 0.22);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(120, 85, 20, 0.45), 0 3px 0 #6b5118, 0 0 22px rgba(227, 194, 102, 0.45), 0 12px 22px rgba(4, 5, 23, 0.45);
+        }
+        .app-sub-item.is-active .app-sub-icon,
+        .app-sub-item.is-active .app-sub-fa {
+            box-shadow: 0 0 0 1.5px #6b5118, 0 3px 8px rgba(60, 40, 5, 0.45);
         }
 
         /* 수업도구 앱 런처 */
@@ -2720,19 +2757,22 @@
             gap: 0.3rem;
             padding: 0.55rem 0.2rem 0.5rem;
             border-radius: 1rem;
-            border: 1px solid var(--s3-line);
-            background: var(--s3-surface);
+            border: 2px solid transparent;
+            background: var(--s3-sheen) padding-box, var(--s3-plate) padding-box, var(--s3-metal-soft) border-box;
             color: #e4e7f3;
             font-size: 10px;
             font-weight: 800;
+            text-shadow: 0 1px 0 rgba(4, 5, 23, 0.6);
+            box-shadow: var(--s3-tile-shadow);
             transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
         .app-tool-icon {
+            position: relative;
             width: 3.1rem;
             height: 3.1rem;
             border-radius: 1rem;
             overflow: hidden;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            box-shadow: 0 0 0 1.5px #a8842e, 0 4px 12px rgba(0, 0, 0, 0.45);
         }
         .app-tool-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .app-tool-icon-fa {
@@ -3919,10 +3959,10 @@
             padding: 0.4rem 0 0.1rem;
         }
         .app-tool-item.is-active {
-            border-color: #84cc16;
-            color: #ecfccb;
+            border-color: var(--s3-gold-200);
+            color: var(--s3-gold-100);
             transform: translateY(-2px);
-            box-shadow: 0 0 0 2px rgba(132, 204, 22, 0.45);
+            box-shadow: inset 0 0 0 1px rgba(4, 5, 23, 0.85), 0 3px 0 rgba(4, 5, 23, 0.55), 0 0 20px rgba(227, 194, 102, 0.45), 0 12px 22px rgba(4, 5, 23, 0.45);
         }
         .app-tool-item.hidden { display: none !important; }
         .app-tool-item.is-locked { position: relative; opacity: 0.78; }
@@ -5503,25 +5543,38 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             .plaza-name-mark { display: none; }
         }
         .summer-bubbles { opacity: 0.18; }
-        /* 메뉴 독·상단 바: 불투명한 잉크 네이비 + 금선 한 줄 */
+        /* 메뉴 독·상단 바: 짙은 남색 판에 가운데가 밝은 금띠를 둘러요.
+           금띠는 곧은 가장자리라서 border-image 로 그려요(휴대폰은 독 위쪽, 웹은 독 아래쪽). */
         #appNavDock {
             backdrop-filter: none;
-            background: var(--s3-ink-900);
-            border-color: var(--s3-line-strong);
-            border-top-width: 1px;
-            box-shadow: 0 0 24px rgba(4, 5, 23, 0.4);
+            background: linear-gradient(180deg, #1b2148 0%, #0d112b 100%);
+            border-style: solid;
+            border-color: var(--s3-gold-400);
+            border-width: 2px 0 0;
+            border-image: var(--s3-trim) 1;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 -8px 24px rgba(4, 5, 23, 0.45);
         }
         @media (min-width: 768px) {
-            #appNavDock { border-top-width: 0; }
+            #appNavDock {
+                border-width: 0 0 2px;
+                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 26px rgba(4, 5, 23, 0.5);
+            }
         }
         nav.fixed.top-0 {
-            background: linear-gradient(180deg, var(--s3-ink-850) 0%, var(--s3-ink-900) 100%) !important;
+            background: linear-gradient(180deg, #252c5c 0%, #171c40 52%, #0e1230 100%) !important;
             border: 0;
-            border-bottom: 1px solid var(--s3-line-strong);
-            box-shadow: 0 6px 20px rgba(4, 5, 23, 0.35);
+            border-bottom: 2px solid var(--s3-gold-400);
+            border-image: var(--s3-trim) 1;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 24px rgba(4, 5, 23, 0.5);
         }
+        /* 로그인 화면: 깊은 사파이어 바탕에 위쪽 금빛 조명, 가장자리 어둠, 옅은 마름모 무늬 */
         #loginOverlay {
-            background-image: radial-gradient(ellipse 120% 80% at 50% -10%, #44619f 0%, #2c4271 48%, #15223d 100%) !important;
+            background-image:
+                radial-gradient(ellipse 60% 38% at 50% 10%, rgba(245, 231, 167, 0.2) 0%, rgba(245, 231, 167, 0) 70%),
+                radial-gradient(ellipse 130% 100% at 50% 40%, rgba(4, 5, 23, 0) 50%, rgba(4, 5, 23, 0.6) 100%),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 26px),
+                repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 0, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 26px),
+                radial-gradient(ellipse 120% 80% at 50% -10%, #3a5594 0%, #233a6b 46%, #0e1730 100%) !important;
         }
         /* 반투명 파스텔 유틸이 글자를 흐리게 만들지 않도록 대비를 고정합니다 */
         #swipeWrapper .text-slate-300,
@@ -7469,7 +7522,10 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
 /* 체크박스·라디오·슬라이더 기본 강조색 (accent-* 유틸이나 따로 정한 색이 있으면 그쪽이 이겨요) */
 :root { accent-color: var(--s3-gold-400); }
 
-/* 탭 제목: 탭마다 달랐던 제목 색을 샴페인 골드 하나로 모았어요. 탭 구분은 배경색이 맡아요.
+/* 탭 제목: 탭마다 달랐던 제목 색을 금빛 하나로 모았어요. 탭 구분은 배경색이 맡아요.
+   글자는 위가 밝고 아래가 짙은 금속 그라데이션으로 칠하고(background-clip: text),
+   그림자는 text-shadow 대신 filter 로 줘요(text-shadow 는 투명 글자 위로 비쳐 보여요).
+   제목 아래에는 왼쪽이 밝은 금선을 한 줄 그어요.
    밝은 종이색 패널 안의 어두운 제목(text-amber-950 등)은 목록에 없어서 그대로예요. */
 #swipeWrapper h2.font-display.text-emerald-400,
 #swipeWrapper h2.font-display.text-yellow-500,
@@ -7486,17 +7542,124 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
     color: var(--s3-gold-200);
     text-shadow: 0 1px 0 rgba(4, 5, 23, 0.45);
 }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+#swipeWrapper h2.font-display.text-emerald-400,
+#swipeWrapper h2.font-display.text-yellow-500,
+#swipeWrapper h2.font-display.text-amber-200,
+#swipeWrapper h2.font-display.text-pink-300,
+#swipeWrapper h2.font-display.text-sb-gold,
+#swipeWrapper h2.font-display.text-orange-400,
+#swipeWrapper h2.font-display.text-yellow-300,
+#swipeWrapper h2.font-display.text-teal-400,
+#swipeWrapper h2.font-display.text-sky-400,
+#swipeWrapper h2.font-display.text-sb-red,
+#swipeWrapper h2.font-display.text-violet-300,
+#swipeWrapper h2.font-display.text-cyan-300 {
+    background-image: linear-gradient(180deg, #fffae0 0%, #f5e7a7 36%, #dcb551 62%, #b3852a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 1px 0 rgba(72, 48, 6, 0.9)) drop-shadow(0 3px 6px rgba(4, 5, 23, 0.55));
+}
+/* 제목 안의 아이콘·작은 안내 글자는 그라데이션 대신 제 색(금색)으로 칠해요.
+   (자식 요소가 따로 그려지는 브라우저에서 투명하게 사라지지 않게 하려는 안전장치예요.) */
+#swipeWrapper h2.font-display.text-emerald-400 > *,
+#swipeWrapper h2.font-display.text-yellow-500 > *,
+#swipeWrapper h2.font-display.text-amber-200 > *,
+#swipeWrapper h2.font-display.text-pink-300 > *,
+#swipeWrapper h2.font-display.text-sb-gold > *,
+#swipeWrapper h2.font-display.text-orange-400 > *,
+#swipeWrapper h2.font-display.text-yellow-300 > *,
+#swipeWrapper h2.font-display.text-teal-400 > *,
+#swipeWrapper h2.font-display.text-sky-400 > *,
+#swipeWrapper h2.font-display.text-sb-red > *,
+#swipeWrapper h2.font-display.text-violet-300 > *,
+#swipeWrapper h2.font-display.text-cyan-300 > * {
+    -webkit-text-fill-color: currentColor;
+}
+}
+#swipeWrapper h2.font-display.text-emerald-400::after,
+#swipeWrapper h2.font-display.text-yellow-500::after,
+#swipeWrapper h2.font-display.text-amber-200::after,
+#swipeWrapper h2.font-display.text-pink-300::after,
+#swipeWrapper h2.font-display.text-sb-gold::after,
+#swipeWrapper h2.font-display.text-orange-400::after,
+#swipeWrapper h2.font-display.text-yellow-300::after,
+#swipeWrapper h2.font-display.text-teal-400::after,
+#swipeWrapper h2.font-display.text-sky-400::after,
+#swipeWrapper h2.font-display.text-sb-red::after,
+#swipeWrapper h2.font-display.text-violet-300::after,
+#swipeWrapper h2.font-display.text-cyan-300::after {
+    content: '';
+    display: block;
+    height: 2px;
+    margin-top: 0.4rem;
+    border-radius: 2px;
+    background: linear-gradient(90deg, rgba(227, 194, 102, 0.95) 0%, rgba(227, 194, 102, 0.35) 45%, rgba(227, 194, 102, 0) 100%);
+}
 
-/* 월드 이름: 상단 바와 로그인 화면 */
-#navWorldBrand { color: var(--s3-gold-100); }
+/* 패널 안 소제목 밑줄: 왼쪽이 밝은 금선 */
+.glass-panel h3[class*="border-b"] {
+    border-image: linear-gradient(90deg, rgba(227, 194, 102, 0.75) 0%, rgba(227, 194, 102, 0.2) 55%, rgba(227, 194, 102, 0) 100%) 1;
+}
+
+/* 월드 이름: 상단 바와 로그인 화면. 이름에 이모지가 들어갈 수 있어서 그라데이션 글자는 쓰지 않아요. */
+#navWorldBrand {
+    color: var(--s3-gold-100);
+    text-shadow: 0 1px 0 rgba(72, 48, 6, 0.85), 0 0 14px rgba(227, 194, 102, 0.35);
+}
 #loginWorldTitle {
     color: var(--s3-gold-100);
-    filter: drop-shadow(0 2px 16px rgba(227, 194, 102, 0.45));
+    text-shadow: 0 2px 0 #8c6a22, 0 4px 0 rgba(4, 5, 23, 0.55);
+    filter: drop-shadow(0 4px 22px rgba(227, 194, 102, 0.5));
 }
 #loginOverlay #loginSeasonSubtitle { color: var(--s3-gold-200) !important; }
 
-/* 알림·확인·입력 창 카드: 금선과 깊은 그림자 */
+/* 로그인 화면의 큰 '들어가기' 버튼: 금빛 판 + 짙은 글자 */
+#btnLogin,
+#btnLoginTeacher {
+    background-image: var(--s3-gold-plate);
+    color: #241a04;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(120, 85, 20, 0.45), 0 3px 0 #6b5118, 0 10px 22px rgba(4, 5, 23, 0.45), 0 0 22px rgba(227, 194, 102, 0.28);
+}
+#btnLogin:hover,
+#btnLoginTeacher:hover { filter: brightness(1.06); }
+
+/* 알림·확인·입력 창 카드: 패널과 같은 금속 틀 */
 .sambong-custom-modal > .bg-sb-panel {
-    border-color: var(--s3-line-strong);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px rgba(4, 5, 23, 0.55);
+    border: 2px solid transparent;
+    background: var(--s3-sheen) padding-box, var(--s3-plate) padding-box, var(--s3-metal) border-box;
+    box-shadow: var(--s3-frame-shadow), 0 30px 70px rgba(4, 5, 23, 0.6);
+}
+
+/* 버튼: 위에서 빛을 받는 볼록한 면 + 아래 턱.
+   배경색·호버색은 그대로 두고 그 위에 광택만 얹어요. 링·그림자 유틸(--tw-*)도 그대로 살려요.
+   - 대상: 색 배경(bg-*)과 둥근 모서리(rounded*)를 가진 버튼.
+   - 제외: 그라데이션 버튼(bg-gradient-*)·그림 배경 버튼·투명 버튼, 메뉴·서브 탭·도구 타일(따로 꾸며요).
+   - :where() 로 묶어 우선순위를 낮게 두어서, 클래스 두 개짜리 상태 규칙(.cond-btn.active 등)이 이겨요. */
+button[class]:where(:is([class^="bg-"], [class*=" bg-"])[class*="rounded"]):where(:not([class*="bg-gradient"], [class*="bg-transparent"], [class*="bg-[url"], .app-nav-item, .app-sub-item, .app-tool-item)) {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(4, 5, 23, 0.14) 100%);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 rgba(4, 5, 23, 0.3), 0 2px 0 rgba(4, 5, 23, 0.45), 0 5px 12px rgba(4, 5, 23, 0.3);
+}
+/* 그라데이션 버튼: 색은 그대로, 턱 그림자만 */
+button[class]:where([class*="bg-gradient"][class*="rounded"]):where(:not(.app-nav-item, .app-sub-item, .app-tool-item)) {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(4, 5, 23, 0.28), 0 2px 0 rgba(4, 5, 23, 0.45), 0 5px 12px rgba(4, 5, 23, 0.3);
+}
+
+/* 입력칸: 안으로 파인 홈. 포커스 링 유틸(--tw-ring-*)은 그대로 살려요. */
+:is(input, select, textarea)[class*="rounded"]:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), inset 0 2px 5px rgba(4, 5, 23, 0.55), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* 패널 안쪽의 어두운 칸(bg-slate-8xx·9xx + 둥근 모서리 + 테두리): 살짝 파인 홈처럼 */
+div[class]:where(:is([class^="bg-slate-9"], [class*=" bg-slate-9"], [class^="bg-slate-8"], [class*=" bg-slate-8"])[class*="rounded-"]:is(.border, .border-2)):where(:not(.glass-panel, .shop-btn)) {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), inset 0 2px 6px rgba(4, 5, 23, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* 상점 물건 카드: 위쪽 광택 + 바닥 그림자로 떠 보이게 */
+.shop-btn {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 40%);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 0 rgba(4, 5, 23, 0.5), 0 10px 20px rgba(4, 5, 23, 0.35);
 }

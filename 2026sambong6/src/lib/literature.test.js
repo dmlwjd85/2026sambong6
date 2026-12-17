@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import {
     LITERATURE_DEFAULT_REWARD_XP,
     LITERATURE_THOUGHT_MIN,
@@ -287,6 +290,26 @@ describe('일기 저장 중 다시 쓰기', async () => {
         assert.equal(L.diarySaveNeedsFollowUp(3, 3), false);
         assert.equal(L.diarySaveNeedsFollowUp(3, 4), true);
         assert.equal(L.diarySaveNeedsFollowUp(0, 0), false);
+        // 로그인 확인 동안 3에서 5가 됐다면, 5에서 찍은 스냅샷만 '이미 저장'입니다.
+        assert.equal(L.diarySaveNeedsFollowUp(5, 5), false);
+        assert.equal(L.diarySaveNeedsFollowUp(3, 5), true);
+    });
+
+    it('본문과 순번을 보내는 순간에 같이 찍고, 실패한 본문을 그대로 다시 쓰지 않아요', () => {
+        const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../sambongWorld.js'), 'utf8');
+        const start = src.indexOf('async function persistDiaryEntry');
+        const end = src.indexOf('window.saveDiaryEntry');
+        assert.ok(start > 0 && end > start, '일기 저장 함수가 있어야 합니다');
+        const body = src.slice(start, end);
+        const savingAt = body.indexOf('_diarySaving = true');
+        const authAt = body.indexOf('ensureAnonAuthReady');
+        const payloadAt = body.indexOf('const payload = readDiarySavePayload()');
+        const stampAt = body.indexOf('const seqAtSave = _diaryEditSeq');
+        assert.ok(savingAt > 0 && savingAt < authAt, '로그인 확인 중에도 다른 저장이 끼어들면 안 됩니다');
+        assert.ok(authAt > 0 && payloadAt > authAt && stampAt > payloadAt, '순번은 로그인 확인 뒤에 찍어야 합니다');
+        assert.equal(body.slice(payloadAt, stampAt).includes('await'), false, '스냅샷과 순번 사이에 대기가 있으면 그 사이 입력이 지워집니다');
+        assert.equal(body.includes('runWithNetworkRetry'), false, '실패한 스냅샷을 재시도 줄에 넣으면 나중 글을 덮습니다');
+        assert.match(body, /persistDiaryEntry\(\{ silent: true \}\)/);
     });
 });
 

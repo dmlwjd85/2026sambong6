@@ -4,7 +4,7 @@
 
         /* ★ 시즌 3 색 변수 ★
            tailwind.config.js 의 season3 팔레트와 같은 값이에요. 한쪽을 바꾸면 다른 쪽도 맞춰 주세요.
-           잉크 네이비(패널·메뉴) + 샴페인 골드(테두리·강조) + 탭마다 다른 보석빛 배경. */
+           잉크 네이비(바탕·패널·메뉴) + 샴페인 골드(테두리·강조). 모든 탭이 같은 바탕을 쓰고, 탭마다 위쪽 빛깔만 살짝 달라요. */
         :root {
             --s3-ink-950: #040517;
             --s3-ink-900: #11152f;
@@ -33,6 +33,13 @@
             --s3-frame-shadow: inset 0 0 0 1px rgba(4, 5, 23, 0.9), inset 0 0 0 2px rgba(245, 231, 167, 0.1), inset 0 22px 34px -22px rgba(125, 155, 255, 0.14), 0 1px 0 rgba(4, 5, 23, 0.6), 0 16px 36px rgba(4, 5, 23, 0.5);
             /* 타일(서브 탭·도구) 그림자: 아래 턱이 있는 볼록한 칸 */
             --s3-tile-shadow: inset 0 0 0 1px rgba(4, 5, 23, 0.85), inset 0 -3px 0 rgba(4, 5, 23, 0.35), 0 3px 0 rgba(4, 5, 23, 0.55), 0 10px 18px rgba(4, 5, 23, 0.38);
+            /* 흐린 글자 3단계(안내·보조·비활성): 짙은 남색 판 위에서 5:1 이상으로 읽히는 밝기예요.
+               알림 창·팝업처럼 탭 바깥에 있는 text-slate-400·500·600 이 이 값을 써요(맨 아래 '시즌 3 통일·가독성' 참고). */
+            --s3-muted-400: #bbc3e3;
+            --s3-muted-500: #abb2d1;
+            --s3-muted-600: #969dbb;
+            /* 금빛 채움 위에 올리는 짙은 글자색 */
+            --s3-ink-on-gold: #241a04;
         }
 
         body { color: #f8fafe; overflow-x: hidden; transition: background 0.5s ease-in-out; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -117,40 +124,47 @@
             .app-top-nav-mark { display: none; }
         }
 
-        /* ★ 탭별 배경 — 탭마다 색은 그대로 다르게 두되, 원색 대신 깊은 보석빛으로 낮췄어요.
-           위쪽은 밝게 남겨 흰 글자가 4.5:1 이상으로 읽히고, 아래로 갈수록 짙어져요. ★ */
-        .bg-theme-dashboard { background-color: #2c4271; background-image: radial-gradient(ellipse 110% 70% at 50% -12%, #44619f 0%, #2c4271 46%, #15223d 100%); }
-        .bg-theme-constitution { background-color: #693122; background-image: radial-gradient(circle at 50% -8%, #954b37 0%, #693122 48%, #39180f 100%); }
-        .bg-theme-plaza { background-color: #104a63; background-image: radial-gradient(circle at 82% 8%, #1f6c8d 0%, #104a63 52%, #012737 100%); }
-        .bg-theme-quests { background-color: #12503a; background-image: radial-gradient(circle at 18% 0%, #1f7456 0%, #12503a 46%, #012b1c 100%); }
-        .bg-theme-shop, .bg-theme-economy { background-color: #64360b; background-image: radial-gradient(circle at 70% 0%, #8f521b 0%, #64360b 48%, #361b04 100%); }
-        .bg-theme-jobs { background-color: #4d440b; background-image: radial-gradient(circle at 50% 0%, #706419 0%, #4d440b 55%, #292300 100%); }
-        .bg-theme-lunch { background-color: #3b3d70; background-image: radial-gradient(circle at 72% 16%, #585b9e 0%, #3b3d70 50%, #1e1f3d 100%); }
-        .bg-theme-goldenbell, .bg-theme-challenge { background-color: #583f0d; background-image: radial-gradient(circle at 50% 0%, #7e5d1b 0%, #583f0d 52%, #301f00 100%); }
-        .bg-theme-admin { background-color: #234470; background-image: radial-gradient(circle at 28% 0%, #38649e 0%, #234470 52%, #10233d 100%); }
-        .bg-theme-estate { background-color: #104e4b; background-image: radial-gradient(circle at 40% 8%, #20716d 0%, #104e4b 52%, #022927 100%); }
-        .bg-theme-bank { background-color: #2a4271; background-image: radial-gradient(ellipse 100% 58% at 50% -12%, #41629f 0%, #2a4271 50%, #14223d 100%); }
-        .bg-theme-classtools { background-color: #344c16; background-image: radial-gradient(ellipse 90% 68% at 50% 0%, #4f6f28 0%, #344c16 48%, #1a2808 100%); }
-        .bg-theme-settings { background-color: #4a386b; background-image: radial-gradient(ellipse 100% 68% at 50% -8%, #6b5597 0%, #4a386b 48%, #261c3a 100%); }
-        .bg-theme-help { background-color: #0f4c58; background-image: radial-gradient(ellipse 100% 68% at 50% -8%, #206e7f 0%, #0f4c58 48%, #012830 100%); }
-        .bg-theme-literature { background-color: #5e3b0b; background-image: radial-gradient(ellipse 100% 68% at 50% -8%, #885718 0%, #5e3b0b 48%, #341d01 100%); }
+        /* ★ 탭별 배경 — 모든 탭이 같은 잉크 네이비 바탕을 써요(시즌 3 통일).
+           탭마다 다른 건 화면 위쪽에 비치는 옅은 빛(--s3-tab-tint, "r, g, b") 하나뿐이에요.
+           바탕은 패널(--s3-plate)보다 조금 밝고 푸르게 잡아서 금테 패널이 떠 보여요.
+           빛은 일부러 옅게 했어요: 흐린 안내 글자(--s3-muted-500)도 그 위에서 5:1 이상으로 읽혀요. ★ */
+        [class*="bg-theme-"] {
+            --s3-tab-tint: 97, 160, 245;
+            background-color: #171e4d;
+            background-image:
+                radial-gradient(ellipse 96% 30rem at 50% -9rem, rgba(var(--s3-tab-tint), 0.18) 0%, rgba(var(--s3-tab-tint), 0) 70%),
+                linear-gradient(180deg, #1f2760 0%, #171e4d 34rem, #10163a 100%);
+        }
+        .bg-theme-dashboard, .bg-theme-bank { --s3-tab-tint: 97, 160, 245; }
+        .bg-theme-admin { --s3-tab-tint: 113, 167, 225; }
+        .bg-theme-plaza, .bg-theme-help { --s3-tab-tint: 94, 206, 231; }
+        .bg-theme-estate { --s3-tab-tint: 80, 209, 191; }
+        .bg-theme-quests { --s3-tab-tint: 90, 207, 158; }
+        .bg-theme-classtools { --s3-tab-tint: 178, 225, 121; }
+        .bg-theme-jobs { --s3-tab-tint: 214, 200, 110; }
+        .bg-theme-shop, .bg-theme-economy { --s3-tab-tint: 227, 194, 102; }
+        .bg-theme-goldenbell, .bg-theme-challenge { --s3-tab-tint: 240, 190, 90; }
+        .bg-theme-literature { --s3-tab-tint: 230, 155, 95; }
+        .bg-theme-constitution { --s3-tab-tint: 232, 150, 120; }
+        .bg-theme-lunch { --s3-tab-tint: 134, 144, 219; }
+        .bg-theme-settings { --s3-tab-tint: 162, 146, 219; }
 
         /* 수업도구 — 밀리터리 UI */
         .military-panel {
             background: linear-gradient(145deg, rgba(30, 38, 20, 0.95) 0%, rgba(15, 20, 10, 0.98) 100%);
-            box-shadow: inset 0 0 0 1px rgba(132, 204, 22, 0.15);
+            box-shadow: inset 0 0 0 1px rgba(149, 198, 100, 0.15);
         }
         .military-input {
             background: #0c1008;
-            border: 2px solid rgba(101, 163, 13, 0.45);
-            color: #d9f99d;
+            border: 2px solid rgba(88, 129, 48, 0.45);
+            color: #dff5b9;
             border-radius: 0.75rem;
             padding: 0.5rem;
         }
         .military-input:focus {
             outline: none;
-            border-color: #84cc16;
-            box-shadow: 0 0 0 2px rgba(132, 204, 22, 0.25);
+            border-color: #95c664;
+            box-shadow: 0 0 0 2px rgba(149, 198, 100, 0.25);
         }
         .military-preset-btn {
             flex: 1;
@@ -159,29 +173,29 @@
             font-size: 10px;
             font-weight: 800;
             letter-spacing: 0.05em;
-            color: #bef264;
+            color: #c9ed94;
             background: rgba(20, 28, 12, 0.9);
-            border: 1px solid rgba(101, 163, 13, 0.5);
+            border: 1px solid rgba(88, 129, 48, 0.5);
             border-radius: 0.5rem;
             transition: background 0.15s, border-color 0.15s;
         }
         .military-preset-btn:hover {
-            background: rgba(54, 83, 20, 0.6);
-            border-color: #84cc16;
+            background: rgba(61, 81, 42, 0.6);
+            border-color: #95c664;
         }
 
         /* 수업도구 — 원형 돌림판 */
         .class-wheel-panel {
             background:
-                radial-gradient(circle at 50% 0%, rgba(232, 121, 249, 0.18), transparent 32%),
+                radial-gradient(circle at 50% 0%, rgba(208, 141, 217, 0.18), transparent 32%),
                 radial-gradient(circle at 90% 90%, rgba(94, 206, 231, 0.14), transparent 28%),
-                linear-gradient(145deg, rgba(59, 7, 100, 0.92), rgba(17, 21, 47, 0.96) 52%, rgba(76, 5, 25, 0.88));
+                linear-gradient(145deg, rgba(51, 25, 79, 0.92), rgba(17, 21, 47, 0.96) 52%, rgba(66, 19, 28, 0.88));
         }
         .class-wheel-input,
         .class-wheel-item-row input {
             background: rgba(4, 5, 23, 0.86);
-            border: 1px solid rgba(217, 70, 239, 0.45);
-            color: #fae8ff;
+            border: 1px solid rgba(189, 106, 201, 0.45);
+            color: #f5eaf9;
             border-radius: 0.8rem;
             padding: 0.55rem 0.7rem;
             font-weight: 900;
@@ -189,16 +203,16 @@
         .class-wheel-input:focus,
         .class-wheel-item-row input:focus {
             outline: none;
-            border-color: #f0abfc;
-            box-shadow: 0 0 0 2px rgba(217, 70, 239, 0.25);
+            border-color: #e0b6e7;
+            box-shadow: 0 0 0 2px rgba(189, 106, 201, 0.25);
         }
         .class-wheel-mini-btn {
             flex: 1;
             min-width: 5.2rem;
             border-radius: 0.8rem;
-            background: rgba(88, 28, 135, 0.86);
-            border: 1px solid rgba(240, 171, 252, 0.28);
-            color: #fae8ff;
+            background: rgba(78, 46, 110, 0.86);
+            border: 1px solid rgba(224, 182, 231, 0.28);
+            color: #f5eaf9;
             padding: 0.65rem 0.8rem;
             font-size: 10px;
             font-weight: 900;
@@ -216,7 +230,7 @@
             grid-template-columns: 2.1rem minmax(0, 1fr);
             align-items: center;
             gap: 0.5rem;
-            color: #f5d0fe;
+            color: #ecd5f1;
             font-size: 10px;
             font-weight: 900;
         }
@@ -226,8 +240,8 @@
             justify-content: center;
             height: 2.1rem;
             border-radius: 999px;
-            background: rgba(112, 26, 117, 0.72);
-            border: 1px solid rgba(240, 171, 252, 0.28);
+            background: rgba(95, 48, 98, 0.72);
+            border: 1px solid rgba(224, 182, 231, 0.28);
         }
         .class-wheel-stage {
             position: relative;
@@ -238,9 +252,9 @@
             justify-content: center;
             gap: 1rem;
             border-radius: 1.4rem;
-            border: 1px solid rgba(240, 171, 252, 0.22);
+            border: 1px solid rgba(224, 182, 231, 0.22);
             background:
-                radial-gradient(circle at 50% 45%, rgba(250, 232, 255, 0.16), transparent 38%),
+                radial-gradient(circle at 50% 45%, rgba(245, 234, 249, 0.16), transparent 38%),
                 radial-gradient(circle at 50% 50%, rgba(4, 5, 23, 0.22), rgba(4, 5, 23, 0.8));
             overflow: hidden;
             padding: 1.6rem 1rem 1.25rem;
@@ -269,7 +283,7 @@
             border-radius: 999px;
             border: 0.55rem solid rgba(255,255,255,0.9);
             box-shadow:
-                0 0 0 0.35rem rgba(88, 28, 135, 0.9),
+                0 0 0 0.35rem rgba(78, 46, 110, 0.9),
                 0 1.2rem 2.2rem rgba(0,0,0,0.45),
                 inset 0 0 2rem rgba(4,5,23,0.2);
             overflow: hidden;
@@ -284,7 +298,7 @@
             pointer-events: none;
         }
         .class-wheel-spinning {
-            filter: saturate(1.25) drop-shadow(0 0 22px rgba(217,70,239,0.45));
+            filter: saturate(1.25) drop-shadow(0 0 22px rgba(189,106,201,0.45));
         }
         .class-wheel-labels {
             position: absolute;
@@ -318,14 +332,14 @@
             align-items: center;
             justify-content: center;
             border-radius: 999px;
-            background: radial-gradient(circle at 35% 25%, #fdf4ff, #d946ef 45%, #701a75);
+            background: radial-gradient(circle at 35% 25%, #faf5fc, #bd6ac9 45%, #5f3062);
             border: 0.28rem solid rgba(255,255,255,0.9);
             color: white;
             font-size: 0.78rem;
             font-weight: 1000;
             letter-spacing: 0.12em;
             text-shadow: 0 1px 4px rgba(0,0,0,0.45);
-            box-shadow: 0 0 24px rgba(217,70,239,0.55);
+            box-shadow: 0 0 24px rgba(189,106,201,0.55);
         }
         .class-wheel-spin-fx {
             position: absolute;
@@ -343,17 +357,17 @@
             min-width: min(18rem, 90%);
             border-radius: 999px;
             padding: 0.95rem 1.3rem;
-            background: linear-gradient(180deg, #f0abfc, #d946ef 48%, #86198f);
-            border: 2px solid rgba(250, 232, 255, 0.85);
+            background: linear-gradient(180deg, #e0b6e7, #bd6ac9 48%, #733877);
+            border: 2px solid rgba(245, 234, 249, 0.85);
             color: white;
             font-size: 0.95rem;
             font-weight: 1000;
-            box-shadow: 0 0.35rem 0 #701a75, 0 0 28px rgba(217, 70, 239, 0.38);
+            box-shadow: 0 0.35rem 0 #5f3062, 0 0 28px rgba(189, 106, 201, 0.38);
             transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
         }
         .class-wheel-spin-btn:active {
             transform: translateY(0.25rem);
-            box-shadow: 0 0.1rem 0 #701a75, 0 0 18px rgba(217, 70, 239, 0.3);
+            box-shadow: 0 0.1rem 0 #5f3062, 0 0 18px rgba(189, 106, 201, 0.3);
         }
         .class-wheel-spin-btn:disabled {
             opacity: 0.62;
@@ -366,9 +380,9 @@
             justify-content: center;
             width: min(24rem, 100%);
             border-radius: 1rem;
-            border: 1px solid rgba(240, 171, 252, 0.32);
+            border: 1px solid rgba(224, 182, 231, 0.32);
             background: rgba(17, 21, 47, 0.78);
-            color: #fae8ff;
+            color: #f5eaf9;
             text-align: center;
             font-size: 0.8rem;
             font-weight: 900;
@@ -391,8 +405,8 @@
         .learning-thermometer-panel {
             background:
                 radial-gradient(circle at 50% 0%, rgba(194, 228, 252, 0.18), transparent 32%),
-                radial-gradient(circle at 50% 100%, rgba(239, 68, 68, 0.18), transparent 34%),
-                linear-gradient(180deg, rgba(22, 45, 71, 0.92) 0%, rgba(17, 21, 47, 0.96) 48%, rgba(69, 10, 10, 0.92) 100%);
+                radial-gradient(circle at 50% 100%, rgba(220, 88, 88, 0.18), transparent 34%),
+                linear-gradient(180deg, rgba(22, 45, 71, 0.92) 0%, rgba(17, 21, 47, 0.96) 48%, rgba(63, 18, 17, 0.92) 100%);
         }
         .learning-thermometer-input {
             background: rgba(4, 5, 23, 0.9);
@@ -418,7 +432,7 @@
             position: relative;
             min-height: 26rem;
             background:
-                linear-gradient(180deg, rgba(227, 241, 253, 0.92) 0%, rgba(144, 207, 251, 0.45) 30%, rgba(17, 21, 47, 0.72) 50%, rgba(127, 29, 29, 0.72) 72%, rgba(69, 10, 10, 0.95) 100%);
+                linear-gradient(180deg, rgba(227, 241, 253, 0.92) 0%, rgba(144, 207, 251, 0.45) 30%, rgba(17, 21, 47, 0.72) 50%, rgba(116, 41, 41, 0.72) 72%, rgba(63, 18, 17, 0.95) 100%);
         }
         .learning-thermometer-heaven,
         .learning-thermometer-hell {
@@ -434,7 +448,7 @@
             background: linear-gradient(180deg, rgba(242, 248, 255, 0.96), rgba(194, 228, 252, 0.45));
         }
         .learning-thermometer-hell {
-            background: linear-gradient(180deg, rgba(127, 29, 29, 0.45), rgba(69, 10, 10, 0.96));
+            background: linear-gradient(180deg, rgba(116, 41, 41, 0.45), rgba(63, 18, 17, 0.96));
         }
         .learning-thermometer-zero-line {
             position: absolute;
@@ -712,8 +726,8 @@
         .plaza-card { min-width: 0; overflow: visible; container-type: inline-size; }
         .plaza-card-face { overflow: visible; }
         .plaza-card.is-credit-default {
-            border-color: #ef4444 !important;
-            box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+            border-color: #dc5858 !important;
+            box-shadow: 0 0 14px rgba(220, 88, 88, 0.55);
         }
         .plaza-card.is-attendance-dim {
             opacity: 0.38;
@@ -801,14 +815,14 @@
             font-size: 8px;
             line-height: 1.2;
             font-weight: 700;
-            color: #fecaca;
+            color: #f6ccce;
             text-align: center;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
         .plaza-dislike-reason.plaza-praise-reason {
-            color: #bbf7d0;
+            color: #c6f3d8;
             width: 100%;
             white-space: normal;
             overflow-wrap: anywhere;
@@ -822,12 +836,12 @@
         }
         .peer-feedback-list { max-height: min(60vh, 22rem); overflow-y: auto; display: flex; flex-direction: column; gap: 0.4rem; text-align: left; }
         .peer-feedback-row { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.5rem; padding: 0.45rem 0.6rem; border-radius: 0.75rem; background: rgba(17, 21, 47, 0.6); border: 1px solid rgba(73, 81, 119, 0.6); font-size: 12px; }
-        .peer-feedback-row.is-praise { border-color: rgba(74, 222, 128, 0.5); }
-        .peer-feedback-row.is-dislike { border-color: rgba(248, 113, 113, 0.5); }
+        .peer-feedback-row.is-praise { border-color: rgba(112, 216, 152, 0.5); }
+        .peer-feedback-row.is-dislike { border-color: rgba(232, 124, 125, 0.5); }
         .peer-feedback-kind { font-weight: 800; color: #fff; white-space: nowrap; }
         .peer-feedback-from { color: #ced3e6; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
         .peer-feedback-reason { grid-column: 1 / -1; color: #e4e7f3; overflow-wrap: anywhere; white-space: pre-wrap; }
-        .peer-feedback-empty { color: #99a0bf; text-align: center; font-size: 12px; padding: 0.75rem 0; }
+        .peer-feedback-empty { color: #bbc3e3; text-align: center; font-size: 12px; padding: 0.75rem 0; }
         .checklist-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr));
@@ -857,18 +871,18 @@
             font-size: 0.62rem;
             font-weight: 900;
             letter-spacing: 0.08em;
-            color: #fecaca;
-            background: rgba(127, 29, 29, 0.82);
-            border: 2px solid #f87171;
+            color: #f6ccce;
+            background: rgba(116, 41, 41, 0.82);
+            border: 2px solid #e87c7d;
             border-radius: 0.35rem;
             padding: 0.12rem 0.4rem;
             white-space: nowrap;
-            box-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
+            box-shadow: 0 0 10px rgba(220, 88, 88, 0.45);
         }
         .plaza-cards-sm .credit-default-stamp { font-size: 0.48rem; padding: 0.05rem 0.22rem; }
         #dashAvatarCard.is-credit-default {
-            border-color: #ef4444 !important;
-            box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
+            border-color: #dc5858 !important;
+            box-shadow: 0 0 18px rgba(220, 88, 88, 0.45);
         }
         #dashAvatarCard .credit-default-stamp { font-size: 0.95rem; }
         /* 파랑=경험치, 금색=봉. 단위 글자는 생략하고 색으로만 구분합니다. */
@@ -1136,7 +1150,7 @@
         .plaza-seat-empty {
             border: 1px dashed rgba(153, 160, 191, 0.4);
             background: rgba(17, 21, 47, 0.35);
-            color: #687195;
+            color: #abb2d1;
         }
         .plaza-seat-hidden {
             border: 1px dashed rgba(73, 81, 119, 0.35);
@@ -1156,7 +1170,7 @@
             text-align: center;
             font-size: 10px;
             font-weight: 800;
-            color: #99a0bf;
+            color: #bbc3e3;
             letter-spacing: 0.08em;
             margin-bottom: 0.35rem;
         }
@@ -1554,21 +1568,21 @@
             background-image:
                 repeating-linear-gradient(45deg, rgba(0,0,0,0.08) 0 8px, transparent 8px 16px),
                 repeating-linear-gradient(-45deg, rgba(74,93,50,0.15) 0 12px, transparent 12px 24px),
-                radial-gradient(circle at 30% 20%, rgba(101,163,13,0.08) 0%, transparent 50%),
-                radial-gradient(circle at 70% 80%, rgba(54,83,20,0.1) 0%, transparent 45%);
+                radial-gradient(circle at 30% 20%, rgba(88,129,48,0.08) 0%, transparent 50%),
+                radial-gradient(circle at 70% 80%, rgba(61,81,42,0.1) 0%, transparent 45%);
         }
         .military-timer-scanlines {
             background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.12) 2px, rgba(0,0,0,0.12) 4px);
             opacity: 0.35;
         }
         .military-timer-clock-frame {
-            border: 4px solid rgba(132, 204, 22, 0.55);
+            border: 4px solid rgba(149, 198, 100, 0.55);
             border-radius: 1.25rem;
             background: linear-gradient(180deg, rgba(12, 16, 8, 0.98) 0%, rgba(20, 28, 14, 0.95) 100%);
             box-shadow:
                 0 0 60px rgba(74, 93, 50, 0.35),
                 inset 0 0 40px rgba(0, 0, 0, 0.5),
-                inset 0 2px 0 rgba(190, 242, 100, 0.08);
+                inset 0 2px 0 rgba(201, 237, 148, 0.08);
             position: relative;
         }
         .military-timer-clock-frame::before,
@@ -1577,7 +1591,7 @@
             position: absolute;
             width: 1.5rem;
             height: 1.5rem;
-            border: 3px solid rgba(163, 230, 53, 0.5);
+            border: 3px solid rgba(178, 225, 121, 0.5);
         }
         .military-timer-clock-frame::before {
             top: -3px; left: -3px;
@@ -1591,10 +1605,10 @@
             font-size: clamp(4.5rem, 22vw, 11rem);
             line-height: 1;
             letter-spacing: 0.06em;
-            color: #ecfccb;
+            color: #effad9;
             text-shadow:
-                0 0 20px rgba(132, 204, 22, 0.5),
-                0 4px 0 #365314,
+                0 0 20px rgba(149, 198, 100, 0.5),
+                0 4px 0 #3d512a,
                 0 0 80px rgba(74, 93, 50, 0.4);
             font-variant-numeric: tabular-nums;
         }
@@ -1603,24 +1617,24 @@
             font-size: 11px;
             font-weight: 800;
             letter-spacing: 0.12em;
-            color: #fecaca;
-            background: rgba(69, 10, 10, 0.85);
-            border: 2px solid rgba(248, 113, 113, 0.5);
+            color: #f6ccce;
+            background: rgba(63, 18, 17, 0.85);
+            border: 2px solid rgba(232, 124, 125, 0.5);
             border-radius: 0.5rem;
         }
         .military-timer-stop-btn:hover {
-            background: rgba(127, 29, 29, 0.9);
+            background: rgba(116, 41, 41, 0.9);
         }
         .military-timer-overlay.military-timer-urgent .military-timer-digits {
             color: #ffee99;
             animation: military-timer-pulse 0.8s ease-in-out infinite;
-            text-shadow: 0 0 30px rgba(245, 200, 72, 0.7), 0 0 60px rgba(239, 68, 68, 0.35);
+            text-shadow: 0 0 30px rgba(245, 200, 72, 0.7), 0 0 60px rgba(220, 88, 88, 0.35);
         }
         .military-timer-overlay.military-timer-urgent .military-timer-clock-frame {
             border-color: rgba(245, 200, 72, 0.7);
         }
         .military-timer-overlay.military-timer-complete .military-timer-digits {
-            color: #fca5a5;
+            color: #f1aaac;
             animation: military-timer-pulse 0.5s ease-in-out infinite;
         }
         .military-timer-overlay.military-timer-complete {
@@ -1633,42 +1647,42 @@
 
         /* 타이머 모양 선택 버튼 활성 표시 */
         .military-style-active {
-            background: rgba(132, 204, 22, 0.3) !important;
-            border-color: #a3e635 !important;
-            color: #f7fee7 !important;
-            box-shadow: 0 0 0 2px rgba(163, 230, 53, 0.25);
+            background: rgba(149, 198, 100, 0.3) !important;
+            border-color: #b2e179 !important;
+            color: #f9fdee !important;
+            box-shadow: 0 0 0 2px rgba(178, 225, 121, 0.25);
         }
 
         /* 아날로그 타이머 */
         .analog-face {
             fill: rgba(10, 16, 8, 0.92);
-            stroke: rgba(132, 204, 22, 0.6);
+            stroke: rgba(149, 198, 100, 0.6);
             stroke-width: 3;
         }
-        .analog-tick { stroke: rgba(190, 242, 100, 0.3); stroke-width: 1; }
-        .analog-tick-major { stroke: rgba(190, 242, 100, 0.85); stroke-width: 2.5; }
+        .analog-tick { stroke: rgba(201, 237, 148, 0.3); stroke-width: 1; }
+        .analog-tick-major { stroke: rgba(201, 237, 148, 0.85); stroke-width: 2.5; }
         .analog-remain {
             fill: none;
-            stroke: rgba(132, 204, 22, 0.4);
+            stroke: rgba(149, 198, 100, 0.4);
             stroke-width: 14;
             transition: stroke-dashoffset 0.2s linear;
         }
         .analog-hand {
-            stroke: #ecfccb;
+            stroke: #effad9;
             stroke-width: 3.5;
             stroke-linecap: round;
-            filter: drop-shadow(0 0 6px rgba(190, 242, 100, 0.8));
+            filter: drop-shadow(0 0 6px rgba(201, 237, 148, 0.8));
         }
-        .analog-center { fill: #ecfccb; }
+        .analog-center { fill: #effad9; }
         .analog-digits {
             font-size: clamp(1.6rem, 6vw, 2.6rem);
-            color: #d9f99d;
+            color: #dff5b9;
             letter-spacing: 0.2em;
-            text-shadow: 0 0 14px rgba(132, 204, 22, 0.55);
+            text-shadow: 0 0 14px rgba(149, 198, 100, 0.55);
             font-variant-numeric: tabular-nums;
         }
-        .military-timer-urgent .analog-remain { stroke: rgba(239, 68, 68, 0.55); }
-        .military-timer-urgent .analog-hand { stroke: #fecaca; }
+        .military-timer-urgent .analog-remain { stroke: rgba(220, 88, 88, 0.55); }
+        .military-timer-urgent .analog-hand { stroke: #f6ccce; }
         .military-timer-urgent .analog-digits,
         .military-timer-complete .analog-digits {
             color: #ffee99;
@@ -1686,8 +1700,8 @@
             width: 100%;
             height: clamp(120px, 22vh, 170px);
             overflow: hidden;
-            background: rgba(190, 242, 100, 0.08);
-            border: 2px solid rgba(132, 204, 22, 0.55);
+            background: rgba(201, 237, 148, 0.08);
+            border: 2px solid rgba(149, 198, 100, 0.55);
         }
         .hourglass-top {
             clip-path: polygon(0 0, 100% 0, 54% 100%, 46% 100%);
@@ -1732,9 +1746,9 @@
         }
         .military-timer-urgent .hourglass-sand-top,
         .military-timer-urgent .hourglass-sand-bottom {
-            background: linear-gradient(180deg, #fda4af 0%, #f43f5e 60%, #be123c 100%);
+            background: linear-gradient(180deg, #ecabb3 0%, #d85d6a 60%, #a73a47 100%);
         }
-        .military-timer-urgent .analog-digits { color: #fecaca; }
+        .military-timer-urgent .analog-digits { color: #f6ccce; }
 
         /* 수업도구 — 제비 뽑기 */
         .lottery-panel {
@@ -1819,7 +1833,7 @@
         /* 수업도구 — 판서 모드(전자칠판) */
         .chalk-launch-panel {
             background: linear-gradient(145deg, rgba(13, 38, 28, 0.95) 0%, rgba(6, 20, 14, 0.98) 100%);
-            box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.15);
+            box-shadow: inset 0 0 0 1px rgba(67, 182, 134, 0.15);
         }
         .chalk-tool-btn {
             padding: 0.4rem 0.6rem;
@@ -1834,12 +1848,12 @@
         }
         .chalk-tool-btn:hover { background: rgba(54, 61, 97, 0.9); }
         .chalk-tool-btn.chalk-active {
-            border-color: #a3e635;
-            color: #d9f99d;
-            background: rgba(63, 98, 18, 0.45);
-            box-shadow: 0 0 10px rgba(163, 230, 53, 0.2);
+            border-color: #b2e179;
+            color: #dff5b9;
+            background: rgba(72, 96, 48, 0.45);
+            box-shadow: 0 0 10px rgba(178, 225, 121, 0.2);
         }
-        .chalk-tool-danger { border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; }
+        .chalk-tool-danger { border-color: rgba(220, 88, 88, 0.6); color: #f1aaac; }
         .chalk-select {
             background: #11152f;
             color: #e4e7f3;
@@ -1906,7 +1920,7 @@
             width: 22px;
             height: 22px;
             border-radius: 9999px;
-            background: #dc2626;
+            background: #c94240;
             color: #fff;
             font-size: 11px;
             font-weight: 900;
@@ -1974,7 +1988,7 @@
             background-image:
                 repeating-conic-gradient(from 0deg at 50% 50%, rgba(219,165,82,0.04) 0deg 10deg, transparent 10deg 20deg),
                 radial-gradient(circle at 20% 30%, rgba(227,194,102,0.08) 0%, transparent 40%),
-                radial-gradient(circle at 80% 70%, rgba(234,88,12,0.06) 0%, transparent 45%);
+                radial-gradient(circle at 80% 70%, rgba(189,88,38,0.06) 0%, transparent 45%);
             animation: lottery-bg-spin 24s linear infinite;
         }
         @keyframes lottery-bg-spin {
@@ -2021,7 +2035,7 @@
         .lottery-spin-name.lottery-reveal-pop {
             animation: lottery-name-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
             color: #fff;
-            text-shadow: 0 0 30px rgba(227, 194, 102, 0.9), 0 0 60px rgba(239, 68, 68, 0.35);
+            text-shadow: 0 0 30px rgba(227, 194, 102, 0.9), 0 0 60px rgba(220, 88, 88, 0.35);
         }
         @keyframes lottery-name-pop {
             0% { transform: scale(0.6); opacity: 0.3; }
@@ -2083,35 +2097,35 @@
         /* 수업도구 — 학급 투표 */
         .election-panel {
             background: linear-gradient(145deg, rgba(64, 16, 28, 0.96) 0%, rgba(24, 8, 14, 0.98) 100%);
-            box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.14);
+            box-shadow: inset 0 0 0 1px rgba(216, 93, 106, 0.14);
         }
         .election-input {
             background: #1a0a10;
-            border: 2px solid rgba(244, 63, 94, 0.4);
-            color: #ffe4e6;
+            border: 2px solid rgba(216, 93, 106, 0.4);
+            color: #f9e5e7;
             border-radius: 0.75rem;
             padding: 0.45rem 0.6rem;
         }
         .election-input:focus {
             outline: none;
-            border-color: #fb7185;
-            box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.25);
+            border-color: #e3818c;
+            box-shadow: 0 0 0 2px rgba(227, 129, 140, 0.25);
         }
         .election-mini-btn {
             padding: 0.4rem 0.7rem;
             font-size: 10px;
             font-weight: 800;
-            color: #fecdd3;
+            color: #f4d1d5;
             background: rgba(40, 10, 18, 0.9);
-            border: 1px solid rgba(244, 63, 94, 0.4);
+            border: 1px solid rgba(216, 93, 106, 0.4);
             border-radius: 0.5rem;
         }
         .election-mini-btn:hover {
-            background: rgba(136, 19, 55, 0.45);
-            border-color: #fb7185;
+            background: rgba(120, 43, 59, 0.45);
+            border-color: #e3818c;
         }
         .election-pos-card {
-            border: 1px solid rgba(244, 63, 94, 0.28);
+            border: 1px solid rgba(216, 93, 106, 0.28);
             background: rgba(15, 6, 10, 0.72);
             border-radius: 1rem;
             padding: 0.75rem;
@@ -2125,7 +2139,7 @@
             background: rgba(255, 255, 255, 0.04);
             font-size: 11px;
             font-weight: 800;
-            color: #ffe4e6;
+            color: #f9e5e7;
         }
         .election-num-badge {
             min-width: 1.6rem;
@@ -2134,7 +2148,7 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background: #be123c;
+            background: #a73a47;
             color: #fff;
             font-size: 11px;
             font-weight: 900;
@@ -2144,7 +2158,7 @@
         }
         .election-overlay-bg {
             background-image:
-                radial-gradient(circle at 18% 22%, rgba(244, 63, 94, 0.16) 0%, transparent 42%),
+                radial-gradient(circle at 18% 22%, rgba(216, 93, 106, 0.16) 0%, transparent 42%),
                 radial-gradient(circle at 82% 78%, rgba(227, 194, 102, 0.1) 0%, transparent 40%);
         }
         .election-overlay-close {
@@ -2152,8 +2166,8 @@
             font-size: 13px;
             font-weight: 800;
             color: #fff;
-            background: rgba(136, 19, 55, 0.95);
-            border: 2px solid rgba(254, 205, 211, 0.75);
+            background: rgba(120, 43, 59, 0.95);
+            border: 2px solid rgba(244, 209, 213, 0.75);
             border-radius: 9999px;
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         }
@@ -2169,7 +2183,7 @@
             padding-right: 0.15rem;
         }
         .election-vote-topic {
-            border: 1px solid rgba(251, 113, 133, 0.28);
+            border: 1px solid rgba(227, 129, 140, 0.28);
             background: rgba(12, 4, 8, 0.45);
             border-radius: 0.9rem;
             padding: 0.55rem 0.6rem 0.7rem;
@@ -2190,7 +2204,7 @@
             margin-right: auto;
         }
         .election-vote-cand {
-            border: 1px solid rgba(251, 113, 133, 0.38);
+            border: 1px solid rgba(227, 129, 140, 0.38);
             background: rgba(20, 8, 12, 0.58);
             border-radius: 0.85rem;
             padding: 0.55rem 0.4rem;
@@ -2199,31 +2213,31 @@
             display: block;
             font-size: 1.15rem;
             font-weight: 900;
-            color: #fda4af;
+            color: #ecabb3;
             line-height: 1.1;
         }
         .election-vote-cand-name {
             display: block;
             font-size: 0.85rem;
             font-weight: 800;
-            color: #fff1f2;
+            color: #fcf2f2;
             margin-top: 0.15rem;
         }
         .election-vote-dots {
             min-height: 2rem;
             font-size: 1.75rem;
             letter-spacing: 0.45rem;
-            color: #fda4af;
+            color: #ecabb3;
             font-weight: 900;
         }
         .election-vote-flash {
             min-height: 1.5rem;
             font-size: 0.95rem;
             font-weight: 800;
-            color: #ffe4e6;
+            color: #f9e5e7;
         }
-        .election-vote-flash.is-ok { color: #86efac; }
-        .election-vote-flash.is-bad { color: #fecaca; animation: election-shake 0.35s ease; }
+        .election-vote-flash.is-ok { color: #9cebbc; }
+        .election-vote-flash.is-bad { color: #f6ccce; animation: election-shake 0.35s ease; }
         @keyframes election-shake {
             0%, 100% { transform: translateX(0); }
             25% { transform: translateX(-6px); }
@@ -2241,9 +2255,9 @@
             font-size: 1.35rem;
             font-weight: 900;
             color: #fff;
-            background: linear-gradient(180deg, #881337 0%, #4c0519 100%);
-            border: 2px solid rgba(254, 205, 211, 0.35);
-            box-shadow: 0 3px 0 #9f1239;
+            background: linear-gradient(180deg, #782b3b 0%, #42131c 100%);
+            border: 2px solid rgba(244, 209, 213, 0.35);
+            box-shadow: 0 3px 0 #8b3140;
         }
         .election-key:active { transform: translateY(2px); box-shadow: none; }
         .election-count-drum {
@@ -2251,15 +2265,15 @@
             aspect-ratio: 1;
             border-radius: 50%;
             padding: 6px;
-            background: linear-gradient(135deg, #fb7185, #be123c, #881337);
-            box-shadow: 0 0 50px rgba(244, 63, 94, 0.35);
+            background: linear-gradient(135deg, #e3818c, #a73a47, #782b3b);
+            box-shadow: 0 0 50px rgba(216, 93, 106, 0.35);
         }
         .election-count-drum-inner {
             width: 100%;
             height: 100%;
             border-radius: 50%;
             background: linear-gradient(180deg, #2a0a14 0%, #12040a 100%);
-            border: 3px solid rgba(251, 113, 133, 0.35);
+            border: 3px solid rgba(227, 129, 140, 0.35);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -2268,8 +2282,8 @@
         }
         .election-count-name {
             font-size: clamp(1.4rem, 5vw, 2.4rem);
-            color: #fff1f2;
-            text-shadow: 0 0 18px rgba(251, 113, 133, 0.45);
+            color: #fcf2f2;
+            text-shadow: 0 0 18px rgba(227, 129, 140, 0.45);
             min-height: 2.6rem;
         }
         .election-count-name.is-reveal {
@@ -2292,7 +2306,7 @@
             height: 100%;
             width: 0;
             border-radius: 9999px;
-            background: linear-gradient(90deg, #fb7185, #e3c266);
+            background: linear-gradient(90deg, #e3818c, #e3c266);
             transition: width 0.35s ease;
         }
         .election-result-card {
@@ -2310,10 +2324,10 @@
         .election-keypad-details {
             max-width: 22rem;
             text-align: center;
-            border: 1px dashed rgba(251, 113, 133, 0.35);
+            border: 1px dashed rgba(227, 129, 140, 0.35);
             border-radius: 0.85rem;
             padding: 0.5rem 0.7rem 0.75rem;
-            color: #fecdd3;
+            color: #f4d1d5;
             font-size: 11px;
             font-weight: 800;
         }
@@ -2325,7 +2339,7 @@
         }
         .student-election-topic {
             text-align: left;
-            border: 1px solid rgba(251, 113, 133, 0.28);
+            border: 1px solid rgba(227, 129, 140, 0.28);
             background: rgba(12, 4, 8, 0.4);
             border-radius: 0.95rem;
             padding: 0.65rem 0.7rem 0.8rem;
@@ -2339,9 +2353,9 @@
         .student-election-pick {
             min-height: 52px;
             border-radius: 1rem;
-            border: 2px solid rgba(251, 113, 133, 0.4);
-            background: linear-gradient(180deg, rgba(136, 19, 55, 0.55) 0%, rgba(40, 8, 16, 0.92) 100%);
-            color: #fff1f2;
+            border: 2px solid rgba(227, 129, 140, 0.4);
+            background: linear-gradient(180deg, rgba(120, 43, 59, 0.55) 0%, rgba(40, 8, 16, 0.92) 100%);
+            color: #fcf2f2;
             font-weight: 900;
             font-size: 1.05rem;
             padding: 0.7rem 0.9rem;
@@ -2362,7 +2376,7 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background: #be123c;
+            background: #a73a47;
             font-size: 0.95rem;
         }
         .student-election-dock {
@@ -2374,10 +2388,10 @@
             border-radius: 9999px;
             font-weight: 900;
             font-size: 13px;
-            color: #fff1f2;
-            background: linear-gradient(180deg, #e11d48, #9f1239);
-            border: 2px solid rgba(254, 205, 211, 0.55);
-            box-shadow: 0 8px 24px rgba(190, 18, 60, 0.45);
+            color: #fcf2f2;
+            background: linear-gradient(180deg, #c64856, #8b3140);
+            border: 2px solid rgba(244, 209, 213, 0.55);
+            box-shadow: 0 8px 24px rgba(167, 58, 71, 0.45);
         }
         .master-election-dock {
             bottom: 7.2rem;
@@ -2404,7 +2418,7 @@
         .summer-sun-glow {
             pointer-events: none; position: fixed; inset: 0; z-index: 0;
             background:
-                radial-gradient(ellipse 70% 42% at 50% 0%, rgba(245, 231, 167, 0.16) 0%, rgba(245, 231, 167, 0) 70%),
+                radial-gradient(ellipse 70% 42% at 50% 0%, rgba(245, 231, 167, 0.08) 0%, rgba(245, 231, 167, 0) 70%),
                 radial-gradient(ellipse 130% 100% at 50% 40%, rgba(4, 5, 23, 0) 52%, rgba(4, 5, 23, 0.5) 100%),
                 repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.022) 0, rgba(255, 255, 255, 0.022) 1px, transparent 1px, transparent 26px),
                 repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.022) 0, rgba(255, 255, 255, 0.022) 1px, transparent 1px, transparent 26px);
@@ -2432,10 +2446,10 @@
         body.martial-law-student-lock #martialLawLessonModal { pointer-events: auto; touch-action: auto; }
         #martialLawBlocker { pointer-events: auto; touch-action: none; }
 
-        .quest-btn.active { background-color: rgba(32, 38, 69, 0.9); border-color: #3b82f6; }
+        .quest-btn.active { background-color: rgba(32, 38, 69, 0.9); border-color: #4d86d6; }
         .quest-btn.locked { opacity: 0.5; filter: grayscale(50%); }
         .shop-btn.affordable { border-color: #e3c266; opacity: 1; cursor: pointer; }
-        .shop-btn.unaffordable { border-color: #f87171; opacity: 0.88; cursor: not-allowed; filter: none; }
+        .shop-btn.unaffordable { border-color: #e87c7d; opacity: 0.88; cursor: not-allowed; filter: none; }
 
         /* 캐릭터 & 지도 애니메이션 */
         .avatar-bounce { animation: bounce-subtle 2s infinite ease-in-out; }
@@ -2514,7 +2528,7 @@
             caret-color: #ffffff;
         }
         #navClassMenu input::placeholder {
-            color: #99a0bf !important;
+            color: #bbc3e3 !important;
             opacity: 1;
         }
         #navClassMenu .nav-class-box {
@@ -2523,8 +2537,8 @@
             border: 1px solid var(--s3-line);
         }
         #navClassMenu .nav-class-box.is-current {
-            background: #047857;
-            border-color: #6ee7b7;
+            background: #29765a;
+            border-color: #83e4bb;
         }
 
         /* 앱 아이콘 독: 모바일 하단, 웹(768px+) 상단 */
@@ -2779,8 +2793,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(160deg, #fb7185, #be185d);
-            color: #fff7ed;
+            background: linear-gradient(160deg, #e3818c, #a4405f);
+            color: #fdf8f0;
             font-size: 1.45rem;
         }
         .app-tool-icon-rps {
@@ -2802,7 +2816,7 @@
             border-radius: 1rem;
             font-weight: 900;
             color: #effdfe;
-            background: linear-gradient(180deg, #3e8eab, #2c5c70);
+            background: linear-gradient(180deg, #2c7f9b, #2c5c70);
             border: 2px solid rgba(180, 240, 249, 0.55);
             box-shadow: 0 4px 0 #264c5e;
         }
@@ -2911,7 +2925,7 @@
         }
         .rps-reveal-card.is-win { border-color: #5ecee7; background: #264c5e; }
         .rps-reveal-card.is-lose { opacity: 0.55; filter: grayscale(0.4); }
-        .rps-reveal-card.is-timeout { border-style: dashed; color: #99a0bf; }
+        .rps-reveal-card.is-timeout { border-style: dashed; color: #bbc3e3; }
         .rps-reveal-move { font-size: 1.6rem; display: block; margin: 0.15rem 0; }
         .rps-reveal-name { display: block; font-size: 11px; font-weight: 900; line-height: 1.25; text-align: center; }
         .rps-reveal-tag { display: block; font-size: 10px; font-weight: 800; color: #f5e7a7; }
@@ -2940,11 +2954,11 @@
             overflow: hidden;
             padding: 0.85rem 0.9rem 0.7rem;
             border-radius: 1.15rem;
-            border: 2px solid #fdba74;
+            border: 2px solid #edbf8b;
             /* 쪽지 팝업과 같은 크림·코르크 밝기로 기본 화면을 맞춥니다. */
             background:
                 radial-gradient(circle at 12% 0%, rgba(245, 231, 167, 0.7), transparent 38%),
-                linear-gradient(165deg, #fff7ed 0%, #ffedd5 46%, #fed7aa 100%) !important;
+                linear-gradient(165deg, #fdf8f0 0%, #faeedb 46%, #f4d9b7 100%) !important;
             box-shadow: 0 0 45px rgba(219, 165, 82, 0.18);
         }
         .classtool-fs-body > .classtool-pane[data-tool="padlet"],
@@ -2972,17 +2986,17 @@
             width: 100%;
         }
         .classtool-fs-body:has(> .classtool-pane[data-tool="padlet"]) {
-            background: #fff7ed;
+            background: #fdf8f0;
         }
         #classtoolFullscreen:has(.classtool-pane[data-tool="padlet"]:not(.hidden)) {
-            background: #fff7ed;
+            background: #fdf8f0;
         }
         #classtoolFullscreen:has(.classtool-pane[data-tool="padlet"]:not(.hidden)) .classtool-fs-bar {
-            background: #ffedd5;
-            border-bottom-color: #fdba74;
+            background: #faeedb;
+            border-bottom-color: #edbf8b;
         }
         #classtoolFullscreen:has(.classtool-pane[data-tool="padlet"]:not(.hidden)) #classtoolFullscreenTitle {
-            color: #7c2d12;
+            color: #6f3621;
         }
         body.classtool-fs-open .think-board-panel {
             height: 100%;
@@ -3004,14 +3018,14 @@
         #classtoolFullscreen.is-think-board,
         #classtoolFullscreen.is-think-board:fullscreen,
         #classtoolFullscreen.is-think-board:-webkit-full-screen {
-            background: #fff7ed !important;
+            background: #fdf8f0 !important;
         }
         #classtoolFullscreen.is-think-board .classtool-fs-bar {
-            background: #ffedd5 !important;
-            border-bottom-color: #fdba74 !important;
+            background: #faeedb !important;
+            border-bottom-color: #edbf8b !important;
         }
         #classtoolFullscreen.is-think-board #classtoolFullscreenTitle {
-            color: #7c2d12 !important;
+            color: #6f3621 !important;
         }
         #classtoolFullscreen > .sambong-custom-modal,
         #classtoolFullscreen:fullscreen > .sambong-custom-modal,
@@ -3055,7 +3069,7 @@
             font-size: 11px;
             letter-spacing: 0.18em;
             font-weight: 900;
-            color: #9a3412;
+            color: #894227;
             margin-bottom: 0.2rem;
         }
         .think-board-q-text { display: block; }
@@ -3072,12 +3086,12 @@
             border-radius: 0.75rem;
             border: 1px solid #dba552;
             background: #fdfbef;
-            color: #7c2d12;
+            color: #6f3621;
             font-size: 11px;
             font-weight: 900;
         }
         .think-admin-btn-on { background: #dba552; border-color: #c98235; color: #40210f; }
-        .think-admin-btn-warn { border-color: #ef4444; color: #b91c1c; background: #fff1f2; }
+        .think-admin-btn-warn { border-color: #dc5858; color: #a93533; background: #fcf2f2; }
         .think-q-row {
             display: flex;
             flex-wrap: wrap;
@@ -3142,9 +3156,9 @@
             min-height: 32px;
             padding: 0.2rem 0.55rem;
             border-radius: 0.55rem;
-            border: 1px solid #fdba74;
-            background: #fff7ed;
-            color: #7c2d12;
+            border: 1px solid #edbf8b;
+            background: #fdf8f0;
+            color: #6f3621;
             font-size: 10px;
             font-weight: 800;
         }
@@ -3158,8 +3172,8 @@
         .think-closed-hint {
             font-size: 11px;
             font-weight: 800;
-            color: #7c2d12;
-            background: rgba(255, 237, 213, 0.95);
+            color: #6f3621;
+            background: rgba(250, 238, 219, 0.95);
             border-radius: 0.8rem;
             padding: 0.55rem 0.7rem;
             margin-bottom: 0.45rem;
@@ -3229,7 +3243,7 @@
         .think-note-pink { background: #fecdd3; color: #881337; }
         .think-note-mint { background: #bbf7d0; color: #14532d; }
         .think-note-sky { background: #bae6fd; color: #0c4a6e; }
-        .think-note-peach { background: #fed7aa; color: #7c2d12; }
+        .think-note-peach { background: #f4d9b7; color: #6f3621; }
         .think-note-author { font-size: 9px; font-weight: 900; opacity: 0.78; }
         .think-note-excerpt {
             font-size: 13px;
@@ -3270,7 +3284,7 @@
             border-radius: 999px;
             border: 1px solid rgba(64, 33, 15, 0.35);
             background: rgba(255, 255, 255, 0.72);
-            color: #7c2d12;
+            color: #6f3621;
             font-size: 9px;
             font-weight: 900;
         }
@@ -3305,9 +3319,9 @@
             min-height: 44px;
             padding: 0.45rem 1.15rem;
             border-radius: 0.85rem;
-            border: 2px solid #9a3412;
-            background: #fff7ed;
-            color: #7c2d12;
+            border: 2px solid #894227;
+            background: #fdf8f0;
+            color: #6f3621;
             font-size: 13px;
             font-weight: 900;
             align-self: flex-start;
@@ -3330,14 +3344,14 @@
             min-height: 40px;
             padding: 0.35rem 0.8rem;
             border-radius: 999px;
-            border: 1px solid #fb7185;
-            background: #fff1f2;
-            color: #9f1239;
+            border: 1px solid #e3818c;
+            background: #fcf2f2;
+            color: #8b3140;
             font-size: 11px;
             font-weight: 900;
         }
-        .think-empathy-btn.is-on { background: #9f1239; color: #fff1f2; }
-        .think-empathy-count { font-size: 11px; font-weight: 900; color: #9a3412; }
+        .think-empathy-btn.is-on { background: #8b3140; color: #fcf2f2; }
+        .think-empathy-count { font-size: 11px; font-weight: 900; color: #894227; }
 
         .class-board-panel .hidden { display: none !important; }
         .class-board-panel {
@@ -3349,11 +3363,11 @@
             overflow: hidden;
             padding: 0.85rem 0.9rem 0.7rem;
             border-radius: 1.15rem;
-            border: 2px solid rgba(163, 230, 53, 0.42);
+            border: 2px solid rgba(178, 225, 121, 0.42);
             background:
-                radial-gradient(circle at 88% 0%, rgba(163, 230, 53, 0.16), transparent 34%),
-                linear-gradient(165deg, #1a2e05 0%, #1c1917 48%, #0c0a09 100%);
-            box-shadow: 0 0 45px rgba(132, 204, 22, 0.16);
+                radial-gradient(circle at 88% 0%, rgba(178, 225, 121, 0.16), transparent 34%),
+                linear-gradient(165deg, #1f2c13 0%, #1c1917 48%, #0c0a09 100%);
+            box-shadow: 0 0 45px rgba(149, 198, 100, 0.16);
         }
         body.classtool-fs-open .class-board-panel {
             height: 100%;
@@ -3376,16 +3390,16 @@
             gap: 0.55rem;
             margin-bottom: 0.45rem;
             padding-bottom: 0.45rem;
-            border-bottom: 1px solid rgba(163, 230, 53, 0.28);
+            border-bottom: 1px solid rgba(178, 225, 121, 0.28);
             flex-shrink: 0;
         }
         .class-board-page-badge {
             min-height: 2rem;
             padding: 0.2rem 0.7rem;
             border-radius: 999px;
-            border: 1px solid rgba(190, 242, 100, 0.55);
+            border: 1px solid rgba(201, 237, 148, 0.55);
             background: rgba(17, 21, 47, 0.72);
-            color: #ecfccb;
+            color: #effad9;
             font-size: 11px;
             font-weight: 900;
         }
@@ -3394,14 +3408,14 @@
             width: 100%;
             font-size: 1.05rem;
             font-weight: 900;
-            color: #14532d;
-            background: linear-gradient(180deg, #d9f99d 0%, #84cc16 100%);
-            border: 3px solid #ecfccb;
+            color: #255036;
+            background: linear-gradient(180deg, #dff5b9 0%, #95c664 100%);
+            border: 3px solid #effad9;
             border-radius: 1rem;
             padding: 0.7rem 1rem;
             line-height: 1.45;
             text-align: center;
-            box-shadow: 0 8px 22px rgba(132, 204, 22, 0.28);
+            box-shadow: 0 8px 22px rgba(149, 198, 100, 0.28);
             margin-bottom: 0.45rem;
         }
         @media (min-width: 640px) {
@@ -3412,7 +3426,7 @@
             font-size: 11px;
             letter-spacing: 0.18em;
             font-weight: 900;
-            color: #3f6212;
+            color: #486030;
             margin-bottom: 0.2rem;
         }
         .class-board-timer {
@@ -3420,11 +3434,11 @@
             text-align: center;
             font-size: 1.15rem;
             font-weight: 900;
-            color: #ecfccb;
+            color: #effad9;
             letter-spacing: 0.08em;
             margin-bottom: 0.4rem;
         }
-        .class-board-timer.is-end { color: #fecaca; }
+        .class-board-timer.is-end { color: #f6ccce; }
         .class-board-admin {
             display: flex;
             flex-wrap: wrap;
@@ -3436,9 +3450,9 @@
             width: 100%;
             min-height: 2.6rem;
             border-radius: 0.75rem;
-            border: 1px solid rgba(190, 242, 100, 0.4);
+            border: 1px solid rgba(201, 237, 148, 0.4);
             background: #0c0a09;
-            color: #f7fee7;
+            color: #f9fdee;
             padding: 0.45rem 0.7rem;
             font-weight: 800;
             font-size: 13px;
@@ -3454,7 +3468,7 @@
         .class-board-time-label {
             font-size: 10px;
             font-weight: 900;
-            color: #d9f99d;
+            color: #dff5b9;
         }
         .class-board-time-input {
             width: 4.2rem;
@@ -3462,9 +3476,9 @@
             display: block;
             text-align: center;
             border-radius: 0.75rem;
-            border: 1px solid rgba(190, 242, 100, 0.4);
+            border: 1px solid rgba(201, 237, 148, 0.4);
             background: #1c1917;
-            color: #f7fee7;
+            color: #f9fdee;
             font-weight: 900;
             font-size: 16px;
         }
@@ -3472,14 +3486,14 @@
             min-height: 40px;
             padding: 0.4rem 0.75rem;
             border-radius: 0.75rem;
-            border: 1px solid rgba(190, 242, 100, 0.45);
+            border: 1px solid rgba(201, 237, 148, 0.45);
             background: rgba(17, 21, 47, 0.72);
-            color: #ecfccb;
+            color: #effad9;
             font-size: 11px;
             font-weight: 900;
         }
-        .class-board-admin-btn-on { background: #3f6212; border-color: #a3e635; color: #f7fee7; }
-        .class-board-admin-btn-warn { border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+        .class-board-admin-btn-on { background: #486030; border-color: #b2e179; color: #f9fdee; }
+        .class-board-admin-btn-warn { border-color: rgba(232, 124, 125, 0.5); color: #f6ccce; }
         .class-board-pages {
             display: flex;
             flex-wrap: wrap;
@@ -3490,14 +3504,14 @@
             min-height: 34px;
             padding: 0.2rem 0.65rem;
             border-radius: 999px;
-            border: 1px solid rgba(163, 230, 53, 0.4);
+            border: 1px solid rgba(178, 225, 121, 0.4);
             background: rgba(17, 21, 47, 0.65);
-            color: #d9f99d;
+            color: #dff5b9;
             font-size: 11px;
             font-weight: 900;
         }
-        .class-board-page-btn.is-view { background: #4d7c0f; color: #f7fee7; border-color: #bef264; }
-        .class-board-page-btn.is-submit { box-shadow: 0 0 0 2px rgba(190, 242, 100, 0.55); }
+        .class-board-page-btn.is-view { background: #59793b; color: #f9fdee; border-color: #c9ed94; }
+        .class-board-page-btn.is-submit { box-shadow: 0 0 0 2px rgba(201, 237, 148, 0.55); }
         .class-board-hint {
             font-size: 11px;
             font-weight: 800;
@@ -3593,7 +3607,7 @@
         .class-note-pink { background: #fecdd3; color: #881337; }
         .class-note-mint { background: #bbf7d0; color: #14532d; }
         .class-note-sky { background: #bae6fd; color: #0c4a6e; }
-        .class-note-peach { background: #fed7aa; color: #7c2d12; }
+        .class-note-peach { background: #f4d9b7; color: #6f3621; }
         .class-note-author { font-size: 9px; font-weight: 900; opacity: 0.78; }
         .class-note-excerpt {
             font-size: 12px;
@@ -3611,7 +3625,7 @@
             .class-note-excerpt { font-size: 0.95rem; line-height: 1.4; -webkit-line-clamp: 6; }
         }
         .class-board-composer {
-            border: 1px dashed rgba(190, 242, 100, 0.45);
+            border: 1px dashed rgba(201, 237, 148, 0.45);
             border-radius: 1rem;
             padding: 0.55rem 0.65rem 0.6rem;
             margin-top: 0.45rem;
@@ -3621,9 +3635,9 @@
         .class-board-text {
             width: 100%;
             border-radius: 0.75rem;
-            border: 1px solid rgba(163, 230, 53, 0.35);
+            border: 1px solid rgba(178, 225, 121, 0.35);
             background: #0c0a09;
-            color: #f7fee7;
+            color: #f9fdee;
             padding: 0.55rem 0.7rem;
             font-size: 13px;
             font-weight: 700;
@@ -3635,7 +3649,7 @@
             border-radius: 999px;
             border: 2px solid rgba(17, 21, 47, 0.8);
         }
-        .class-board-color-dot.is-on { box-shadow: 0 0 0 2px #ecfccb; }
+        .class-board-color-dot.is-on { box-shadow: 0 0 0 2px #effad9; }
         .class-board-modal {
             position: absolute;
             inset: 0;
@@ -3664,9 +3678,9 @@
             padding: 0.45rem 1.15rem;
             margin-bottom: 0.55rem;
             border-radius: 0.85rem;
-            border: 2px solid #3f6212;
-            background: #f7fee7;
-            color: #14532d;
+            border: 2px solid #486030;
+            background: #f9fdee;
+            color: #255036;
             font-size: 13px;
             font-weight: 900;
         }
@@ -3722,14 +3736,14 @@
             border-radius: 1.15rem;
             padding: 1.15rem 1.2rem 1.2rem;
             background: #1c1917;
-            border: 1px solid rgba(248, 113, 113, 0.45);
+            border: 1px solid rgba(232, 124, 125, 0.45);
             box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
             text-align: center;
         }
         .class-board-confirm-title {
             font-size: 1.25rem;
             font-weight: 900;
-            color: #fff7ed;
+            color: #fdf8f0;
             margin-bottom: 0.55rem;
         }
         .class-board-confirm-text {
@@ -4053,13 +4067,13 @@
         @keyframes bounce-subtle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
         @keyframes flex-muscle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1) rotate(5deg); } }
         @keyframes float-magic { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-8px) scale(1.05); } }
-        @keyframes legend-glow { from { filter: drop-shadow(0 0 10px #e3c266); transform: scale(1.05) translateY(-3px); } to { filter: drop-shadow(0 0 25px #ef4444); transform: scale(1.15) translateY(-6px); } }
+        @keyframes legend-glow { from { filter: drop-shadow(0 0 10px #e3c266); transform: scale(1.05) translateY(-3px); } to { filter: drop-shadow(0 0 25px #dc5858); transform: scale(1.15) translateY(-6px); } }
 
         @keyframes floatUpFade { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-30px) scale(1.5); opacity: 0; } }
         .floating-text { position: absolute; pointer-events: none; animation: floatUpFade 1s cubic-bezier(0.25, 1, 0.5, 1) forwards; font-weight: 900; z-index: 9999; text-shadow: 0 0 5px rgba(0,0,0,0.8); }
         .stat-fill { transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); }
         
-        .todo-checkbox:checked + div { background-color: #3b82f6; border-color: #3b82f6; }
+        .todo-checkbox:checked + div { background-color: #4d86d6; border-color: #4d86d6; }
         .todo-checkbox:checked + div i { opacity: 1; transform: scale(1); }
 
         .treasure-box {
@@ -4069,7 +4083,7 @@
             border-radius: 12px;
         }
         .dragonball-3d {
-            background: radial-gradient(circle at 35% 35%, #ffee99 0%, #dba552 40%, #ea580c 70%, #9a3412 100%);
+            background: radial-gradient(circle at 35% 35%, #ffee99 0%, #dba552 40%, #bd5826 70%, #894227 100%);
             box-shadow: inset -3px -3px 8px rgba(0, 0, 0, 0.7), inset 2px 2px 5px rgba(255, 255, 255, 0.6), 0 0 10px rgba(219, 165, 82, 0.8);
             border: 1px solid rgba(255, 238, 153, 0.5); border-radius: 50%; display: flex; align-items: center; justify-content: center;
         }
@@ -4233,9 +4247,9 @@
         body.weather-rainy .school-weather-card { border-color: rgba(97, 184, 245, 0.7); }
         body.weather-snowy .school-weather-card { border-color: rgba(228, 231, 243, 0.65); }
 
-        .market-ticker-card .up { color: #fb7185; }
+        .market-ticker-card .up { color: #e3818c; }
         .market-ticker-card .down { color: #61b8f5; }
-        .market-ticker-card .flat { color: #99a0bf; }
+        .market-ticker-card .flat { color: #bbc3e3; }
 
         /* 미스테리 주사위 굴림 애니메이션 */
         @keyframes dice-spin-shake { 0%, 100% { transform: rotate(0deg) scale(1); } 25% { transform: rotate(-18deg) scale(1.08); } 50% { transform: rotate(14deg) scale(1.05); } 75% { transform: rotate(-10deg) scale(1.1); } }
@@ -4278,13 +4292,13 @@
         @media (min-width: 640px) {
             #worldMapArea .worldmap-crest { width: 2.4rem; height: 2.4rem; font-size: 1.05rem; }
         }
-        #worldMapArea .worldmap-crest-quest { color: #e9d5ff; border-color: rgba(192, 132, 252, 0.7); }
-        #worldMapArea .worldmap-crest-shop { color: #f9a8d4; border-color: rgba(244, 114, 182, 0.65); }
-        #worldMapArea .worldmap-crest-pirate { color: #fecaca; border-color: rgba(248, 113, 113, 0.75); }
-        #worldMapArea .worldmap-crest-plaza { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.6); }
-        #worldMapArea .worldmap-crest-jobs { color: #bfdbfe; border-color: rgba(96, 165, 250, 0.7); }
-        #worldMapArea .worldmap-crest-lunch { color: #fdba74; border-color: rgba(251, 146, 60, 0.7); }
-        #worldMapArea .worldmap-crest-estate { color: #99f6e4; border-color: rgba(45, 212, 191, 0.65); }
+        #worldMapArea .worldmap-crest-quest { color: #e5d7f3; border-color: rgba(180, 143, 221, 0.7); }
+        #worldMapArea .worldmap-crest-shop { color: #e8b0ce; border-color: rgba(219, 132, 174, 0.65); }
+        #worldMapArea .worldmap-crest-pirate { color: #f6ccce; border-color: rgba(232, 124, 125, 0.75); }
+        #worldMapArea .worldmap-crest-plaza { color: #c6f3d8; border-color: rgba(112, 216, 152, 0.6); }
+        #worldMapArea .worldmap-crest-jobs { color: #c5dbf3; border-color: rgba(113, 167, 225, 0.7); }
+        #worldMapArea .worldmap-crest-lunch { color: #edbf8b; border-color: rgba(230, 155, 95, 0.7); }
+        #worldMapArea .worldmap-crest-estate { color: #a4f4e4; border-color: rgba(80, 209, 191, 0.65); }
         #worldMapArea .worldmap-crest-challenge { color: #f5e7a7; border-color: rgba(227, 194, 102, 0.85); box-shadow: 0 0 16px rgba(227, 194, 102, 0.35); }
         #worldMapArea .worldmap-crest-portal {
             color: #b4f0f9;
@@ -4328,7 +4342,7 @@
         @media (min-width: 640px) {
             #worldMapArea .worldmap-label-gold { font-size: 12px; }
         }
-        #worldMapArea .worldmap-label-crimson { color: #fecaca; border-color: rgba(248, 113, 113, 0.75); }
+        #worldMapArea .worldmap-label-crimson { color: #f6ccce; border-color: rgba(232, 124, 125, 0.75); }
         #worldMapArea .worldmap-label-arcane { color: #b4f0f9; border-color: rgba(94, 206, 231, 0.7); }
 
         /* ★ 시즌 1 명예의 전당 — 도서관 미니맵 ★ */
@@ -4342,7 +4356,7 @@
         .hof-library-pin-roof {
             width: 2.55rem;
             height: 0.7rem;
-            background: linear-gradient(180deg, #a65e26 0%, #7c2d12 100%);
+            background: linear-gradient(180deg, #a65e26 0%, #6f3621 100%);
             clip-path: polygon(50% 0, 100% 100%, 0 100%);
             border-bottom: 2px solid #e7d47c;
         }
@@ -4431,7 +4445,7 @@
             position: absolute;
             /* 책등처럼 보이게 갈색·금색 세로 줄 */
             background: repeating-linear-gradient(90deg,
-                #7c2d12 0 6px,
+                #6f3621 0 6px,
                 #a65e26 6px 12px,
                 #87491f 12px 17px,
                 #c98235 17px 22px,
@@ -4449,7 +4463,7 @@
             width: 16%;
             height: 72%;
             background: repeating-linear-gradient(180deg,
-                #7c2d12 0 8px,
+                #6f3621 0 8px,
                 #a65e26 8px 16px,
                 #87491f 16px 22px,
                 #c98235 22px 28px,
@@ -4534,7 +4548,7 @@
         .hof-library-row.is-top { background: rgba(111, 61, 27, 0.55); }
         .hof-library-row.is-legend {
             border-color: #dba552;
-            background: linear-gradient(90deg, rgba(127, 29, 29, 0.62), rgba(111, 61, 27, 0.55));
+            background: linear-gradient(90deg, rgba(116, 41, 41, 0.62), rgba(111, 61, 27, 0.55));
             box-shadow: 0 0 0 1px rgba(227, 194, 102, 0.35), 0 8px 18px rgba(0, 0, 0, 0.25);
         }
         .hof-legend-banner {
@@ -4582,7 +4596,7 @@
             align-items: center;
             justify-content: center;
             border-radius: 999px;
-            background: #dc2626;
+            background: #c94240;
             color: #fff;
             font-size: 9px;
             font-weight: 900;
@@ -4622,9 +4636,9 @@
             background: var(--ink, #202645);
         }
         .diary-ink[data-color="#202645"] { --ink: #202645; }
-        .diary-ink[data-color="#dc2626"] { --ink: #dc2626; }
-        .diary-ink[data-color="#2563eb"] { --ink: #2563eb; }
-        .diary-ink[data-color="#16a34a"] { --ink: #16a34a; }
+        .diary-ink[data-color="#c94240"] { --ink: #c94240; }
+        .diary-ink[data-color="#336bc7"] { --ink: #336bc7; }
+        .diary-ink[data-color="#26864b"] { --ink: #26864b; }
         .diary-ink[data-color="#dba552"] { --ink: #dba552; }
         .diary-ink.is-on { border-color: #f5e7a7; box-shadow: 0 0 0 2px rgba(227, 194, 102, 0.45); }
         .lit-log-card {
@@ -4634,8 +4648,8 @@
             padding: 0.65rem 0.75rem;
         }
         .lit-log-card.is-pending { border-color: rgba(245, 200, 72, 0.55); }
-        .lit-log-card.is-approved { border-color: rgba(52, 211, 153, 0.45); }
-        .lit-log-card.is-rejected { border-color: rgba(248, 113, 113, 0.5); }
+        .lit-log-card.is-approved { border-color: rgba(90, 207, 158, 0.45); }
+        .lit-log-card.is-rejected { border-color: rgba(232, 124, 125, 0.5); }
         .hof-library-rank {
             width: 1.7rem;
             text-align: center;
@@ -4757,7 +4771,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             color: #ced3e6;
         }
         .plaza-gm-btn-minus:hover {
-            background: #ef4444;
+            background: #dc5858;
             color: #fff;
         }
         @media (min-width: 640px) {
@@ -4891,8 +4905,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             padding: 0.08rem 0.32rem 0.1rem;
         }
         #dashAvatarCard.dash-rank-chobo .dash-rank-stars {
-            background: rgba(21, 128, 61, 0.78);
-            box-shadow: inset 0 0 0 1.5px #4ade80;
+            background: rgba(54, 124, 79, 0.78);
+            box-shadow: inset 0 0 0 1.5px #70d898;
         }
         #dashAvatarCard.dash-rank-jungsu .dash-rank-stars {
             background: rgba(17, 21, 47, 0.78);
@@ -4902,11 +4916,11 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         #dashLevelName { white-space: normal; text-align: center; max-width: 100%; }
         #dashAvatarCard.dash-rank-saenaegi { background: #3f3f46; border-color: transparent; }
         #dashAvatarCard.dash-rank-chobo {
-            background: linear-gradient(180deg, #166534 0%, #14532d 100%);
+            background: linear-gradient(180deg, #2c6341 0%, #255036 100%);
             border-color: transparent;
         }
         #dashAvatarCard.dash-rank-jungsu {
-            background: linear-gradient(180deg, #23486c 0%, #1e3a8a 100%);
+            background: linear-gradient(180deg, #23486c 0%, #233f75 100%);
             border-color: transparent;
         }
         #dashAvatarCard.dash-rank-gosu {
@@ -4921,7 +4935,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         #dashAvatarCard .dash-name-silver { color: #e4e7f3; text-shadow: 0 0 0 #11152f, 0 1px 0 #11152f; }
         #dashAvatarCard .dash-name-gold { color: #f5e7a7; text-shadow: 0 1px 0 #3f1f09; }
         #dashAvatarCard .dash-name-rainbow {
-            background-image: linear-gradient(90deg, #fb7185, #e3c266, #4ade80, #61b8f5, #e879f9);
+            background-image: linear-gradient(90deg, #e3818c, #e3c266, #70d898, #61b8f5, #d08dd9);
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
@@ -5050,14 +5064,14 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .dash-gem.g3 { margin-left: -3.15rem; margin-top: -0.21rem; }
         #dashAvatarCard.dash-rank-chobo .dash-gem { background: radial-gradient(circle, #fff7d6 0%, rgba(227, 194, 102, 0.2) 72%); }
         #dashAvatarCard.dash-rank-jungsu .dash-gem { background: radial-gradient(circle, #e3f1fd 0%, rgba(97, 184, 245, 0.15) 72%); }
-        #dashAvatarCard.dash-rank-gosu .dash-gem { background: radial-gradient(circle, #ecfdf5 0%, rgba(52, 211, 153, 0.15) 72%); }
-        #dashAvatarCard.dash-rank-legend .dash-gem { background: radial-gradient(circle, #ffe4e6 0%, rgba(248, 113, 113, 0.15) 72%); }
-        .dash-mote { width: 0.28rem; height: 0.28rem; background: #e9d5ff; z-index: 1; }
+        #dashAvatarCard.dash-rank-gosu .dash-gem { background: radial-gradient(circle, #eefdf6 0%, rgba(90, 207, 158, 0.15) 72%); }
+        #dashAvatarCard.dash-rank-legend .dash-gem { background: radial-gradient(circle, #f9e5e7 0%, rgba(232, 124, 125, 0.15) 72%); }
+        .dash-mote { width: 0.28rem; height: 0.28rem; background: #e5d7f3; z-index: 1; }
         .dash-mote.m1 { margin-left: -4.5rem; margin-top: -3.2rem; }
         .dash-mote.m2 { margin-left: 4.1rem; margin-top: -2.4rem; }
         .dash-mote.m3 { margin-left: -3.6rem; margin-top: 2.5rem; }
         .dash-mote.m4 { margin-left: 3.8rem; margin-top: 1.6rem; }
-        .dash-ember { width: 0.32rem; height: 0.32rem; background: #fb923c; z-index: 1; }
+        .dash-ember { width: 0.32rem; height: 0.32rem; background: #e69b5f; z-index: 1; }
         .dash-ember.e1 { margin-left: -4.3rem; margin-top: -1.2rem; }
         .dash-ember.e2 { margin-left: 4.2rem; margin-top: -2.2rem; }
         .dash-ember.e3 { margin-left: -3.4rem; margin-top: 2.8rem; }
@@ -5149,7 +5163,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             #dashAvatarCard.dash-rank-guardian #dashAvatar .char-portrait-lg { width: 4.8rem; height: 4.8rem; }
             #dashAvatarCard.dash-rank-legend #dashAvatar .char-portrait-lg { width: 4.61rem; height: 4.61rem; }
         }
-        .bong-neg { color: #f87171 !important; }
+        .bong-neg { color: #e87c7d !important; }
         /* 초상은 원형 클립만 남기고, 네모 흰 모서리·흰 테두리는 안쪽에서 확대해 가립니다. */
         .char-portrait-clip {
             display: block;
@@ -5300,11 +5314,11 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
                 0 4px 10px rgba(0, 0, 0, 0.45);
         }
         .char-rank-saenaegi { --rank-ring: #ced3e6; }
-        .char-rank-chobo { --rank-ring: #4ade80; }
+        .char-rank-chobo { --rank-ring: #70d898; }
         .char-rank-jungsu { --rank-ring: #61b8f5; }
         .char-rank-gosu { --rank-ring: #f5c848; }
-        .char-rank-guardian { --rank-ring: #e879f9; }
-        .char-rank-legend { --rank-ring: #f87171; }
+        .char-rank-guardian { --rank-ring: #d08dd9; }
+        .char-rank-legend { --rank-ring: #e87c7d; }
         .weapon-slot-art img { width: 2.15rem; height: 2.15rem; object-fit: contain; display: block; margin: 0 auto; }
         @media (min-width: 640px) {
             .weapon-slot-art img { width: 2.7rem; height: 2.7rem; }
@@ -5374,17 +5388,17 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             margin: 0.15rem 0;
         }
         .char-dress-slot-art img { width: 2rem; height: 2rem; object-fit: contain; }
-        .char-dress-empty { color: #687195; font-size: 18px; font-weight: 900; }
+        .char-dress-empty { color: #abb2d1; font-size: 18px; font-weight: 900; }
         .char-dress-slot-name { display: block; font-size: 9px; font-weight: 800; color: #e4e7f3; line-height: 1.2; }
-        .char-dress-slot-own { display: block; font-size: 8px; color: #86efac; font-weight: 800; }
+        .char-dress-slot-own { display: block; font-size: 8px; color: #9cebbc; font-weight: 800; }
         .char-dress-shop-btn {
             width: 100%;
             margin-top: 0.55rem;
             min-height: 40px;
             border-radius: 0.7rem;
-            border: 1px solid rgba(244, 114, 182, 0.5);
-            background: rgba(80, 7, 36, 0.65);
-            color: #fbcfe8;
+            border: 1px solid rgba(219, 132, 174, 0.5);
+            background: rgba(68, 23, 37, 0.65);
+            color: #f1d3e4;
             font-size: 11px;
             font-weight: 900;
         }
@@ -5423,10 +5437,10 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         /* 용의 눈 · 레이저 감시 — 어두운 화면에 잘 보이도록 밝고 크게 */
         .class-watch-toggle { margin-left: auto; }
         .class-watch-toggle.is-on {
-            background: #7f1d1d;
-            border-color: #f87171;
-            color: #fee2e2;
-            box-shadow: 0 0 16px rgba(248, 113, 113, 0.45);
+            background: #742929;
+            border-color: #e87c7d;
+            color: #fae4e4;
+            box-shadow: 0 0 16px rgba(232, 124, 125, 0.45);
         }
         /* 공지 팝업(z 690) 위에서도 눈이 보이게 둡니다. 클릭은 반드시 통과해야 합니다. */
         .class-watch-overlay,
@@ -5471,8 +5485,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             top: 22%;
             height: 3px;
             border-radius: 999px;
-            background: linear-gradient(90deg, transparent, #f87171, #f5e7a7, #f87171, transparent);
-            box-shadow: 0 0 18px #f87171, 0 0 32px rgba(227, 194, 102, 0.45);
+            background: linear-gradient(90deg, transparent, #e87c7d, #f5e7a7, #e87c7d, transparent);
+            box-shadow: 0 0 18px #e87c7d, 0 0 32px rgba(227, 194, 102, 0.45);
             animation: class-watch-scan 3.4s ease-in-out infinite;
         }
         .class-watch-caption {
@@ -5567,14 +5581,14 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             border-image: var(--s3-trim) 1;
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 24px rgba(4, 5, 23, 0.5);
         }
-        /* 로그인 화면: 깊은 사파이어 바탕에 위쪽 금빛 조명, 가장자리 어둠, 옅은 마름모 무늬 */
+        /* 로그인 화면: 탭 바탕과 같은 계열의 잉크 네이비에 위쪽 금빛 조명, 가장자리 어둠, 옅은 마름모 무늬 */
         #loginOverlay {
             background-image:
                 radial-gradient(ellipse 60% 38% at 50% 10%, rgba(245, 231, 167, 0.2) 0%, rgba(245, 231, 167, 0) 70%),
                 radial-gradient(ellipse 130% 100% at 50% 40%, rgba(4, 5, 23, 0) 50%, rgba(4, 5, 23, 0.6) 100%),
                 repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 26px),
                 repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 0, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 26px),
-                radial-gradient(ellipse 120% 80% at 50% -10%, #3a5594 0%, #233a6b 46%, #0e1730 100%) !important;
+                radial-gradient(ellipse 120% 80% at 50% -10%, #313b82 0%, #1b2256 46%, #0e1334 100%) !important;
         }
         /* 반투명 파스텔 유틸이 글자를 흐리게 만들지 않도록 대비를 고정합니다 */
         #swipeWrapper .text-slate-300,
@@ -5629,7 +5643,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .gm-job-icon-btn:hover:not(:disabled),
         .gm-job-color-btn:hover:not(:disabled) {
             transform: scale(1.06);
-            border-color: #93c5fd;
+            border-color: #9ec5ec;
         }
         .gm-job-icon-btn.is-selected,
         .gm-job-color-btn.is-selected {
@@ -5675,9 +5689,9 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         /* 장비 1~5강: 실루엣을 4방향 1px만 칠합니다. 겹드롭섀도·맥박은 광장을 느리게 해서 빼 둡니다. */
         .gear-enhance-cutout { overflow: visible; }
         .gear-enhance-cutout.gear-enhance-lv1 { --gear-line: #ced3e6; }
-        .gear-enhance-cutout.gear-enhance-lv2 { --gear-line: #4ade80; }
+        .gear-enhance-cutout.gear-enhance-lv2 { --gear-line: #70d898; }
         .gear-enhance-cutout.gear-enhance-lv3 { --gear-line: #61b8f5; }
-        .gear-enhance-cutout.gear-enhance-lv4 { --gear-line: #c084fc; }
+        .gear-enhance-cutout.gear-enhance-lv4 { --gear-line: #b48fdd; }
         .gear-enhance-cutout.gear-enhance-lv5 { --gear-line: #e3c266; }
         .char-weapon.gear-enhance-cutout img,
         .char-shield.gear-enhance-cutout img,
@@ -5800,7 +5814,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         }
         .class-module-row.is-locked { background: rgba(17, 21, 47, 0.28); }
         .class-module-row h5 { margin: 0 0 4px; font-size: 0.95rem; color: #e4e7f3; }
-        .class-module-row p { margin: 0; font-size: 0.82rem; color: #99a0bf; line-height: 1.45; }
+        .class-module-row p { margin: 0; font-size: 0.82rem; color: #bbc3e3; line-height: 1.45; }
         .gm-portal-editor-list { display: grid; gap: 8px; margin-bottom: 10px; }
         .gm-portal-editor-row {
             display: grid;
@@ -5860,7 +5874,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             text-align: center;
             font-size: 10px;
             font-weight: 800;
-            color: #99a0bf;
+            color: #bbc3e3;
         }
         .bus-seat {
             min-height: 3.55rem;
@@ -5871,12 +5885,12 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             background: #202645;
             color: #e4e7f3;
         }
-        .bus-seat-no { display: block; font-size: 9px; font-weight: 800; color: #99a0bf; }
+        .bus-seat-no { display: block; font-size: 9px; font-weight: 800; color: #bbc3e3; }
         .bus-seat-name { display: block; font-size: 10px; font-weight: 900; line-height: 1.2; word-break: keep-all; }
         .bus-seat.is-empty { background: #11152f; }
-        .bus-seat.is-filled { background: #134e4a; border-color: #2dd4bf; color: #ccfbf1; }
+        .bus-seat.is-filled { background: #1e4e4a; border-color: #50d1bf; color: #d0faf1; }
         .bus-seat.is-owned { background: #3b2a08; border-color: #e3c266; color: #f5e7a7; }
-        .bus-seat.is-locked { background: #202645; border-color: #fb7185; }
+        .bus-seat.is-locked { background: #202645; border-color: #e3818c; }
         .bus-seat.is-off { opacity: 0.42; filter: grayscale(1); border-style: dashed; }
         .bus-seat.is-admin { cursor: pointer; }
         .bus-seat.is-buyable { cursor: pointer; }
@@ -5924,7 +5938,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             justify-content: center;
             font-size: 8px;
             font-weight: 800;
-            color: #687195;
+            color: #abb2d1;
             writing-mode: vertical-rl;
         }
 
@@ -6018,7 +6032,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             background: #11152f;
             border: 1px solid #363d61;
         }
-        .lodge-card.is-girls { border-color: #f9a8d4; background: linear-gradient(180deg, rgba(190, 24, 93, 0.18), #11152f 46%); }
+        .lodge-card.is-girls { border-color: #e8b0ce; background: linear-gradient(180deg, rgba(164, 64, 95, 0.18), #11152f 46%); }
         .lodge-card.is-boys { border-color: #90cffb; background: linear-gradient(180deg, rgba(50, 114, 138, 0.22), #11152f 46%); }
         .lodge-card.is-mine { box-shadow: 0 0 0 2px rgba(227, 194, 102, 0.55); }
         .lodge-card.is-full { opacity: 0.92; }
@@ -6033,10 +6047,10 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         }
         .lodge-card-title { font-size: 0.95rem; font-weight: 900; color: #fff; }
         .lodge-card-gender { font-size: 10px; font-weight: 800; }
-        .lodge-card.is-girls .lodge-card-gender { color: #fbcfe8; }
+        .lodge-card.is-girls .lodge-card-gender { color: #f1d3e4; }
         .lodge-card.is-boys .lodge-card-gender { color: #c2e4fc; }
         .lodge-card-meta { font-size: 10px; font-weight: 800; color: #f5e7a7; }
-        .lodge-card-reason { font-size: 10px; font-weight: 800; color: #fda4af; margin: 0.2rem 0 0.45rem; }
+        .lodge-card-reason { font-size: 10px; font-weight: 800; color: #ecabb3; margin: 0.2rem 0 0.45rem; }
         .lodge-spaces {
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -6053,11 +6067,11 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             color: #e4e7f3;
         }
         .lodge-space.is-empty { background: #11152f; }
-        .lodge-space.is-taken { background: #134e4a; border-color: #2dd4bf; color: #ccfbf1; }
+        .lodge-space.is-taken { background: #1e4e4a; border-color: #50d1bf; color: #d0faf1; }
         .lodge-space.is-mine { background: #3b2a08; border-color: #e3c266; color: #f5e7a7; box-shadow: 0 0 0 1px rgba(227, 194, 102, 0.45); }
         .lodge-space.is-buyable { cursor: pointer; }
         .lodge-space.is-buyable:hover { border-color: #e3c266; }
-        .lodge-space-no { display: block; font-size: 9px; font-weight: 800; color: #99a0bf; }
+        .lodge-space-no { display: block; font-size: 9px; font-weight: 800; color: #bbc3e3; }
         .lodge-space.is-taken .lodge-space-no,
         .lodge-space.is-mine .lodge-space-no { color: inherit; opacity: 0.8; }
         .lodge-space-name { display: block; font-size: 10px; font-weight: 900; line-height: 1.25; word-break: keep-all; margin-top: 0.1rem; }
@@ -6068,9 +6082,9 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             margin-top: 0.25rem;
             font-size: 9px;
             font-weight: 800;
-            color: #fecdd3;
-            background: rgba(127, 29, 29, 0.35);
-            border: 1px solid rgba(251, 113, 133, 0.45);
+            color: #f4d1d5;
+            background: rgba(116, 41, 41, 0.35);
+            border: 1px solid rgba(227, 129, 140, 0.45);
             border-radius: 0.45rem;
             padding: 0.15rem 0;
         }
@@ -6087,7 +6101,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             color: #e4e7f3;
         }
         .lodge-card-list li { display: flex; justify-content: space-between; gap: 0.4rem; align-items: center; }
-        .lodge-card-list .is-empty { color: #687195; font-weight: 700; }
+        .lodge-card-list .is-empty { color: #abb2d1; font-weight: 700; }
         .lodge-card-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
         .lodge-card-actions button {
             font-size: 10px;
@@ -6171,7 +6185,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             width: 8px;
             height: 8px;
             border-radius: 999px;
-            background: #34d399;
+            background: #5acf9e;
             box-shadow: 0 0 0 2px rgba(28, 25, 23, 0.9);
         }
         .boardgame-switch-dot[hidden] { display: none; }
@@ -6184,11 +6198,11 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             flex-shrink: 0;
             padding: 0.55rem 0.7rem;
             border-radius: 0.85rem;
-            border: 1px solid rgba(52, 211, 153, 0.45);
-            background: rgba(6, 78, 59, 0.35);
+            border: 1px solid rgba(90, 207, 158, 0.45);
+            background: rgba(25, 76, 60, 0.35);
             font-size: 12px;
             font-weight: 800;
-            color: #d1fae5;
+            color: #d6f9e7;
         }
         .boardgame-resume.hidden { display: none !important; }
         .boardgame-head {
@@ -6307,7 +6321,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             background: rgba(219, 165, 82, 0.2);
             color: #e3c266;
         }
-        .boardgame-room-status.is-playing { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+        .boardgame-room-status.is-playing { background: rgba(67, 182, 134, 0.2); color: #83e4bb; }
         .boardgame-join-req {
             display: flex;
             flex-wrap: wrap;
@@ -6324,7 +6338,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .boardgame-room-delete {
             background: rgba(41, 37, 36, 0.6);
             color: #f3b8a6;
-            border-color: rgba(248, 113, 113, 0.35);
+            border-color: rgba(232, 124, 125, 0.35);
         }
         .boardgame-room-delete:disabled,
         #boardgameCreateBtn:disabled {
@@ -6364,7 +6378,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             color: #f5e7a7;
             font-variant-numeric: tabular-nums;
         }
-        .gomoku-hud-timer.is-low { color: #fca5a5; }
+        .gomoku-hud-timer.is-low { color: #f1aaac; }
         .gomoku-timer-toggle {
             display: flex;
             align-items: center;
@@ -6407,7 +6421,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             aspect-ratio: 1;
             margin: 0;
             background:
-                radial-gradient(circle at 30% 20%, rgba(255, 237, 213, 0.28), transparent 40%),
+                radial-gradient(circle at 30% 20%, rgba(250, 238, 219, 0.28), transparent 40%),
                 linear-gradient(160deg, #e8b86d 0%, #c9893c 55%, #9d6429 100%);
             box-shadow: inset 0 0 0 8px #8a4b12;
         }
@@ -6432,7 +6446,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             background: rgba(219, 165, 82, 0.25);
         }
         .gomoku-hotspot.is-last {
-            box-shadow: 0 0 0 2px #ef4444;
+            box-shadow: 0 0 0 2px #dc5858;
         }
         .gomoku-zoom-bar {
             display: flex;
@@ -6608,7 +6622,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .chess-sq.is-last { box-shadow: inset 0 0 0 3px rgba(245, 200, 72, 0.92); }
         .chess-sq.is-selected { box-shadow: inset 0 0 0 3px #f8fafe; }
         .chess-sq.is-pending { box-shadow: inset 0 0 0 3px #dba552; }
-        .chess-sq.is-check { box-shadow: inset 0 0 0 3px #dc2626; animation: chess-check-pulse 0.7s ease; }
+        .chess-sq.is-check { box-shadow: inset 0 0 0 3px #c94240; animation: chess-check-pulse 0.7s ease; }
         .chess-sq.is-move::after {
             content: '';
             width: 26%;
@@ -6622,7 +6636,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             content: '';
             position: absolute;
             inset: 6%;
-            border: 3px solid rgba(248, 113, 113, 0.92);
+            border: 3px solid rgba(232, 124, 125, 0.92);
             border-radius: 50%;
             pointer-events: none;
             z-index: 1;
@@ -6687,9 +6701,9 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             animation: chess-burst 0.62s ease-out forwards;
         }
         .chess-fx-q i { background: #f5c848; width: 9px; height: 9px; }
-        .chess-fx-n i { background: #93c5fd; }
-        .chess-fx-b i { background: #c4b5fd; }
-        .chess-fx-r i { background: #fdba74; }
+        .chess-fx-n i { background: #9ec5ec; }
+        .chess-fx-b i { background: #c2b8e8; }
+        .chess-fx-r i { background: #edbf8b; }
         .chess-fx-k i { background: #faf3d4; }
         .chess-fx-streak {
             position: absolute;
@@ -6702,7 +6716,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .chess-fx-flash {
             position: absolute;
             inset: 8%;
-            border: 3px solid rgba(248, 113, 113, 0.85);
+            border: 3px solid rgba(232, 124, 125, 0.85);
             animation: chess-flash 0.5s ease-out;
         }
         .chess-fx-flash.is-mate {
@@ -6749,8 +6763,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             to { transform: scale(0.2) rotate(18deg); opacity: 0; }
         }
         @keyframes chess-check-pulse {
-            0%, 100% { box-shadow: inset 0 0 0 3px #dc2626; }
-            50% { box-shadow: inset 0 0 0 5px #f87171; }
+            0%, 100% { box-shadow: inset 0 0 0 3px #c94240; }
+            50% { box-shadow: inset 0 0 0 5px #e87c7d; }
         }
         @media (prefers-reduced-motion: reduce) {
             .chess-sq.is-check,
@@ -6831,7 +6845,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             -webkit-box-orient: vertical;
             overflow: hidden;
         }
-        .quest-tile-extra { display: block; font-size: 9px; font-weight: 800; color: #fb923c; }
+        .quest-tile-extra { display: block; font-size: 9px; font-weight: 800; color: #e69b5f; }
         .quest-tile-pay { font-size: 9px; font-weight: 800; letter-spacing: -0.01em; }
         @media (orientation: landscape) and (max-height: 500px) {
             .boardgame-lead,
@@ -6865,8 +6879,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             pointer-events: none;
         }
         .ox-fx.hidden { display: none; }
-        .ox-fx.is-ok { background: radial-gradient(circle, rgba(34, 197, 94, 0.32), rgba(34, 197, 94, 0) 62%); animation: ox-fx-fade 0.7s ease-out both; }
-        .ox-fx.is-no { background: radial-gradient(circle, rgba(239, 68, 68, 0.34), rgba(239, 68, 68, 0) 62%); animation: ox-fx-fade 0.7s ease-out both; }
+        .ox-fx.is-ok { background: radial-gradient(circle, rgba(85, 192, 123, 0.32), rgba(85, 192, 123, 0) 62%); animation: ox-fx-fade 0.7s ease-out both; }
+        .ox-fx.is-no { background: radial-gradient(circle, rgba(220, 88, 88, 0.34), rgba(220, 88, 88, 0) 62%); animation: ox-fx-fade 0.7s ease-out both; }
         .ox-fx-mark {
             font-size: clamp(7rem, 34vw, 15rem);
             font-weight: 900;
@@ -6877,20 +6891,20 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             color: transparent;
             width: clamp(7rem, 34vw, 15rem);
             height: clamp(7rem, 34vw, 15rem);
-            border: clamp(14px, 4.5vw, 30px) solid #4ade80;
+            border: clamp(14px, 4.5vw, 30px) solid #70d898;
             border-radius: 50%;
-            box-shadow: 0 0 40px rgba(74, 222, 128, 0.6), inset 0 0 30px rgba(74, 222, 128, 0.35);
+            box-shadow: 0 0 40px rgba(112, 216, 152, 0.6), inset 0 0 30px rgba(112, 216, 152, 0.35);
             animation: ox-fx-pop 0.5s cubic-bezier(.2, .9, .3, 1.35) both;
         }
-        .ox-fx.is-no .ox-fx-mark { color: #f87171; animation: ox-fx-slam 0.45s cubic-bezier(.3, 1.4, .5, 1) both; }
+        .ox-fx.is-no .ox-fx-mark { color: #e87c7d; animation: ox-fx-slam 0.45s cubic-bezier(.3, 1.4, .5, 1) both; }
         .ox-fx-label {
             font-size: clamp(1.4rem, 6vw, 2.6rem);
             font-weight: 900;
             letter-spacing: 0.04em;
             text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
         }
-        .ox-fx.is-ok .ox-fx-label { color: #bbf7d0; }
-        .ox-fx.is-no .ox-fx-label { color: #fecaca; }
+        .ox-fx.is-ok .ox-fx-label { color: #c6f3d8; }
+        .ox-fx.is-no .ox-fx-label { color: #f6ccce; }
         .ox-fx-sparks { position: absolute; left: 50%; top: 46%; width: 0; height: 0; }
         .ox-fx-sparks i {
             position: absolute;
@@ -6903,11 +6917,11 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             animation: ox-fx-spark 0.65s ease-out both;
         }
         .ox-fx-sparks i:nth-child(1) { --dx: 0; --dy: -150px; }
-        .ox-fx-sparks i:nth-child(2) { --dx: 106px; --dy: -106px; background: #86efac; }
+        .ox-fx-sparks i:nth-child(2) { --dx: 106px; --dy: -106px; background: #9cebbc; }
         .ox-fx-sparks i:nth-child(3) { --dx: 150px; --dy: 0; }
         .ox-fx-sparks i:nth-child(4) { --dx: 106px; --dy: 106px; background: #85e4f4; }
         .ox-fx-sparks i:nth-child(5) { --dx: 0; --dy: 150px; }
-        .ox-fx-sparks i:nth-child(6) { --dx: -106px; --dy: 106px; background: #86efac; }
+        .ox-fx-sparks i:nth-child(6) { --dx: -106px; --dy: 106px; background: #9cebbc; }
         .ox-fx-sparks i:nth-child(7) { --dx: -150px; --dy: 0; }
         .ox-fx-sparks i:nth-child(8) { --dx: -106px; --dy: -106px; background: #85e4f4; }
         .ox-stage-body.ox-shake { animation: ox-shake 0.42s ease-in-out; }
@@ -6924,7 +6938,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             60% { transform: translateX(6px); }
             75% { transform: translateX(-3px); }
         }
-        @keyframes ox-glow { 0% { box-shadow: inset 0 0 0 0 rgba(74, 222, 128, 0); } 30% { box-shadow: inset 0 0 60px 6px rgba(74, 222, 128, 0.45); } 100% { box-shadow: inset 0 0 0 0 rgba(74, 222, 128, 0); } }
+        @keyframes ox-glow { 0% { box-shadow: inset 0 0 0 0 rgba(112, 216, 152, 0); } 30% { box-shadow: inset 0 0 60px 6px rgba(112, 216, 152, 0.45); } 100% { box-shadow: inset 0 0 0 0 rgba(112, 216, 152, 0); } }
         @media (prefers-reduced-motion: reduce) {
             .ox-fx-mark, .ox-fx-sparks i, .ox-stage-body.ox-shake, .ox-stage-body.ox-glow { animation: none !important; }
             .ox-fx-sparks { display: none; }
@@ -6964,8 +6978,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             width: 100%;
             min-height: 64px;
             font-size: 1.35rem;
-            background: #047857;
-            border-color: #6ee7b7;
+            background: #29765a;
+            border-color: #83e4bb;
         }
         .ox-empty { font-size: 1rem; font-weight: 800; line-height: 1.4; }
         .ox-play-top {
@@ -6987,7 +7001,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
             border-radius: 999px;
             background: #363d61;
         }
-        .ox-heart.is-on { background: #fb7185; }
+        .ox-heart.is-on { background: #e3818c; }
         .ox-prompt {
             flex: 1;
             min-height: 0;
@@ -7031,7 +7045,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .oxc-chip { min-height: 42px; padding: 0 12px; font-size: 0.95rem; }
         .oxc-lead { font-size: 1rem; font-weight: 900; line-height: 1.4; color: #fff8ca; }
         .oxc-center { text-align: center; }
-        .oxc-muted { color: #99a0bf; }
+        .oxc-muted { color: #bbc3e3; }
         .oxc-banner {
             width: 100%;
             min-height: 52px;
@@ -7057,8 +7071,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .oxc-answer { text-align: center; font-size: 1.4rem; font-weight: 900; color: #e3f1fd; }
         .oxc-answer b { display: inline-block; min-width: 2.4em; margin-left: 6px; padding: 2px 10px; border-radius: 12px; background: #f5e7a7; color: #11152f; font-size: 2rem; }
         .oxc-verdict { text-align: center; font-size: 1.2rem; font-weight: 900; }
-        .oxc-verdict.is-ok { color: #6ee7b7; }
-        .oxc-verdict.is-no { color: #fda4af; }
+        .oxc-verdict.is-ok { color: #83e4bb; }
+        .oxc-verdict.is-no { color: #ecabb3; }
         .oxc-list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
         .oxc-names { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
         .oxc-names li { padding: 6px 10px; border-radius: 10px; background: #23486c; font-weight: 800; font-size: 0.95rem; }
@@ -7066,9 +7080,9 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .oxc-results li.is-me { background: #a65e26; border: 2px solid #f5e7a7; }
         .oxc-rank { color: #f5e7a7; }
         .oxc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .oxc-name small { font-size: 0.75rem; color: #fda4af; margin-left: 4px; }
+        .oxc-name small { font-size: 0.75rem; color: #ecabb3; margin-left: 4px; }
         .oxc-score { font-variant-numeric: tabular-nums; }
-        .oxc-gap { justify-content: center; text-align: center; color: #99a0bf; font-weight: 900; list-style: none; padding: 0; background: none; }
+        .oxc-gap { justify-content: center; text-align: center; color: #bbc3e3; font-weight: 900; list-style: none; padding: 0; background: none; }
         .oxc-results li.oxc-gap { display: block; background: none; padding: 0; }
         .oxx-home { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
         /* 1280 이상(교실 화면·프로젝터): 함께 풀기·무제한 도전 글자만 키워요. 혼자 연습 화면은 그대로예요. */
@@ -7429,7 +7443,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .raid-call {
             position: fixed; z-index: 95; left: 50%; top: calc(6px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
             display: flex; align-items: stretch; max-width: min(94vw, 30rem); border-radius: 999px; overflow: hidden;
-            background: linear-gradient(90deg, #b91c1c, #ea580c); border: 2px solid #f5e7a7; color: #fff;
+            background: linear-gradient(90deg, #a93533, #bd5826); border: 2px solid #f5e7a7; color: #fff;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
         }
         .raid-call.hidden { display: none; }
@@ -7440,8 +7454,8 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .raid-call-sos { font-size: 1.1rem; }
         .raid-call-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
         .raid-call-text b { font-size: 12px; font-weight: 900; }
-        .raid-call-text i { font-style: normal; font-size: 10px; font-weight: 700; color: #ffedd5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .raid-call-go { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; background: #f5e7a7; color: #7c2d12; font-size: 12px; font-weight: 900; }
+        .raid-call-text i { font-style: normal; font-size: 10px; font-weight: 700; color: #faeedb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .raid-call-go { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; background: #f5e7a7; color: #6f3621; font-size: 12px; font-weight: 900; }
         .raid-call-x { flex: 0 0 auto; width: 30px; background: rgba(0, 0, 0, 0.25); border: 0; color: #fff; font-size: 12px; cursor: pointer; }
         @media (prefers-reduced-motion: reduce) { .raid-call.is-new { animation: none; } }
 
@@ -7472,23 +7486,23 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         .oxx-reward-input { width: 4.2rem; min-height: 32px; padding: 2px 6px; border-radius: 8px; border: 1px solid rgba(153, 160, 191, 0.5); background: #11152f; color: #fff; font-weight: 800; text-align: right; }
         .oxx-reward .ox-choice { margin-top: 8px; }
         /* OX 무제한 하루 정산(선생님) */
-        .oxx-check { margin-top: 10px; border-color: rgba(244, 114, 182, 0.55); }
-        .oxx-check summary { color: #f9a8d4; }
+        .oxx-check { margin-top: 10px; border-color: rgba(219, 132, 174, 0.55); }
+        .oxx-check summary { color: #e8b0ce; }
         .oxx-check-list { margin: 6px 0 0; padding-left: 1.1rem; max-height: 14rem; overflow-y: auto; font-size: 0.82rem; color: #e4e7f3; line-height: 1.5; }
         /* OX 무제한 하루 정산: 20개 이하 학생 화면의 삐에로 팝업 */
         .ox-pierrot-overlay { position: fixed; inset: 0; z-index: 830; display: flex; align-items: center; justify-content: center; padding: 1rem;
             background: radial-gradient(circle at 50% 25%, rgba(227, 194, 102, 0.35), transparent 45%), rgba(17, 21, 47, 0.88); overflow: hidden; }
         .ox-pierrot-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
         .ox-pierrot-card { position: relative; z-index: 1; width: min(92vw, 30rem); text-align: center; border-radius: 1.75rem; padding: 1.4rem 1.25rem 1.2rem;
-            border: 3px solid #f472b6; background: linear-gradient(160deg, #4c1d95 0%, #1e1b4b 60%, #11152f 100%);
-            box-shadow: 0 0 60px rgba(244, 114, 182, 0.55); animation: ox-pierrot-pop 0.55s cubic-bezier(.2, 1.5, .4, 1); }
+            border: 3px solid #db84ae; background: linear-gradient(160deg, #442f77 0%, #1e1e3f 60%, #11152f 100%);
+            box-shadow: 0 0 60px rgba(219, 132, 174, 0.55); animation: ox-pierrot-pop 0.55s cubic-bezier(.2, 1.5, .4, 1); }
         .ox-pierrot-face { font-size: clamp(5.5rem, 22vw, 9rem); line-height: 1; display: inline-block; transform-origin: 50% 90%;
             animation: ox-pierrot-bounce 0.9s ease-in-out infinite, ox-pierrot-tilt 1.8s ease-in-out infinite; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45)); }
         .ox-pierrot-horns { margin: 0.2rem 0 0; font-size: clamp(1.6rem, 6vw, 2.2rem); animation: ox-pierrot-toot 0.6s ease-in-out infinite alternate; }
-        .ox-pierrot-title { margin: 0.35rem 0 0.4rem; font-family: 'Jua', sans-serif; font-size: clamp(1.8rem, 7vw, 2.6rem); color: #f5e7a7; text-shadow: 0 0 18px rgba(244, 114, 182, 0.9); }
-        .ox-pierrot-msg { margin: 0 0 1rem; white-space: pre-wrap; font-size: clamp(1rem, 4vw, 1.25rem); font-weight: 800; line-height: 1.5; color: #fce7f3; }
+        .ox-pierrot-title { margin: 0.35rem 0 0.4rem; font-family: 'Jua', sans-serif; font-size: clamp(1.8rem, 7vw, 2.6rem); color: #f5e7a7; text-shadow: 0 0 18px rgba(219, 132, 174, 0.9); }
+        .ox-pierrot-msg { margin: 0 0 1rem; white-space: pre-wrap; font-size: clamp(1rem, 4vw, 1.25rem); font-weight: 800; line-height: 1.5; color: #f7e8f1; }
         .ox-pierrot-ok { width: 100%; min-height: 52px; border-radius: 999px; border: 0; font-size: 1.2rem; font-weight: 900; color: #fff; cursor: pointer;
-            background: linear-gradient(90deg, #ec4899, #dba552); box-shadow: 0 6px 18px rgba(236, 72, 153, 0.45); }
+            background: linear-gradient(90deg, #cf6594, #dba552); box-shadow: 0 6px 18px rgba(207, 101, 148, 0.45); }
         @keyframes ox-pierrot-pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); } }
         @keyframes ox-pierrot-bounce { 0%, 100% { translate: 0 0; } 50% { translate: 0 -14px; } }
         @keyframes ox-pierrot-tilt { 0%, 100% { rotate: -8deg; } 50% { rotate: 8deg; } }
@@ -7496,24 +7510,24 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
         @media (prefers-reduced-motion: reduce) { .ox-pierrot-face, .ox-pierrot-horns, .ox-pierrot-card { animation: none; } }
 
 /* 은행 사용 기록 */
-.bank-hist-empty { font-size: 0.75rem; color: #99a0bf; }
+.bank-hist-empty { font-size: 0.75rem; color: #bbc3e3; }
 .bank-hist-day { border: 1px solid rgba(104, 113, 149, 0.35); border-radius: 0.8rem; overflow: hidden; }
 .bank-hist-date { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.7rem; background: rgba(17, 21, 47, 0.7); font-size: 0.75rem; font-weight: 800; color: #e4e7f3; }
 .bank-hist-sum b { font-weight: 800; margin-left: 0.4rem; }
 .bank-hist-list { list-style: none; margin: 0; padding: 0; }
 .bank-hist-row { display: grid; grid-template-columns: 2.8rem 2.6rem 1fr auto; grid-template-areas: "time cat reason delta" ". . after after"; gap: 0.05rem 0.4rem; align-items: center; padding: 0.4rem 0.7rem; border-top: 1px solid rgba(54, 61, 97, 0.6); font-size: 0.72rem; }
-.bank-hist-time { grid-area: time; color: #99a0bf; font-variant-numeric: tabular-nums; }
+.bank-hist-time { grid-area: time; color: #bbc3e3; font-variant-numeric: tabular-nums; }
 .bank-hist-cat { grid-area: cat; text-align: center; font-size: 0.62rem; font-weight: 800; border-radius: 999px; padding: 0.05rem 0.2rem; background: #363d61; color: #ced3e6; }
-.bank-hist-cat.is-loan { background: rgba(225, 29, 72, 0.25); color: #fda4af; }
+.bank-hist-cat.is-loan { background: rgba(198, 72, 86, 0.25); color: #ecabb3; }
 .bank-hist-cat.is-saving { background: rgba(77, 160, 229, 0.22); color: #90cffb; }
-.bank-hist-cat.is-income { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+.bank-hist-cat.is-income { background: rgba(67, 182, 134, 0.22); color: #83e4bb; }
 .bank-hist-cat.is-spending { background: rgba(219, 165, 82, 0.22); color: #e7d47c; }
-.bank-hist-cat.is-transfer { background: rgba(139, 92, 246, 0.25); color: #c4b5fd; }
+.bank-hist-cat.is-transfer { background: rgba(131, 107, 205, 0.25); color: #c2b8e8; }
 .bank-hist-reason { grid-area: reason; color: #f2f4fc; min-width: 0; overflow-wrap: anywhere; }
 .bank-hist-delta { grid-area: delta; font-weight: 900; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bank-hist-after { grid-area: after; text-align: right; font-size: 0.62rem; color: #687195; font-variant-numeric: tabular-nums; }
-.bank-hist-day .is-in { color: #34d399; }
-.bank-hist-day .is-out { color: #fb7185; }
+.bank-hist-after { grid-area: after; text-align: right; font-size: 0.62rem; color: #abb2d1; font-variant-numeric: tabular-nums; }
+.bank-hist-day .is-in { color: #5acf9e; }
+.bank-hist-day .is-out { color: #e3818c; }
 
 /* ── 시즌 3 마무리 ──
    색 변수(--s3-*)는 이 파일 맨 위에, 패널·메뉴·배경 규칙은 각자 자리에 있어요.
@@ -7522,7 +7536,7 @@ button, .login-mode-btn, .teacher-sub-btn, #swipeTabBar button {
 /* 체크박스·라디오·슬라이더 기본 강조색 (accent-* 유틸이나 따로 정한 색이 있으면 그쪽이 이겨요) */
 :root { accent-color: var(--s3-gold-400); }
 
-/* 탭 제목: 탭마다 달랐던 제목 색을 금빛 하나로 모았어요. 탭 구분은 배경색이 맡아요.
+/* 탭 제목: 탭마다 달랐던 제목 색을 금빛 하나로 모았어요. 탭 구분은 화면 위쪽의 옅은 빛과 메뉴 표시가 맡아요.
    글자는 위가 밝고 아래가 짙은 금속 그라데이션으로 칠하고(background-clip: text),
    그림자는 text-shadow 대신 filter 로 줘요(text-shadow 는 투명 글자 위로 비쳐 보여요).
    제목 아래에는 왼쪽이 밝은 금선을 한 줄 그어요.
@@ -7663,3 +7677,37 @@ div[class]:where(:is([class^="bg-slate-9"], [class*=" bg-slate-9"], [class^="bg-
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 40%);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 0 rgba(4, 5, 23, 0.5), 0 10px 20px rgba(4, 5, 23, 0.35);
 }
+
+/* ── 시즌 3 통일·가독성 ──
+   모든 탭이 같은 바탕·같은 색 규칙을 쓰게 맞추고, 흐리거나 작아서 읽기 힘들던 글자를 손봤어요.
+   - 바탕: 이 파일 위쪽 '탭별 배경'(모든 탭 같은 남색 + 탭별 옅은 빛).
+   - 색: tailwind.config.js 에서 빨강·초록·보라 같은 나머지 색 계열도 같은 보석빛 톤으로 맞췄어요.
+   - 작은 글자: text-[8px]~[10px] 는 postcss.config.js 에서 1px씩 키워요.
+   동작·데이터는 건드리지 않아요. */
+
+/* 흐린 글자: 짙은 판 위에서 5:1 이상이 되게 밝혔어요(전에는 slate-500 이 3.6:1, slate-600 이 2.2:1 정도였어요).
+   탭 안(#swipeWrapper)·로그인 화면·메뉴 독은 위쪽 '보조 글자·레터박스…' 규칙이 예전부터 더 밝게 잡고 있어서 그대로예요.
+   이 값은 그 밖의 자리(알림 창·팝업·전체 화면 도구)에 적용돼요. */
+.text-slate-400 { color: var(--s3-muted-400); }
+.text-slate-500 { color: var(--s3-muted-500); }
+.text-slate-600 { color: var(--s3-muted-600); }
+/* 밝은 종이색 칸 안의 흐린 글자는 짙은 색으로(밝은 바탕 위에서는 밝은 글자가 안 보여요).
+   탭 안쪽의 밝게 고정하는 규칙(!important)을 이기려고 :is(#swipeWrapper, body) 로 우선순위를 맞췄어요. */
+:is(#swipeWrapper, body) :is(.bg-white, .bg-stone-50, .bg-stone-100, .bg-stone-200, .bg-amber-50, .bg-amber-100, .bg-amber-200, .think-composer) :is(.text-slate-400, .text-slate-500, .text-slate-600) { color: #495177 !important; }
+
+/* 금빛 채움 버튼의 글자는 짙은 잉크색(흰 글자는 3:1 안팎이라 흐렸어요).
+   켜진 서브 탭·'들어가기' 버튼과 같은 규칙이에요: 금색 면 위에는 짙은 글자. */
+:is(.bg-amber-500, .bg-amber-600, .bg-yellow-500, .bg-yellow-600).text-white { color: var(--s3-ink-on-gold); }
+
+/* 흰 글자가 올라가는 밝은 채움은 한 단계 짙게(흰 글자 4.5:1 이상).
+   sb-blue·sb-red 는 글자·테두리 색으로는 밝은 값 그대로 쓰고, 채움으로 쓸 때만 짙은 값을 써요. */
+.bg-emerald-500.text-white { background-color: theme('colors.emerald.600'); }
+.bg-pink-500.text-white { background-color: theme('colors.pink.600'); }
+.bg-sb-blue,
+.bg-sb-blue\/80,
+.hover\:bg-sb-blue:hover { background-color: theme('colors.sky.600'); }
+.bg-sb-red,
+.hover\:bg-sb-red:hover { background-color: theme('colors.rose.600'); }
+
+/* 그라데이션 채움 위의 흰 글자는 밝은 쪽 색에서 흐려 보여서, 글자 바로 아래에 짙은 그림자를 얇게 깔아요. */
+[class*="bg-gradient-to-"].text-white { text-shadow: 0 1px 2px rgba(4, 5, 23, 0.55); }

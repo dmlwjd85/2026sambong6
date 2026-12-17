@@ -5,13 +5,13 @@
 @media (max-width: 400px) { .raid-stages { grid-template-columns: repeat(4, 1fr); } }
 .raid-stages.is-shiny > .raid-stage:last-child { grid-column: 1 / -1; aspect-ratio: auto; height: clamp(56px, 16vw, 92px); }
 .raid-stages.is-shiny > .raid-stage:last-child .raid-stage-art { inset: 6% 0 6%; }
-.raid-stages.is-shiny > .raid-stage:last-child::after { content: 'FINAL'; position: absolute; right: 0.5rem; top: 0.25rem; font-size: 11px; font-weight: 900; letter-spacing: 0.12em; color: #fde047; text-shadow: 0 1px 2px #000; }
+.raid-stages.is-shiny > .raid-stage:last-child::after { content: 'FINAL'; position: absolute; right: 0.5rem; top: 0.25rem; font-size: 11px; font-weight: 900; letter-spacing: 0.12em; color: #fadb63; text-shadow: 0 1px 2px #000; }
 /* 색다른 보스 칸: 반짝이 테두리와 ✨ */
-.raid-stage.is-shiny { border-color: rgba(253, 224, 71, 0.45); }
+.raid-stage.is-shiny { border-color: rgba(250, 219, 99, 0.45); }
 .raid-stage.is-shiny::before { content: '✨'; position: absolute; left: 50%; top: 0.1rem; transform: translateX(-50%); font-size: 11px; }
 .raid-stage {
     position: relative; aspect-ratio: 1; border-radius: 0.8rem; border: 2px solid rgba(255, 255, 255, 0.12);
-    background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--boss) 35%, transparent), rgba(15, 23, 42, 0.9) 75%);
+    background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--boss) 35%, transparent), rgba(17, 21, 47, 0.9) 75%);
     overflow: hidden; cursor: pointer; padding: 0; color: #fff;
 }
 .raid-stage-art { position: absolute; inset: 8% 8% 14%; display: block; }
@@ -21,57 +21,57 @@
 .raid-stage.is-on { border-color: var(--boss); box-shadow: 0 0 0 2px color-mix(in srgb, var(--boss) 45%, transparent), 0 0 14px color-mix(in srgb, var(--boss) 55%, transparent); }
 .raid-stage.is-locked { cursor: not-allowed; }
 .raid-stage.is-locked img { filter: brightness(0) opacity(0.55); }
-.raid-stage.is-done i { color: #86efac; font-weight: 900; }
+.raid-stage.is-done i { color: #9cebbc; font-weight: 900; }
 .raid-stage.is-maxed .raid-stage-art img { filter: grayscale(0.6) brightness(0.85); }
-.raid-stage.is-maxed i { color: #fca5a5; }
+.raid-stage.is-maxed i { color: #f1aaac; }
 
 .raid-boss {
     display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.7rem; border-radius: 1rem;
     border: 1px solid color-mix(in srgb, var(--boss) 55%, transparent);
-    background: linear-gradient(120deg, color-mix(in srgb, var(--boss) 22%, #0f172a), #0f172a 70%);
+    background: linear-gradient(120deg, color-mix(in srgb, var(--boss) 22%, #11152f), #11152f 70%);
 }
 .raid-boss-art { flex: 0 0 5rem; height: 5rem; display: block; animation: raid-bob 2.4s ease-in-out infinite; }
 .raid-boss-art img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--boss) 70%, transparent)) saturate(1.2); }
 .raid-boss-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .raid-boss-text > i { font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: 0.12em; color: var(--boss); }
 .raid-boss-text > b { font-size: 16px; font-weight: 900; color: #fff; }
-.raid-boss-text > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 11px; color: #cbd5e1; }
+.raid-boss-text > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 11px; color: #ced3e6; }
 .raid-boss-text em { font-style: normal; }
-.raid-boss-reward { color: #fde68a !important; font-weight: 700; }
+.raid-boss-reward { color: #f5e7a7 !important; font-weight: 700; }
 @keyframes raid-bob { 50% { transform: translateY(-4px); } }
 
-.raid-stage-pick { display: flex; align-items: center; gap: 0.5rem; font-size: 12px; font-weight: 800; color: #cbd5e1; }
-.raid-stage-pick select { flex: 1; min-width: 0; padding: 0.4rem 0.5rem; border-radius: 0.6rem; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 13px; }
+.raid-stage-pick { display: flex; align-items: center; gap: 0.5rem; font-size: 12px; font-weight: 800; color: #ced3e6; }
+.raid-stage-pick select { flex: 1; min-width: 0; padding: 0.4rem 0.5rem; border-radius: 0.6rem; border: 1px solid #495177; background: #11152f; color: #fff; font-size: 13px; }
 .raid-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 0.35rem; }
-.raid-member { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.45rem; border-radius: 0.7rem; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.25); min-width: 0; }
-.raid-member.is-me { border-color: #fbbf24; }
+.raid-member { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.45rem; border-radius: 0.7rem; background: rgba(17, 21, 47, 0.7); border: 1px solid rgba(153, 160, 191, 0.25); min-width: 0; }
+.raid-member.is-me { border-color: #e3c266; }
 .raid-member-art { flex: 0 0 2.2rem; height: 2.2rem; position: relative; }
 .raid-member-art .pet-art, .raid-member-art img, .raid-member-art svg { width: 100%; height: 100%; object-fit: contain; }
 .raid-member-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .raid-member-text b { font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.raid-member-text i { font-style: normal; font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-member-text i { font-style: normal; font-size: 10px; color: #bbc3e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .raid-eff { font-style: normal; font-size: 9px; font-weight: 900; white-space: nowrap; }
-.raid-eff.is-good { color: #86efac; }
-.raid-eff.is-bad { color: #fca5a5; }
-.raid-room { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.55rem; border-radius: 0.8rem; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.25); }
+.raid-eff.is-good { color: #9cebbc; }
+.raid-eff.is-bad { color: #f1aaac; }
+.raid-room { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.55rem; border-radius: 0.8rem; background: rgba(17, 21, 47, 0.7); border: 1px solid rgba(153, 160, 191, 0.25); }
 .raid-room + .raid-room { margin-top: 0.35rem; }
 .raid-room-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .raid-room-text b { font-size: 13px; color: #fff; }
-.raid-room-text i { font-style: normal; font-size: 11px; color: #94a3b8; }
+.raid-room-text i { font-style: normal; font-size: 11px; color: #bbc3e3; }
 .raid-room .pet-btn { flex: 0 0 auto; width: auto; }
 
 .raid-result { text-align: center; }
-.raid-result.is-win { border-color: #fbbf24; box-shadow: 0 0 22px rgba(251, 191, 36, 0.35); }
-.raid-result-title { font-size: 22px; font-weight: 900; color: #fde68a; }
-.raid-result.is-lose .raid-result-title { color: #cbd5e1; }
+.raid-result.is-win { border-color: #e3c266; box-shadow: 0 0 22px rgba(227, 194, 102, 0.35); }
+.raid-result-title { font-size: 22px; font-weight: 900; color: #f5e7a7; }
+.raid-result.is-lose .raid-result-title { color: #ced3e6; }
 .raid-result-reward { font-size: 14px; font-weight: 800; color: #fff; }
-.raid-mvp { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; font-size: 12px; color: #cbd5e1; }
-.raid-mvp span { padding: 0.2rem 0.5rem; border-radius: 999px; background: rgba(15, 23, 42, 0.7); }
-.raid-mvp b { color: #fde68a; }
+.raid-mvp { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; font-size: 12px; color: #ced3e6; }
+.raid-mvp span { padding: 0.2rem 0.5rem; border-radius: 999px; background: rgba(17, 21, 47, 0.7); }
+.raid-mvp b { color: #f5e7a7; }
 
 .raid-admin-table { overflow-x: auto; }
-.raid-admin-table table { border-collapse: collapse; font-size: 11px; color: #e2e8f0; }
-.raid-admin-table th { font-weight: 800; color: #c4b5fd; padding: 0.2rem 0.25rem; white-space: nowrap; text-align: left; }
+.raid-admin-table table { border-collapse: collapse; font-size: 11px; color: #e4e7f3; }
+.raid-admin-table th { font-weight: 800; color: #c2b8e8; padding: 0.2rem 0.25rem; white-space: nowrap; text-align: left; }
 .raid-admin-table td { padding: 0.15rem 0.2rem; }
 #challengePane-pet .raid-admin .pet-set-input.is-text { width: 7.5rem; }
 #challengePane-pet .raid-admin .pet-set-input.is-sel { width: 5.2rem; }
@@ -79,12 +79,12 @@
 #challengePane-pet .raid-admin .pet-set-input.is-narrow { width: 3rem; }
 
 /* ----- 전투 연출 ----- */
-.raid-fx-wrap { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #020617; }
+.raid-fx-wrap { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #040517; }
 .raid-fx-wrap:fullscreen { width: 100vw; height: 100vh; }
-.raid-fx-wrap::backdrop { background: #020617; }
+.raid-fx-wrap::backdrop { background: #040517; }
 .raid-fx {
     position: absolute; inset: 0; overflow: hidden; color: #fff; user-select: none;
-    background: radial-gradient(ellipse at 50% 28%, color-mix(in srgb, var(--boss) 38%, #020617) 0%, #020617 70%);
+    background: radial-gradient(ellipse at 50% 28%, color-mix(in srgb, var(--boss) 38%, #040517) 0%, #040517 70%);
     display: flex; flex-direction: column; align-items: center;
     animation: raid-in 0.35s ease-out;
 }
@@ -94,12 +94,12 @@
     animation: raid-spin 40s linear infinite; opacity: 0.55; }
 .raid-fx-bg i + i { animation-direction: reverse; animation-duration: 65s; opacity: 0.3; }
 @keyframes raid-spin { to { transform: rotate(360deg); } }
-.raid-fx-skip { position: absolute; right: 0.8rem; top: calc(0.8rem + env(safe-area-inset-top, 0px)); z-index: 5; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(2, 6, 23, 0.6); color: #fff; font-size: 12px; font-weight: 800; }
+.raid-fx-skip { position: absolute; right: 0.8rem; top: calc(0.8rem + env(safe-area-inset-top, 0px)); z-index: 5; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(4, 5, 23, 0.6); color: #fff; font-size: 12px; font-weight: 800; }
 .raid-fx-top { position: relative; z-index: 2; width: min(92vw, 30rem); margin-top: calc(2.6rem + env(safe-area-inset-top, 0px)); text-align: center; }
 .raid-fx-stage { margin: 0; font-size: 11px; font-weight: 900; letter-spacing: 0.3em; color: var(--boss); }
 .raid-fx-name { margin: 0.1rem 0 0.4rem; font-size: 22px; font-weight: 900; text-shadow: 0 2px 10px #000; }
-.raid-fx-hp { position: relative; height: 1.15rem; border-radius: 999px; background: rgba(2, 6, 23, 0.8); border: 2px solid rgba(255, 255, 255, 0.5); overflow: hidden; }
-.raid-fx-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ef4444, #f97316 55%, #fde047); transition: width 0.22s ease-out; box-shadow: 0 0 12px #f97316; }
+.raid-fx-hp { position: relative; height: 1.15rem; border-radius: 999px; background: rgba(4, 5, 23, 0.8); border: 2px solid rgba(255, 255, 255, 0.5); overflow: hidden; }
+.raid-fx-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #dc5858, #e18248 55%, #fadb63); transition: width 0.22s ease-out; box-shadow: 0 0 12px #e18248; }
 .raid-fx-hp span { position: relative; font-size: 11px; font-weight: 900; line-height: 1rem; text-shadow: 0 1px 2px #000; }
 .raid-fx-boss { position: relative; z-index: 2; flex: 1 1 0; min-height: 0; width: min(70vw, 20rem); display: flex; align-items: center; justify-content: center; animation: raid-boss-idle 2.6s ease-in-out infinite; }
 .raid-fx-boss img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 0 22px var(--boss)) drop-shadow(0 12px 14px rgba(0, 0, 0, 0.7)) saturate(1.25) contrast(1.1); }
@@ -128,20 +128,20 @@
 .raid-fx-wave { position: absolute; width: 60px; height: 60px; margin: -30px; border-radius: 50%; border: 6px solid var(--boss); animation: raid-wave 0.6s ease-out forwards; }
 @keyframes raid-wave { to { transform: scale(16); opacity: 0; border-width: 1px; } }
 .raid-fx-num { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); white-space: nowrap; animation: raid-num 1.2s ease-out forwards; }
-.raid-fx-num small { padding: 1px 7px; border-radius: 999px; background: rgba(2, 6, 23, 0.82); border: 1px solid rgba(255, 255, 255, 0.45); font-size: 11px; font-weight: 800; color: #e2e8f0; }
-.raid-fx-num b { font-size: 26px; font-weight: 900; line-height: 1.05; color: #fff; -webkit-text-stroke: 1.5px #0f172a; paint-order: stroke fill; text-shadow: 0 3px 0 #0f172a, 0 0 10px rgba(0, 0, 0, 0.8); }
-.raid-fx-num.is-crit b { font-size: 38px; color: #fde047; text-shadow: 0 3px 0 #b45309, 0 0 16px #f59e0b; }
-.raid-fx-num.is-crit small { border-color: #fde047; color: #fde047; }
-.raid-fx-num.is-strong b { color: #86efac; }
-.raid-fx-num.is-weak b { color: #cbd5e1; font-size: 20px; }
-.raid-fx-num.is-hurt b { color: #fca5a5; font-size: 22px; text-shadow: 0 3px 0 #7f1d1d, 0 0 10px #dc2626; }
+.raid-fx-num small { padding: 1px 7px; border-radius: 999px; background: rgba(4, 5, 23, 0.82); border: 1px solid rgba(255, 255, 255, 0.45); font-size: 11px; font-weight: 800; color: #e4e7f3; }
+.raid-fx-num b { font-size: 26px; font-weight: 900; line-height: 1.05; color: #fff; -webkit-text-stroke: 1.5px #11152f; paint-order: stroke fill; text-shadow: 0 3px 0 #11152f, 0 0 10px rgba(0, 0, 0, 0.8); }
+.raid-fx-num.is-crit b { font-size: 38px; color: #fadb63; text-shadow: 0 3px 0 #a65e26, 0 0 16px #dba552; }
+.raid-fx-num.is-crit small { border-color: #fadb63; color: #fadb63; }
+.raid-fx-num.is-strong b { color: #9cebbc; }
+.raid-fx-num.is-weak b { color: #ced3e6; font-size: 20px; }
+.raid-fx-num.is-hurt b { color: #f1aaac; font-size: 22px; text-shadow: 0 3px 0 #742929, 0 0 10px #c94240; }
 @keyframes raid-num { 0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; } 14% { transform: translate(-50%, -75%) scale(1.3); opacity: 1; } 28% { transform: translate(-50%, -70%) scale(1); } 75% { transform: translate(-50%, -110%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -150%) scale(0.95); opacity: 0; } }
 .raid-fx.is-shake { animation: raid-shake 0.3s linear; }
 @keyframes raid-shake { 20% { transform: translate(-7px, 4px); } 40% { transform: translate(6px, -5px); } 60% { transform: translate(-5px, -3px); } 80% { transform: translate(4px, 3px); } }
 .raid-fx-banner { position: absolute; z-index: 6; left: 0; right: 0; top: 42%; margin: 0; text-align: center; font-size: 44px; font-weight: 900; letter-spacing: 0.05em; opacity: 0; pointer-events: none; text-shadow: 0 4px 0 #000, 0 0 30px var(--boss); }
 .raid-fx-banner.is-on { animation: raid-banner 0.45s cubic-bezier(.2, 1.6, .4, 1) forwards; }
-.raid-fx-banner.is-win { font-size: 64px; color: #fde047; text-shadow: 0 5px 0 #b45309, 0 0 40px #f59e0b; }
-.raid-fx-banner.is-lose { color: #cbd5e1; }
+.raid-fx-banner.is-win { font-size: 64px; color: #fadb63; text-shadow: 0 5px 0 #a65e26, 0 0 40px #dba552; }
+.raid-fx-banner.is-lose { color: #ced3e6; }
 @keyframes raid-banner { from { transform: scale(2.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .raid-fx.is-lose { filter: saturate(0.5); }
 .raid-fx-confetti { position: absolute; top: -12px; width: 9px; height: 15px; background: hsl(calc(var(--h) * 1deg) 90% 60%); animation: raid-confetti 1.6s var(--d) ease-in forwards; }
@@ -160,52 +160,52 @@
 @keyframes raid-recoil-crit { 0% { transform: translateY(-14px) scale(0.86, 1.12); } 30% { transform: translate(10px, -26px) rotate(7deg) scale(0.92); } 60% { transform: translate(-8px, -12px) rotate(-5deg); } 100% { transform: none; } }
 @keyframes raid-white { 0%, 60% { filter: brightness(4) saturate(0) drop-shadow(0 0 18px #fff); } 100% { filter: none; } }
 .raid-fx-boss.is-windup { animation: raid-windup 0.38s ease-in forwards; }
-@keyframes raid-windup { to { transform: translateY(-22px) scale(0.86); filter: brightness(0.55) drop-shadow(0 0 26px #ef4444); } }
+@keyframes raid-windup { to { transform: translateY(-22px) scale(0.86); filter: brightness(0.55) drop-shadow(0 0 26px #dc5858); } }
 .raid-fx-boss.is-strike { animation: raid-strike 0.52s cubic-bezier(.2, .9, .3, 1); z-index: 5; }
-@keyframes raid-strike { 0% { transform: translateY(-22px) scale(0.86); } 30% { transform: translateY(38%) scale(1.45); filter: drop-shadow(0 0 30px #ef4444) brightness(1.2); } 55% { transform: translateY(30%) scale(1.38); } 100% { transform: none; } }
+@keyframes raid-strike { 0% { transform: translateY(-22px) scale(0.86); } 30% { transform: translateY(38%) scale(1.45); filter: drop-shadow(0 0 30px #dc5858) brightness(1.2); } 55% { transform: translateY(30%) scale(1.38); } 100% { transform: none; } }
 .raid-fx-cut { position: absolute; width: 150px; height: 6px; margin: -3px -75px; border-radius: 50%; background: linear-gradient(90deg, transparent, #fff 30% 70%, transparent); box-shadow: 0 0 10px #fff; transform: rotate(var(--r)) scaleX(0); animation: raid-cut 0.28s ease-out forwards; }
-.raid-fx-cut.is-crit { width: 240px; height: 10px; margin: -5px -120px; box-shadow: 0 0 18px #fde047; }
+.raid-fx-cut.is-crit { width: 240px; height: 10px; margin: -5px -120px; box-shadow: 0 0 18px #fadb63; }
 @keyframes raid-cut { 45% { transform: rotate(var(--r)) scaleX(1); opacity: 1; } 100% { transform: rotate(var(--r)) scaleX(1.15); opacity: 0; } }
-.raid-fx-red { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(239, 68, 68, 0.25) 0%, rgba(220, 38, 38, 0.75) 100%); box-shadow: inset 0 0 90px 30px #dc2626; animation: raid-red 0.6s ease-out forwards; }
+.raid-fx-red { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(220, 88, 88, 0.25) 0%, rgba(201, 66, 64, 0.75) 100%); box-shadow: inset 0 0 90px 30px #c94240; animation: raid-red 0.6s ease-out forwards; }
 @keyframes raid-red { 0% { opacity: 0; } 15% { opacity: 0.9; } 100% { opacity: 0; } }
-.raid-fx-claw { position: absolute; left: 4%; right: 4%; height: 90px; margin-top: -45px; pointer-events: none; background: repeating-linear-gradient(100deg, transparent 0 14%, rgba(254, 202, 202, 0.95) 14% 16.5%, transparent 16.5% 30%); filter: drop-shadow(0 0 8px #ef4444); clip-path: inset(0 100% 0 0); animation: raid-claw 0.45s ease-out forwards; }
+.raid-fx-claw { position: absolute; left: 4%; right: 4%; height: 90px; margin-top: -45px; pointer-events: none; background: repeating-linear-gradient(100deg, transparent 0 14%, rgba(246, 204, 206, 0.95) 14% 16.5%, transparent 16.5% 30%); filter: drop-shadow(0 0 8px #dc5858); clip-path: inset(0 100% 0 0); animation: raid-claw 0.45s ease-out forwards; }
 @keyframes raid-claw { 40% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
 .raid-fx.is-quake { animation: raid-quake 0.42s linear; }
 @keyframes raid-quake { 12% { transform: translate(-7px, 5px); } 30% { transform: translate(7px, -5px); } 48% { transform: translate(-5px, -4px); } 66% { transform: translate(4px, 3px); } 84% { transform: translate(-2px, 1px); } }
 .raid-fx-pet.is-hurt { animation: raid-knock 0.46s ease-out; }
 @keyframes raid-knock { 25% { transform: translateY(12px) scale(0.9); } 60% { transform: translateY(-4px); } }
-.raid-fx-pet em { min-height: 12px; font-style: normal; font-size: 10px; font-weight: 900; color: #fde68a; text-shadow: 0 1px 2px #000; }
+.raid-fx-pet em { min-height: 12px; font-style: normal; font-size: 10px; font-weight: 900; color: #f5e7a7; text-shadow: 0 1px 2px #000; }
 .raid-fx-pet em.is-up { animation: raid-up 0.3s ease-out; }
 @keyframes raid-up { 40% { transform: scale(1.5); color: #fff; } }
 .raid-fx-pet.is-attack::after { content: ''; position: absolute; left: 50%; top: 1.6rem; width: 3.6rem; height: 3.6rem; margin: -1.8rem; border-radius: 50%; border: 3px solid var(--c); animation: raid-ring 0.32s ease-out forwards; pointer-events: none; }
 @keyframes raid-ring { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
-.raid-fx-phase { position: absolute; z-index: 5; left: 0.8rem; top: calc(0.8rem + env(safe-area-inset-top, 0px)); margin: 0; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 12px; font-weight: 900; background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.3); }
+.raid-fx-phase { position: absolute; z-index: 5; left: 0.8rem; top: calc(0.8rem + env(safe-area-inset-top, 0px)); margin: 0; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 12px; font-weight: 900; background: rgba(4, 5, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.3); }
 .raid-fx-phase:empty { display: none; }
-.raid-fx-phase.is-team { color: #bbf7d0; border-color: #4ade80; }
-.raid-fx-phase.is-boss { color: #fecaca; border-color: #ef4444; background: rgba(127, 29, 29, 0.8); }
+.raid-fx-phase.is-team { color: #c6f3d8; border-color: #70d898; }
+.raid-fx-phase.is-boss { color: #f6ccce; border-color: #dc5858; background: rgba(116, 41, 41, 0.8); }
 .raid-fx-feed { position: absolute; z-index: 5; right: 0.6rem; top: calc(7.6rem + env(safe-area-inset-top, 0px)); width: 9.2rem; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
-.raid-fx-feed-row { margin: 0; display: flex; justify-content: space-between; gap: 6px; padding: 2px 7px; border-radius: 6px; background: rgba(2, 6, 23, 0.72); font-size: 11px; animation: raid-feed 0.25s ease-out; }
+.raid-fx-feed-row { margin: 0; display: flex; justify-content: space-between; gap: 6px; padding: 2px 7px; border-radius: 6px; background: rgba(4, 5, 23, 0.72); font-size: 11px; animation: raid-feed 0.25s ease-out; }
 .raid-fx-feed-row:nth-child(n+2) { opacity: 0.65; }
-.raid-fx-feed-row b { font-weight: 800; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raid-fx-feed-row b { font-weight: 800; color: #e4e7f3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .raid-fx-feed-row i { font-style: normal; font-weight: 900; color: #fff; white-space: nowrap; }
-.raid-fx-feed-row.is-crit i { color: #fde047; }
-.raid-fx-feed-row.is-strong i { color: #86efac; }
-.raid-fx-feed-row.is-hurt i { color: #fca5a5; }
+.raid-fx-feed-row.is-crit i { color: #fadb63; }
+.raid-fx-feed-row.is-strong i { color: #9cebbc; }
+.raid-fx-feed-row.is-hurt i { color: #f1aaac; }
 @keyframes raid-feed { from { transform: translateX(20px); opacity: 0; } }
 
 /* 전투 화면: 참가자 체력을 화면 왼쪽 가장자리에 나열 */
 .raid-fx-hpside { position: absolute; z-index: 5; left: 4px; top: calc(7.6rem + env(safe-area-inset-top, 0px)); display: grid; grid-auto-flow: column; grid-template-rows: repeat(13, auto); gap: 2px 4px; pointer-events: none; }
-.raid-fx-hprow { margin: 0; width: 6.6rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 4px; padding: 1px 5px 2px; border-radius: 5px; background: rgba(2, 6, 23, 0.72); border-left: 3px solid #4ade80; font-size: 10px; line-height: 1.2; }
-.raid-fx-hprow b { font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.raid-fx-hprow em { font-style: normal; font-weight: 900; color: #bbf7d0; }
+.raid-fx-hprow { margin: 0; width: 6.6rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 4px; padding: 1px 5px 2px; border-radius: 5px; background: rgba(4, 5, 23, 0.72); border-left: 3px solid #70d898; font-size: 10px; line-height: 1.2; }
+.raid-fx-hprow b { font-weight: 800; color: #e4e7f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-fx-hprow em { font-style: normal; font-weight: 900; color: #c6f3d8; }
 .raid-fx-hprow span { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
-.raid-fx-hprow span i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 0.3s ease-out; }
-.raid-fx-hprow.is-me { border-left-color: #fbbf24; background: rgba(69, 26, 3, 0.8); }
-.raid-fx-hprow.is-low { border-left-color: #ef4444; }
-.raid-fx-hprow.is-low span i { background: linear-gradient(90deg, #dc2626, #f87171); }
-.raid-fx-hprow.is-low em { color: #fca5a5; }
-.raid-fx-hprow.is-out { opacity: 0.55; border-left-color: #64748b; }
-.raid-fx-hprow.is-out em { color: #94a3b8; }
+.raid-fx-hprow span i { display: block; height: 100%; background: linear-gradient(90deg, #55c07b, #9cebbc); transition: width 0.3s ease-out; }
+.raid-fx-hprow.is-me { border-left-color: #e3c266; background: rgba(63, 31, 9, 0.8); }
+.raid-fx-hprow.is-low { border-left-color: #dc5858; }
+.raid-fx-hprow.is-low span i { background: linear-gradient(90deg, #c94240, #e87c7d); }
+.raid-fx-hprow.is-low em { color: #f1aaac; }
+.raid-fx-hprow.is-out { opacity: 0.55; border-left-color: #687195; }
+.raid-fx-hprow.is-out em { color: #bbc3e3; }
 @media (orientation: landscape) and (max-height: 520px) {
     .raid-fx-hpside { grid-template-rows: repeat(7, auto); top: calc(3rem + env(safe-area-inset-top, 0px)); }
     .raid-fx-top { margin-top: calc(0.4rem + env(safe-area-inset-top, 0px)); }
@@ -214,12 +214,12 @@
 @media (min-width: 700px) { .raid-fx-hprow { width: 8.4rem; font-size: 12px; } .raid-fx-hprow span { height: 6px; } }
 
 /* 속성 상성표 */
-.raid-chart summary { font-size: 13px; font-weight: 900; color: #fde68a; cursor: pointer; }
+.raid-chart summary { font-size: 13px; font-weight: 900; color: #f5e7a7; cursor: pointer; }
 .raid-chart table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-size: 11px; }
-.raid-chart th, .raid-chart td { padding: 0.3rem 0.25rem; border-top: 1px solid rgba(148, 163, 184, 0.25); text-align: left; vertical-align: middle; }
-.raid-chart thead th { border-top: 0; font-size: 10px; color: #94a3b8; font-weight: 800; }
+.raid-chart th, .raid-chart td { padding: 0.3rem 0.25rem; border-top: 1px solid rgba(153, 160, 191, 0.25); text-align: left; vertical-align: middle; }
+.raid-chart thead th { border-top: 0; font-size: 10px; color: #bbc3e3; font-weight: 800; }
 .raid-chart td .pet-type, .raid-chart th .pet-type { margin: 1px 0; display: inline-block; }
-.raid-chart-none { font-style: normal; color: #64748b; }
+.raid-chart-none { font-style: normal; color: #abb2d1; }
 
 /* 기술별 연출: 1번은 빛구슬, 2번은 빛줄기, 3번은 굵은 빛줄기 + 큰 폭발 */
 .raid-fx-shot.is-s1 { width: 18px; height: 18px; }
@@ -228,70 +228,70 @@
 .raid-fx-beam.is-s2 { height: 12px; margin-top: -6px; box-shadow: 0 0 22px 4px var(--c); }
 @keyframes raid-beam { 0% { clip-path: inset(0 100% 0 0); opacity: 1; } 55% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
 /* 보스 단일 공격: 과녁 표시와 큰 충격 */
-.raid-fx-target { position: absolute; width: 64px; height: 64px; margin: -32px; border-radius: 50%; border: 4px solid #ef4444; box-shadow: 0 0 14px #ef4444, inset 0 0 10px #ef4444; animation: raid-target 0.9s ease-in forwards; pointer-events: none; }
-.raid-fx-target::before, .raid-fx-target::after { content: ''; position: absolute; left: 50%; top: 50%; background: #ef4444; }
+.raid-fx-target { position: absolute; width: 64px; height: 64px; margin: -32px; border-radius: 50%; border: 4px solid #dc5858; box-shadow: 0 0 14px #dc5858, inset 0 0 10px #dc5858; animation: raid-target 0.9s ease-in forwards; pointer-events: none; }
+.raid-fx-target::before, .raid-fx-target::after { content: ''; position: absolute; left: 50%; top: 50%; background: #dc5858; }
 .raid-fx-target::before { width: 80px; height: 3px; margin: -1.5px -40px; }
 .raid-fx-target::after { width: 3px; height: 80px; margin: -40px -1.5px; }
 @keyframes raid-target { 0% { transform: scale(2.4) rotate(90deg); opacity: 0; } 45% { transform: scale(1) rotate(0); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
-.raid-fx-smash { position: absolute; width: 150px; height: 150px; margin: -75px; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, #fca5a5 30%, rgba(239, 68, 68, 0.75) 48%, transparent 70%); animation: raid-burst 0.45s ease-out forwards; pointer-events: none; }
-.raid-fx-red.is-single { background: radial-gradient(ellipse at 50% 80%, transparent 30%, rgba(220, 38, 38, 0.55) 100%); box-shadow: inset 0 0 60px 14px #dc2626; }
+.raid-fx-smash { position: absolute; width: 150px; height: 150px; margin: -75px; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, #f1aaac 30%, rgba(220, 88, 88, 0.75) 48%, transparent 70%); animation: raid-burst 0.45s ease-out forwards; pointer-events: none; }
+.raid-fx-red.is-single { background: radial-gradient(ellipse at 50% 80%, transparent 30%, rgba(201, 66, 64, 0.55) 100%); box-shadow: inset 0 0 60px 14px #c94240; }
 .raid-fx-num.is-big b { font-size: 34px; }
 
 /* 준비 표시·데려갈 펫 고르기 */
 .raid-ready { font-style: normal; font-size: 13px; flex: 0 0 auto; }
-.raid-member:has(.raid-ready.is-on) { border-color: #4ade80; }
+.raid-member:has(.raid-ready.is-on) { border-color: #70d898; }
 .raid-petpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.35rem; }
-.raid-petpick-item { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0.35rem 0.2rem; border-radius: 0.7rem; border: 2px solid rgba(148, 163, 184, 0.3); background: rgba(15, 23, 42, 0.7); color: #e2e8f0; cursor: pointer; min-height: 44px; }
+.raid-petpick-item { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0.35rem 0.2rem; border-radius: 0.7rem; border: 2px solid rgba(153, 160, 191, 0.3); background: rgba(17, 21, 47, 0.7); color: #e4e7f3; cursor: pointer; min-height: 44px; }
 .raid-petpick-item .raid-member-art { flex: 0 0 auto; width: 2.6rem; height: 2.6rem; }
 .raid-petpick-item b { font-size: 12px; font-weight: 900; }
-.raid-petpick-item i { font-style: normal; font-size: 10px; color: #94a3b8; }
-.raid-petpick-item.is-on { border-color: #fbbf24; background: rgba(120, 53, 15, 0.5); }
+.raid-petpick-item i { font-style: normal; font-size: 10px; color: #bbc3e3; }
+.raid-petpick-item.is-on { border-color: #e3c266; background: rgba(111, 61, 27, 0.5); }
 
 /* ---------- 아래 미터기: 체력은 막대, 입힌·막은 데미지는 숫자 ---------- */
 .raid-fx-meter { position: relative; z-index: 4; order: 6; width: min(98vw, 64rem); display: grid; grid-template-columns: repeat(auto-fill, minmax(10.6rem, 1fr)); gap: 3px 6px;
-    padding: 0.35rem 0.45rem calc(0.45rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgba(2, 6, 23, 0.2), rgba(2, 6, 23, 0.85) 30%); pointer-events: none; }
+    padding: 0.35rem 0.45rem calc(0.45rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgba(4, 5, 23, 0.2), rgba(4, 5, 23, 0.85) 30%); pointer-events: none; }
 .raid-fx-mrow { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "n d b" "h h h"; align-items: center; column-gap: 6px; row-gap: 2px;
-    padding: 3px 7px 4px; border-radius: 7px; background: rgba(15, 23, 42, 0.85); border-left: 3px solid #4ade80; font-size: 11px; }
-.raid-fx-mrow b { grid-area: n; font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    padding: 3px 7px 4px; border-radius: 7px; background: rgba(17, 21, 47, 0.85); border-left: 3px solid #70d898; font-size: 11px; }
+.raid-fx-mrow b { grid-area: n; font-weight: 800; color: #e4e7f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .raid-fx-mrow small { font-size: 11px; font-weight: 900; white-space: nowrap; }
 .raid-fx-mrow small u { text-decoration: none; display: inline-block; margin-left: 1px; }
 .raid-fx-mrow small u.is-up { animation: raid-up 0.3s ease-out; }
-.raid-fx-mrow small:nth-of-type(1) { grid-area: d; color: #fde68a; }
-.raid-fx-mrow small:nth-of-type(2) { grid-area: b; color: #93c5fd; }
+.raid-fx-mrow small:nth-of-type(1) { grid-area: d; color: #f5e7a7; }
+.raid-fx-mrow small:nth-of-type(2) { grid-area: b; color: #9ec5ec; }
 .raid-fx-mbar { grid-area: h; position: relative; height: 13px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-.raid-fx-mbar i { position: absolute; inset: 0 auto 0 0; display: block; background: linear-gradient(90deg, #16a34a, #4ade80); transition: width 0.3s ease-out; }
+.raid-fx-mbar i { position: absolute; inset: 0 auto 0 0; display: block; background: linear-gradient(90deg, #26864b, #70d898); transition: width 0.3s ease-out; }
 .raid-fx-mbar em { position: relative; display: block; text-align: center; font-style: normal; font-size: 10px; font-weight: 900; line-height: 13px; color: #fff; text-shadow: 0 1px 2px #000; }
-.raid-fx-mrow.is-me { border-left-color: #fbbf24; background: rgba(69, 26, 3, 0.88); }
-.raid-fx-mrow.is-low { border-left-color: #ef4444; }
-.raid-fx-mrow.is-low .raid-fx-mbar i { background: linear-gradient(90deg, #dc2626, #f87171); }
-.raid-fx-mrow.is-out { opacity: 0.55; border-left-color: #64748b; }
+.raid-fx-mrow.is-me { border-left-color: #e3c266; background: rgba(63, 31, 9, 0.88); }
+.raid-fx-mrow.is-low { border-left-color: #dc5858; }
+.raid-fx-mrow.is-low .raid-fx-mbar i { background: linear-gradient(90deg, #c94240, #e87c7d); }
+.raid-fx-mrow.is-out { opacity: 0.55; border-left-color: #687195; }
 .raid-fx-boss { order: 2; }
 .raid-fx-top { order: 1; }
 /* 막기 기술 */
 .raid-fx-pet.is-guard { animation: raid-guard 0.5s ease-out; }
-@keyframes raid-guard { 0% { filter: drop-shadow(0 0 0 #93c5fd); } 30% { filter: drop-shadow(0 0 14px #60a5fa) brightness(1.4); transform: scale(1.08); } 100% { filter: none; transform: none; } }
-.raid-fx-num.is-guard, .raid-fx-num.is-guard b { color: #93c5fd; }
-.raid-fx-feed-row.is-guard i { color: #93c5fd; }
+@keyframes raid-guard { 0% { filter: drop-shadow(0 0 0 #9ec5ec); } 30% { filter: drop-shadow(0 0 14px #71a7e1) brightness(1.4); transform: scale(1.08); } 100% { filter: none; transform: none; } }
+.raid-fx-num.is-guard, .raid-fx-num.is-guard b { color: #9ec5ec; }
+.raid-fx-feed-row.is-guard i { color: #9ec5ec; }
 /* 회복 기술(Lv.40) */
-.raid-fx-num.is-heal b { color: #4ade80; text-shadow: 0 2px 0 #064e3b, 0 0 12px rgba(74, 222, 128, 0.7); }
+.raid-fx-num.is-heal b { color: #70d898; text-shadow: 0 2px 0 #194c3c, 0 0 12px rgba(112, 216, 152, 0.7); }
 .raid-fx-pet.is-heal { animation: raid-heal 0.6s ease-out; }
-@keyframes raid-heal { 0% { filter: brightness(1); } 40% { filter: brightness(1.6) drop-shadow(0 0 12px #4ade80); } 100% { filter: brightness(1); } }
-.raid-fx-feed-row.is-heal i { color: #4ade80; }
+@keyframes raid-heal { 0% { filter: brightness(1); } 40% { filter: brightness(1.6) drop-shadow(0 0 12px #70d898); } 100% { filter: brightness(1); } }
+.raid-fx-feed-row.is-heal i { color: #70d898; }
 @media (prefers-reduced-motion: reduce) { .raid-fx-pet.is-heal { animation: none; } }
 /* 역할(규칙 판 6): 서포트 응원·가드, 탱커 대신 맞기 */
 .raid-fx-role { font-style: normal; margin-right: 1px; }
 .raid-fx-pet.is-buff { animation: raid-buff 0.6s ease-out; }
-@keyframes raid-buff { 0% { transform: none; } 35% { transform: translateY(-8px) scale(1.12); filter: drop-shadow(0 0 14px #5eead4) brightness(1.4); } 100% { transform: none; filter: none; } }
+@keyframes raid-buff { 0% { transform: none; } 35% { transform: translateY(-8px) scale(1.12); filter: drop-shadow(0 0 14px #73e7d4) brightness(1.4); } 100% { transform: none; filter: none; } }
 .raid-fx-pet.is-buffed { animation: raid-buffed 0.65s ease-out; }
-@keyframes raid-buffed { 0% { filter: none; } 40% { filter: drop-shadow(0 0 10px #f97316) brightness(1.25); } 100% { filter: none; } }
+@keyframes raid-buffed { 0% { filter: none; } 40% { filter: drop-shadow(0 0 10px #e18248) brightness(1.25); } 100% { filter: none; } }
 .raid-fx-pet.is-shielded { animation: raid-shielded 0.65s ease-out; }
-@keyframes raid-shielded { 0% { filter: none; } 40% { filter: drop-shadow(0 0 10px #facc15) brightness(1.2); } 100% { filter: none; } }
+@keyframes raid-shielded { 0% { filter: none; } 40% { filter: drop-shadow(0 0 10px #f5c848) brightness(1.2); } 100% { filter: none; } }
 .raid-fx-pet.is-taunt { animation: raid-taunt 0.7s ease-out; }
-@keyframes raid-taunt { 0% { transform: none; } 30% { transform: scale(1.18); filter: drop-shadow(0 0 16px #94a3b8) brightness(1.3); } 100% { transform: none; filter: none; } }
+@keyframes raid-taunt { 0% { transform: none; } 30% { transform: scale(1.18); filter: drop-shadow(0 0 16px #99a0bf) brightness(1.3); } 100% { transform: none; filter: none; } }
 .raid-fx-pet.is-covered { animation: raid-covered 0.7s ease-out; }
 @keyframes raid-covered { 0% { opacity: 1; } 40% { opacity: 0.55; } 100% { opacity: 1; } }
-.raid-fx-feed-row.is-buff i { color: #5eead4; }
-.raid-fx-phase.is-buff { color: #5eead4; }
+.raid-fx-feed-row.is-buff i { color: #73e7d4; }
+.raid-fx-phase.is-buff { color: #73e7d4; }
 @media (prefers-reduced-motion: reduce) { .raid-fx-pet.is-buff, .raid-fx-pet.is-buffed, .raid-fx-pet.is-shielded, .raid-fx-pet.is-taunt, .raid-fx-pet.is-covered { animation: none; } }
 @media (orientation: landscape) and (max-height: 520px) {
     .raid-fx-meter { grid-template-columns: repeat(auto-fill, minmax(9.4rem, 1fr)); }
@@ -299,25 +299,25 @@
 }
 
 /* 방 안 초읽기(혼자 있는 방 닫기 · 준비 안 한 친구 내보내기) */
-.raid-clock { margin: 0.35rem 0; padding: 0.4rem 0.6rem; border-radius: 0.6rem; font-size: 13px; font-weight: 800; color: #fde68a; background: rgba(120, 53, 15, 0.45); text-align: center; }
-.raid-clock.is-warn { color: #fff; background: #dc2626; animation: raid-clock-warn 0.6s ease-in-out infinite alternate; }
-@keyframes raid-clock-warn { to { background: #f97316; } }
+.raid-clock { margin: 0.35rem 0; padding: 0.4rem 0.6rem; border-radius: 0.6rem; font-size: 13px; font-weight: 800; color: #f5e7a7; background: rgba(111, 61, 27, 0.45); text-align: center; }
+.raid-clock.is-warn { color: #fff; background: #c94240; animation: raid-clock-warn 0.6s ease-in-out infinite alternate; }
+@keyframes raid-clock-warn { to { background: #e18248; } }
 .raid-member.is-extra { border-style: dashed; opacity: 0.95; }
 
 /* OX 퀴즈(전투 중) */
-.raid-fx-quiz { position: absolute; z-index: 8; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 560px); padding: 1rem 1rem 0.9rem; border-radius: 1.2rem; background: rgba(15, 23, 42, 0.96); border: 3px solid #fde047; box-shadow: 0 0 0 100vmax rgba(2, 6, 23, 0.55), 0 12px 40px rgba(0, 0, 0, 0.6); color: #fff; text-align: center; animation: raid-quiz-in 0.3s cubic-bezier(.2, 1.5, .4, 1); }
+.raid-fx-quiz { position: absolute; z-index: 8; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 560px); padding: 1rem 1rem 0.9rem; border-radius: 1.2rem; background: rgba(17, 21, 47, 0.96); border: 3px solid #fadb63; box-shadow: 0 0 0 100vmax rgba(4, 5, 23, 0.55), 0 12px 40px rgba(0, 0, 0, 0.6); color: #fff; text-align: center; animation: raid-quiz-in 0.3s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes raid-quiz-in { from { transform: translate(-50%, -50%) scale(0.7); opacity: 0; } }
-.raid-fx-quiz-tag { margin: 0 0 0.5rem; font-size: 13px; font-weight: 900; color: #fde047; }
+.raid-fx-quiz-tag { margin: 0 0 0.5rem; font-size: 13px; font-weight: 900; color: #fadb63; }
 .raid-fx-quiz-q { margin: 0 0 0.8rem; font-size: clamp(18px, 3.2vw, 26px); font-weight: 900; line-height: 1.4; word-break: keep-all; }
 .raid-fx-quiz-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-.raid-fx-quiz-btns button { min-height: 84px; border-radius: 1rem; border: 4px solid transparent; font-size: 44px; line-height: 1; cursor: pointer; background: #1d4ed8; }
-.raid-fx-quiz-btns button.is-x { background: #b91c1c; }
+.raid-fx-quiz-btns button { min-height: 84px; border-radius: 1rem; border: 4px solid transparent; font-size: 44px; line-height: 1; cursor: pointer; background: #2657b4; }
+.raid-fx-quiz-btns button.is-x { background: #a93533; }
 .raid-fx-quiz-btns button.is-on { border-color: #fff; transform: scale(1.04); }
 .raid-fx-quiz-btns button:disabled { cursor: default; }
 .raid-fx-quiz-btns button:disabled:not(.is-on) { opacity: 0.35; }
-.raid-fx-quiz-time { display: block; height: 8px; margin: 0.7rem 0 0.4rem; border-radius: 4px; background: rgba(148, 163, 184, 0.3); overflow: hidden; }
-.raid-fx-quiz-time i { display: block; height: 100%; width: 100%; background: #fde047; transition: width 0.25s linear; }
-.raid-fx-quiz-state { margin: 0; font-size: 13px; font-weight: 800; color: #cbd5e1; min-height: 1.3em; }
+.raid-fx-quiz-time { display: block; height: 8px; margin: 0.7rem 0 0.4rem; border-radius: 4px; background: rgba(153, 160, 191, 0.3); overflow: hidden; }
+.raid-fx-quiz-time i { display: block; height: 100%; width: 100%; background: #fadb63; transition: width 0.25s linear; }
+.raid-fx-quiz-state { margin: 0; font-size: 13px; font-weight: 800; color: #ced3e6; min-height: 1.3em; }
 /* 합동 필살기: 보스 자리에서 터지는 큰 빛 */
-.raid-fx-ult { position: absolute; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fde047 35%, rgba(249, 115, 22, 0.7) 60%, transparent 72%); animation: raid-ult 0.9s ease-out forwards; pointer-events: none; }
+.raid-fx-ult { position: absolute; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fadb63 35%, rgba(225, 130, 72, 0.7) 60%, transparent 72%); animation: raid-ult 0.9s ease-out forwards; pointer-events: none; }
 @keyframes raid-ult { 0% { transform: scale(0.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(16); opacity: 0; } }

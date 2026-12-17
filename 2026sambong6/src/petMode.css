@@ -3,24 +3,24 @@
 .pet-body { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.65rem; }
 
 /* 타입 색(밝은색 --t1, 진한색 --t2, 아주 진한색 --t3, 하늘 --sky) */
-#challengePane-pet { --t1: #facc15; --t2: #b45309; --t3: #422006; --sky: #fde68a; }
-#challengePane-pet .type-fire { --t1: #fb923c; --t2: #ea580c; --t3: #7c2d12; --sky: #fed7aa; }
-#challengePane-pet .type-water { --t1: #60a5fa; --t2: #2563eb; --t3: #1e3a8a; --sky: #dbeafe; }
-#challengePane-pet .type-grass { --t1: #4ade80; --t2: #16a34a; --t3: #14532d; --sky: #dcfce7; }
-#challengePane-pet .type-electric { --t1: #facc15; --t2: #ca8a04; --t3: #713f12; --sky: #fef9c3; }
-#challengePane-pet .type-ice { --t1: #67e8f9; --t2: #0891b2; --t3: #164e63; --sky: #ecfeff; }
-#challengePane-pet .type-rock { --t1: #d6c7a1; --t2: #a16207; --t3: #44403c; --sky: #f5f5f4; }
-#challengePane-pet .type-fight { --t1: #fca5a5; --t2: #dc2626; --t3: #7f1d1d; --sky: #fff1f2; }
-#challengePane-pet .type-star { --t1: #a78bfa; --t2: #7c3aed; --t3: #2e1065; --sky: #ede9fe; }
-#challengePane-pet .type-heal { --t1: #f9a8d4; --t2: #db2777; --t3: #831843; --sky: #fdf2f8; }
-#challengePane-pet .type-steel { --t1: #cbd5e1; --t2: #475569; --t3: #1e293b; --sky: #f1f5f9; }
-#challengePane-pet .type-wind { --t1: #5eead4; --t2: #0d9488; --t3: #134e4a; --sky: #f0fdfa; }
+#challengePane-pet { --t1: #f5c848; --t2: #a65e26; --t3: #40210f; --sky: #f5e7a7; }
+#challengePane-pet .type-fire { --t1: #e69b5f; --t2: #bd5826; --t3: #6f3621; --sky: #f4d9b7; }
+#challengePane-pet .type-water { --t1: #71a7e1; --t2: #336bc7; --t3: #233f75; --sky: #dee9f7; }
+#challengePane-pet .type-grass { --t1: #70d898; --t2: #26864b; --t3: #255036; --sky: #e2faec; }
+#challengePane-pet .type-electric { --t1: #f5c848; --t2: #c68b36; --t3: #6d4121; --sky: #fff8ca; }
+#challengePane-pet .type-ice { --t1: #85e4f4; --t2: #2c7f9b; --t3: #264c5e; --sky: #effdfe; }
+#challengePane-pet .type-rock { --t1: #d6c7a1; --t2: #9d6429; --t3: #44403c; --sky: #f5f5f4; }
+#challengePane-pet .type-fight { --t1: #f1aaac; --t2: #c94240; --t3: #742929; --sky: #fcf2f2; }
+#challengePane-pet .type-star { --t1: #a292db; --t2: #7153bf; --t3: #291c4f; --sky: #eceaf7; }
+#challengePane-pet .type-heal { --t1: #e8b0ce; --t2: #be4e76; --t3: #712e44; --sky: #faf3f7; }
+#challengePane-pet .type-steel { --t1: #ced3e6; --t2: #495177; --t3: #202645; --sky: #f2f4fc; }
+#challengePane-pet .type-wind { --t1: #73e7d4; --t2: #1a8379; --t3: #1e4e4a; --sky: #f1fdfa; }
 /* 역할 표시(힐러·탱커·서포트) */
 .pet-chip.pet-role { font-weight: 900; }
-.pet-chip.pet-role.is-healer { background: #fce7f3; color: #9d174d; }
-.pet-chip.pet-role.is-tank { background: #e2e8f0; color: #1e293b; }
-.pet-chip.pet-role.is-support { background: #ccfbf1; color: #115e59; }
-.pet-skill.is-role.is-on { box-shadow: inset 0 0 0 2px #facc15; }
+.pet-chip.pet-role.is-healer { background: #f7e8f1; color: #88354e; }
+.pet-chip.pet-role.is-tank { background: #e4e7f3; color: #202645; }
+.pet-chip.pet-role.is-support { background: #d0faf1; color: #215d58; }
+.pet-skill.is-role.is-on { box-shadow: inset 0 0 0 2px #f5c848; }
 
 /* 탭 */
 .pet-tabs { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
@@ -28,26 +28,26 @@
     min-height: 40px;
     padding: 0 0.85rem;
     border-radius: 999px;
-    border: 2px solid #334155;
-    background: #1e293b;
-    color: #cbd5e1;
+    border: 2px solid #363d61;
+    background: #202645;
+    color: #ced3e6;
     font-size: 13px;
     font-weight: 900;
     box-shadow: 0 2px 0 #0b1220;
 }
-.pet-tab.is-on { background: linear-gradient(180deg, #ef4444, #b91c1c); border-color: #fecaca; color: #fff; box-shadow: 0 2px 0 #7f1d1d; }
+.pet-tab.is-on { background: linear-gradient(180deg, #dc5858, #a93533); border-color: #f6ccce; color: #fff; box-shadow: 0 2px 0 #742929; }
 .pet-wallet {
     margin-left: auto;
     padding: 0.2rem 0.6rem;
     border-radius: 999px;
-    background: #0f172a;
-    border: 1px solid #334155;
+    background: #11152f;
+    border: 1px solid #363d61;
     font-size: 12px;
     font-weight: 800;
-    color: #94a3b8;
+    color: #bbc3e3;
     white-space: nowrap;
 }
-.pet-wallet b { color: #fde68a; font-size: 14px; }
+.pet-wallet b { color: #f5e7a7; font-size: 14px; }
 
 /* 카드: 위쪽 띠가 타입 색이에요 */
 .pet-card {
@@ -59,11 +59,11 @@
     border-radius: 1.3rem;
     border: 3px solid var(--t2);
     background:
-        linear-gradient(180deg, color-mix(in srgb, var(--t1) 28%, #0f172a) 0, #111827 9rem),
+        linear-gradient(180deg, color-mix(in srgb, var(--t1) 28%, #11152f) 0, #111827 9rem),
         #111827;
     box-shadow: 0 0 0 2px #0b1220, 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
-.pet-card.is-egg-card { --t1: #fde68a; --t2: #d97706; --t3: #78350f; --sky: #fffbeb; }
+.pet-card.is-egg-card { --t1: #f5e7a7; --t2: #c98235; --t3: #6f3d1b; --sky: #fdfbef; }
 
 /* 무대: 하늘 + 빛줄기 + 둥근 발판 */
 .pet-stage {
@@ -84,11 +84,11 @@
     background:
         radial-gradient(2px 2px at 18% 22%, #fff 50%, transparent 51%),
         radial-gradient(2px 2px at 72% 14%, #fff 50%, transparent 51%),
-        radial-gradient(1.5px 1.5px at 40% 34%, #fde68a 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 40% 34%, #f5e7a7 50%, transparent 51%),
         radial-gradient(1.5px 1.5px at 86% 40%, #fff 50%, transparent 51%),
-        radial-gradient(2px 2px at 10% 52%, #c4b5fd 50%, transparent 51%),
-        radial-gradient(120% 80% at 50% 10%, rgba(196, 181, 253, 0.55) 0, rgba(196, 181, 253, 0) 60%),
-        linear-gradient(180deg, #1e1b4b 0%, #4c1d95 70%, #2e1065 100%);
+        radial-gradient(2px 2px at 10% 52%, #c2b8e8 50%, transparent 51%),
+        radial-gradient(120% 80% at 50% 10%, rgba(194, 184, 232, 0.55) 0, rgba(194, 184, 232, 0) 60%),
+        linear-gradient(180deg, #1e1e3f 0%, #442f77 70%, #291c4f 100%);
 }
 .pet-stage.is-egg { padding: 0; cursor: pointer; }
 .pet-stage.is-away { filter: grayscale(0.75); display: grid; place-items: center; }
@@ -160,8 +160,8 @@
     animation: pet-float 2.4s ease-in-out infinite;
     pointer-events: none;
 }
-.pet-bubble.is-good { color: #db2777; }
-.pet-bubble.is-bad { background: #dbeafe; }
+.pet-bubble.is-good { color: #be4e76; }
+.pet-bubble.is-bad { background: #dee9f7; }
 
 /* 진화·부화 연출 */
 .pet-stage.is-evolve::after, .pet-stage.is-hatch::after {
@@ -193,7 +193,7 @@
     max-width: 92%;
     padding: 0.3rem 0.8rem;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.9);
+    background: rgba(17, 21, 47, 0.9);
     border: 2px solid rgba(255, 255, 255, 0.7);
     color: #fff;
     font-size: 13px;
@@ -205,15 +205,15 @@
     z-index: 2;
     animation: pet-fx-in 0.3s ease-out;
 }
-.pet-fx.is-good { background: #facc15; color: #422006; border-color: #fff; }
-.pet-fx.is-bad { background: #7f1d1d; color: #fecaca; }
+.pet-fx.is-good { background: #f5c848; color: #40210f; border-color: #fff; }
+.pet-fx.is-bad { background: #742929; color: #f6ccce; }
 @keyframes pet-fx-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* 이름표 */
 .pet-name-row { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
 /* Black Han Sans는 굵기가 하나(400)뿐이라 가짜 굵게(합성)를 막아요. */
 .pet-title { font-size: 1.3rem; font-weight: 400; font-synthesis: none; color: #fff; text-align: center; letter-spacing: -0.01em; }
-.pet-mini { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #475569; background: #1e293b; font-size: 14px; }
+.pet-mini { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #495177; background: #202645; font-size: 14px; }
 .pet-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
 .pet-chip {
     padding: 0.18rem 0.55rem;
@@ -225,9 +225,9 @@
     font-weight: 800;
     white-space: nowrap;
 }
-.pet-chip.is-lv { background: #2563eb; border-color: #93c5fd; color: #fff; }
-.pet-chip.is-enh { background: #f59e0b; border-color: #fde68a; color: #422006; }
-.pet-chip.is-shiny { background: #fef08a; border-color: #fff; color: #713f12; vertical-align: middle; }
+.pet-chip.is-lv { background: #336bc7; border-color: #9ec5ec; color: #fff; }
+.pet-chip.is-enh { background: #dba552; border-color: #f5e7a7; color: #40210f; }
+.pet-chip.is-shiny { background: #ffee99; border-color: #fff; color: #6d4121; vertical-align: middle; }
 /* 타입 배지 */
 .pet-type {
     display: inline-flex;
@@ -244,20 +244,20 @@
     text-shadow: 0 1px 0 var(--t3);
     box-shadow: 0 1px 0 var(--t3);
 }
-.pet-lead, .pet-mood { font-size: 13px; font-weight: 700; line-height: 1.5; color: #cbd5e1; text-align: center; word-break: keep-all; }
-.pet-lead.is-warn, .pet-mood.is-warn { color: #fca5a5; }
-.pet-note.is-warn { color: #fca5a5; }
-.pet-note { font-size: 11px; font-weight: 700; color: #94a3b8; text-align: center; word-break: keep-all; }
-.pet-sub { font-size: 12px; font-weight: 900; color: #fde68a; margin-top: 0.2rem; }
-.pet-sub em { font-style: normal; color: #94a3b8; font-weight: 700; }
+.pet-lead, .pet-mood { font-size: 13px; font-weight: 700; line-height: 1.5; color: #ced3e6; text-align: center; word-break: keep-all; }
+.pet-lead.is-warn, .pet-mood.is-warn { color: #f1aaac; }
+.pet-note.is-warn { color: #f1aaac; }
+.pet-note { font-size: 11px; font-weight: 700; color: #bbc3e3; text-align: center; word-break: keep-all; }
+.pet-sub { font-size: 12px; font-weight: 900; color: #f5e7a7; margin-top: 0.2rem; }
+.pet-sub em { font-style: normal; color: #bbc3e3; font-weight: 700; }
 
 /* 막대(체력바 느낌) */
 .pet-bar { display: grid; grid-template-columns: 3.4rem 1fr auto; align-items: center; gap: 0.5rem; font-size: 11px; font-weight: 900; color: #e5e7eb; }
 .pet-bar-label { padding: 0.05rem 0.35rem; border-radius: 6px; background: #374151; text-align: center; }
 .pet-bar-track { height: 12px; border-radius: 999px; background: #0b1220; border: 2px solid #4b5563; overflow: hidden; }
-.pet-bar-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(180deg, #7dd3fc, #2563eb); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); transition: width 0.4s ease; }
-.pet-bar.is-full .pet-bar-track i { background: linear-gradient(180deg, #86efac, #16a34a); }
-.pet-bar.is-low .pet-bar-track i { background: linear-gradient(180deg, #fca5a5, #dc2626); }
+.pet-bar-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(180deg, #90cffb, #336bc7); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); transition: width 0.4s ease; }
+.pet-bar.is-full .pet-bar-track i { background: linear-gradient(180deg, #9cebbc, #26864b); }
+.pet-bar.is-low .pet-bar-track i { background: linear-gradient(180deg, #f1aaac, #c94240); }
 .pet-bar-num { font-variant-numeric: tabular-nums; min-width: 4.2rem; text-align: right; }
 
 /* 버튼 */
@@ -279,21 +279,21 @@
     box-shadow: 0 3px 0 #0b1220;
 }
 .pet-btn b { font-weight: 900; }
-.pet-btn i { font-style: normal; font-size: 10.5px; font-weight: 700; color: #cbd5e1; word-break: keep-all; }
+.pet-btn i { font-style: normal; font-size: 10.5px; font-weight: 700; color: #ced3e6; word-break: keep-all; }
 .pet-btn:not(:disabled):active { transform: translateY(2px); box-shadow: 0 1px 0 #0b1220; }
 .pet-btn:disabled { opacity: 0.45; }
-.pet-btn.is-main { background: linear-gradient(180deg, #facc15, #d97706); border-color: #fef3c7; color: #422006; font-size: 15px; box-shadow: 0 3px 0 #78350f; }
-.pet-btn.is-main i, .pet-btn.is-main b { color: #422006; }
-.pet-btn.is-evolve { background: linear-gradient(90deg, #f472b6, #a78bfa, #38bdf8); border-color: #fff; font-size: 15px; animation: pet-pulse 1.2s ease-in-out infinite; }
-.pet-btn.is-food { background: linear-gradient(180deg, #166534, #14532d); border-color: #4ade80; box-shadow: 0 3px 0 #052e16; }
-@keyframes pet-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 114, 182, 0.6); } 50% { box-shadow: 0 0 0 8px rgba(244, 114, 182, 0); } }
+.pet-btn.is-main { background: linear-gradient(180deg, #f5c848, #c98235); border-color: #faf3d4; color: #40210f; font-size: 15px; box-shadow: 0 3px 0 #6f3d1b; }
+.pet-btn.is-main i, .pet-btn.is-main b { color: #40210f; }
+.pet-btn.is-evolve { background: linear-gradient(90deg, #db84ae, #a292db, #61b8f5); border-color: #fff; font-size: 15px; animation: pet-pulse 1.2s ease-in-out infinite; }
+.pet-btn.is-food { background: linear-gradient(180deg, #2c6341, #255036); border-color: #70d898; box-shadow: 0 3px 0 #102d1c; }
+@keyframes pet-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(219, 132, 174, 0.6); } 50% { box-shadow: 0 0 0 8px rgba(219, 132, 174, 0); } }
 .pet-foods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 .pet-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 @media (max-width: 420px) {
     .pet-actions { grid-template-columns: 1fr; }
     .pet-btn.is-food i { font-size: 9.5px; }
 }
-.pet-link { align-self: center; padding: 0.4rem 0.8rem; font-size: 11px; font-weight: 700; color: #64748b; text-decoration: underline; background: none; border: 0; }
+.pet-link { align-self: center; padding: 0.4rem 0.8rem; font-size: 11px; font-weight: 700; color: #abb2d1; text-decoration: underline; background: none; border: 0; }
 
 /* 알 가게의 일곱 종 */
 .pet-lineup { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.35rem; }
@@ -307,7 +307,7 @@
     padding: 3px;
     box-shadow: 0 2px 0 var(--t3);
 }
-.pet-lineup-item.is-rare { border-color: #facc15; box-shadow: 0 0 10px rgba(250, 204, 21, 0.7); }
+.pet-lineup-item.is-rare { border-color: #f5c848; box-shadow: 0 0 10px rgba(245, 200, 72, 0.7); }
 .pet-lineup-item i { position: absolute; right: -2px; bottom: -2px; font-style: normal; font-size: 12px; background: #111827; border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid #374151; }
 
 /* 반 펫 랭킹 */
@@ -323,9 +323,9 @@
     background: linear-gradient(90deg, color-mix(in srgb, var(--t1) 30%, #111827) 0, #111827 60%);
     box-shadow: 0 2px 0 #0b1220;
 }
-.pet-rank-row.is-me { border-color: #facc15; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35), 0 2px 0 #0b1220; }
+.pet-rank-row.is-me { border-color: #f5c848; box-shadow: 0 0 0 2px rgba(245, 200, 72, 0.35), 0 2px 0 #0b1220; }
 .pet-rank-row.is-away { opacity: 0.6; }
-.pet-rank-no { font-size: 15px; font-weight: 900; color: #fde68a; text-align: center; }
+.pet-rank-no { font-size: 15px; font-weight: 900; color: #f5e7a7; text-align: center; }
 .pet-rank-art {
     width: 60px;
     height: 60px;
@@ -340,11 +340,11 @@
 .pet-away-mini { font-size: 1.4rem; }
 .pet-rank-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pet-rank-text b { font-size: 14px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pet-rank-text b em { font-style: normal; color: #fbbf24; }
-.pet-rank-text i { font-style: normal; font-size: 11px; font-weight: 700; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pet-rank-text b em { font-style: normal; color: #e3c266; }
+.pet-rank-text i { font-style: normal; font-size: 11px; font-weight: 700; color: #ced3e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pet-rank-text .pet-type { align-self: flex-start; font-size: 10px; padding: 0.05rem 0.45rem; }
-.pet-rank-power { display: flex; flex-direction: column; align-items: flex-end; font-size: 16px; font-weight: 900; color: #7dd3fc; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.pet-rank-power small { font-size: 9px; font-weight: 800; color: #94a3b8; }
+.pet-rank-power { display: flex; flex-direction: column; align-items: flex-end; font-size: 16px; font-weight: 900; color: #90cffb; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.pet-rank-power small { font-size: 9px; font-weight: 800; color: #bbc3e3; }
 
 /* 도감 */
 .pet-dex-head {
@@ -355,16 +355,16 @@
     gap: 0.5rem;
     padding: 0.6rem 0.9rem 0.9rem;
     border-radius: 1rem;
-    background: linear-gradient(180deg, #ef4444, #b91c1c);
-    border: 3px solid #fecaca;
+    background: linear-gradient(180deg, #dc5858, #a93533);
+    border: 3px solid #f6ccce;
     color: #fff;
     overflow: hidden;
-    box-shadow: 0 3px 0 #7f1d1d;
+    box-shadow: 0 3px 0 #742929;
 }
 .pet-dex-head b { font-size: 15px; font-weight: 900; }
 .pet-dex-head span { font-size: 12px; font-weight: 800; }
-.pet-dex-head em { font-style: normal; font-size: 16px; color: #fef08a; }
-.pet-dex-head i { position: absolute; left: 0.9rem; right: 0.9rem; bottom: 0.35rem; height: 5px; border-radius: 999px; background: linear-gradient(90deg, #fef08a var(--p), rgba(0, 0, 0, 0.3) var(--p)); }
+.pet-dex-head em { font-style: normal; font-size: 16px; color: #ffee99; }
+.pet-dex-head i { position: absolute; left: 0.9rem; right: 0.9rem; bottom: 0.35rem; height: 5px; border-radius: 999px; background: linear-gradient(90deg, #ffee99 var(--p), rgba(0, 0, 0, 0.3) var(--p)); }
 .pet-dex { display: grid; grid-template-columns: 1fr; gap: 0.45rem; }
 @media (min-width: 900px) {
     .pet-body.is-tab-dex, .pet-body.is-tab-class { max-width: 920px; }
@@ -384,9 +384,9 @@
 .pet-dex-type { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
 .pet-dex-type b { font-size: 11px; font-weight: 900; color: #e5e7eb; font-variant-numeric: tabular-nums; }
 .pet-dex-type .pet-type { font-size: 10px; padding: 0.08rem 0.45rem; }
-.pet-dex-type em { font-style: normal; color: #facc15; font-size: 10px; font-weight: 900; }
+.pet-dex-type em { font-style: normal; color: #f5c848; font-size: 10px; font-weight: 900; }
 .pet-dex-line { display: grid; grid-template-columns: minmax(0, 1fr) 0.7rem minmax(0, 1fr) 0.7rem minmax(0, 1fr); align-items: center; }
-.pet-dex-arrow { color: #64748b; font-size: 11px; text-align: center; }
+.pet-dex-arrow { color: #abb2d1; font-size: 11px; text-align: center; }
 .pet-dex-cell {
     display: flex;
     flex-direction: column;
@@ -398,7 +398,7 @@
     background: radial-gradient(circle at 50% 38%, var(--sky) 0, var(--t1) 70%, var(--t2) 100%);
     border: 2px solid rgba(255, 255, 255, 0.55);
 }
-.pet-dex-cell.is-unknown { background: radial-gradient(circle at 50% 38%, #334155, #1e293b 75%); border-color: #334155; }
+.pet-dex-cell.is-unknown { background: radial-gradient(circle at 50% 38%, #363d61, #202645 75%); border-color: #363d61; }
 .pet-dex-cell .pet-art { width: 100%; max-width: 84px; aspect-ratio: 1 / 1; height: auto; }
 .pet-dex-cell i {
     max-width: 100%;
@@ -413,7 +413,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.pet-dex-cell.is-unknown i { color: #64748b; background: none; }
+.pet-dex-cell.is-unknown i { color: #abb2d1; background: none; }
 
 /* 반응(oxQuizFeedback): 큰 O/X·글자는 빼고 색 번짐·소리·진동만 써요. */
 #challengePane-pet .ox-fx-mark, #challengePane-pet .ox-fx-label { display: none; }
@@ -442,53 +442,53 @@
     min-height: 76px;
     padding: 0.3rem 0.2rem 0.35rem;
     border-radius: 0.9rem;
-    border: 2px solid #475569;
-    background: #1e293b;
-    color: #e2e8f0;
+    border: 2px solid #495177;
+    background: #202645;
+    color: #e4e7f3;
 }
-.pet-slot.is-on { border-color: #facc15; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35); background: #2a2410; }
-.pet-slot.is-locked { border-style: dashed; color: #94a3b8; }
+.pet-slot.is-on { border-color: #f5c848; box-shadow: 0 0 0 2px rgba(245, 200, 72, 0.35); background: #2a2410; }
+.pet-slot.is-locked { border-style: dashed; color: #bbc3e3; }
 .pet-slot-art { width: 46px; height: 46px; display: grid; place-items: center; }
 .pet-slot-art .pet-art { width: 100%; height: 100%; display: block; }
 .pet-slot-art .pet-img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.pet-slot-plus { font-size: 1.5rem; font-weight: 900; color: #64748b; }
+.pet-slot-plus { font-size: 1.5rem; font-weight: 900; color: #abb2d1; }
 .pet-slot-lock { font-size: 1.4rem; }
 .pet-slot-label { max-width: 100%; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pet-slot-label em { font-style: normal; color: #93c5fd; }
+.pet-slot-label em { font-style: normal; color: #9ec5ec; }
 .pet-slot-main { position: absolute; top: 2px; right: 4px; font-size: 13px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
-.pet-stage.is-locked { background: repeating-linear-gradient(135deg, #1e293b 0 14px, #0f172a 14px 28px); }
-.pet-chip.is-ok { background: #14532d; border-color: #4ade80; color: #bbf7d0; }
-.pet-chip.is-no { background: #450a0a; border-color: #f87171; color: #fecaca; }
-.pet-chip.is-main { background: #facc15; border-color: #fff; color: #422006; }
+.pet-stage.is-locked { background: repeating-linear-gradient(135deg, #202645 0 14px, #11152f 14px 28px); }
+.pet-chip.is-ok { background: #255036; border-color: #70d898; color: #c6f3d8; }
+.pet-chip.is-no { background: #3f1211; border-color: #e87c7d; color: #f6ccce; }
+.pet-chip.is-main { background: #f5c848; border-color: #fff; color: #40210f; }
 .pet-main-row { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 32px; }
-.pet-main-row i { font-style: normal; font-size: 11px; font-weight: 700; color: #94a3b8; }
+.pet-main-row i { font-style: normal; font-size: 11px; font-weight: 700; color: #bbc3e3; }
 /* 색다른 펫 겉모습 고르기(그림만 바뀌어요) */
 .pet-look-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem; margin: 0.2rem 0 0.1rem; }
-.pet-look-row > span { font-size: 12px; font-weight: 800; color: #e2e8f0; }
-.pet-look-row i { flex-basis: 100%; text-align: center; font-style: normal; font-size: 11px; font-weight: 700; color: #94a3b8; }
-.pet-look-row .pet-mini-btn.is-on { background: #fef08a; border-color: #fff; color: #713f12; }
+.pet-look-row > span { font-size: 12px; font-weight: 800; color: #e4e7f3; }
+.pet-look-row i { flex-basis: 100%; text-align: center; font-style: normal; font-size: 11px; font-weight: 700; color: #bbc3e3; }
+.pet-look-row .pet-mini-btn.is-on { background: #ffee99; border-color: #fff; color: #6d4121; }
 .pet-mini-btn {
     min-height: 32px;
     padding: 0 0.8rem;
     border-radius: 999px;
-    border: 1px solid #facc15;
-    background: rgba(250, 204, 21, 0.12);
-    color: #fde68a;
+    border: 1px solid #f5c848;
+    background: rgba(245, 200, 72, 0.12);
+    color: #f5e7a7;
     font-size: 12px;
     font-weight: 900;
 }
-.pet-admin { border-radius: 1rem; border: 1px dashed #a78bfa; background: rgba(76, 29, 149, 0.25); }
-.pet-admin summary { padding: 0.6rem 0.8rem; font-size: 13px; font-weight: 900; color: #ddd6fe; cursor: pointer; }
+.pet-admin { border-radius: 1rem; border: 1px dashed #a292db; background: rgba(68, 47, 119, 0.25); }
+.pet-admin summary { padding: 0.6rem 0.8rem; font-size: 13px; font-weight: 900; color: #dcd7f2; cursor: pointer; }
 .pet-admin-body { display: flex; flex-direction: column; gap: 0.45rem; padding: 0 0.8rem 0.8rem; }
-.pet-set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 12px; font-weight: 700; color: #e2e8f0; }
-.pet-set-row span { flex: 0 0 5.6rem; font-weight: 900; color: #c4b5fd; }
+.pet-set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 12px; font-weight: 700; color: #e4e7f3; }
+.pet-set-row span { flex: 0 0 5.6rem; font-weight: 900; color: #c2b8e8; }
 .pet-set-input {
     width: 4.2rem;
     min-height: 40px;
     padding: 0 0.4rem;
     border-radius: 0.6rem;
-    border: 1px solid #7c3aed;
-    background: #0f172a;
+    border: 1px solid #7153bf;
+    background: #11152f;
     color: #fff;
     font-size: 14px;
     font-weight: 900;
@@ -507,8 +507,8 @@
 @keyframes pet-react { 0%, 100% { transform: translateY(0) rotate(0); } 20% { transform: translateY(-16px) rotate(-7deg) scale(1.06); } 45% { transform: translateY(0) rotate(6deg) scale(0.97, 1.03); } 65% { transform: translateY(-9px) rotate(-4deg); } 85% { transform: translateY(0) rotate(3deg); } }
 .pet-talk {
     position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 6;
-    max-width: 90%; padding: 0.35rem 0.8rem; border-radius: 1rem; background: #fff; color: #be185d;
-    font-size: 14px; font-weight: 900; text-align: center; line-height: 1.3; border: 2px solid #f9a8d4;
+    max-width: 90%; padding: 0.35rem 0.8rem; border-radius: 1rem; background: #fff; color: #a4405f;
+    font-size: 14px; font-weight: 900; text-align: center; line-height: 1.3; border: 2px solid #e8b0ce;
     box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); animation: pet-talk-in 0.3s cubic-bezier(.2, 1.6, .4, 1); pointer-events: none;
 }
 @keyframes pet-talk-in { from { opacity: 0; transform: translate(-50%, 10px) scale(0.7); } }
@@ -522,69 +522,69 @@
 
 /* 펫 기술 3가지 */
 .pet-skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
-.pet-skill { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0.35rem 0.2rem; border-radius: 0.7rem; border: 1px dashed #475569; background: rgba(15, 23, 42, 0.6); text-align: center; opacity: 0.7; }
-.pet-skill b { font-size: 12px; font-weight: 900; color: #cbd5e1; word-break: keep-all; }
-.pet-skill i { font-style: normal; font-size: 10px; color: #94a3b8; }
-.pet-skill.is-on { opacity: 1; border-style: solid; border-color: #fbbf24; background: rgba(120, 53, 15, 0.45); }
-.pet-skill.is-on b { color: #fde68a; }
-.pet-skill.is-heal { border-color: #34d399; }
-.pet-skill.is-heal.is-on { border-color: #34d399; background: rgba(6, 78, 59, 0.5); }
-.pet-skill.is-heal.is-on b { color: #a7f3d0; }
-.pet-skill.is-on i { color: #fed7aa; }
+.pet-skill { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0.35rem 0.2rem; border-radius: 0.7rem; border: 1px dashed #495177; background: rgba(17, 21, 47, 0.6); text-align: center; opacity: 0.7; }
+.pet-skill b { font-size: 12px; font-weight: 900; color: #ced3e6; word-break: keep-all; }
+.pet-skill i { font-style: normal; font-size: 10px; color: #bbc3e3; }
+.pet-skill.is-on { opacity: 1; border-style: solid; border-color: #e3c266; background: rgba(111, 61, 27, 0.45); }
+.pet-skill.is-on b { color: #f5e7a7; }
+.pet-skill.is-heal { border-color: #5acf9e; }
+.pet-skill.is-heal.is-on { border-color: #5acf9e; background: rgba(25, 76, 60, 0.5); }
+.pet-skill.is-heal.is-on b { color: #b2f0d3; }
+.pet-skill.is-on i { color: #f4d9b7; }
 
 /* ---------- 케이지(쉬는 펫)·알 보관함·강화 재료 ---------- */
-.pet-keep { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem 0.55rem; border-radius: 0.9rem; border: 2px solid #334155; background: #0f172a; }
-.pet-keep-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; font-size: 12px; color: #94a3b8; }
-.pet-keep-head b { font-size: 13px; color: #e2e8f0; }
+.pet-keep { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem 0.55rem; border-radius: 0.9rem; border: 2px solid #363d61; background: #11152f; }
+.pet-keep-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; font-size: 12px; color: #bbc3e3; }
+.pet-keep-head b { font-size: 13px; color: #e4e7f3; }
 .pet-cage { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 0.3rem; }
-.pet-cage-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 64px; padding: 0.25rem 0.15rem; border-radius: 0.7rem; border: 2px solid #475569; background: repeating-linear-gradient(90deg, #1e293b 0 9px, #243044 9px 11px); color: #e2e8f0; }
-.pet-cage-cell.is-first { border-left-color: #facc15; }
-.pet-cage-cell.is-empty { border-style: dashed; color: #64748b; }
+.pet-cage-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 64px; padding: 0.25rem 0.15rem; border-radius: 0.7rem; border: 2px solid #495177; background: repeating-linear-gradient(90deg, #202645 0 9px, #243044 9px 11px); color: #e4e7f3; }
+.pet-cage-cell.is-first { border-left-color: #f5c848; }
+.pet-cage-cell.is-empty { border-style: dashed; color: #abb2d1; }
 button.pet-cage-cell:active { transform: scale(0.97); }
 .pet-cage-art { width: 38px; height: 38px; display: grid; place-items: center; }
 .pet-cage-art .pet-art, .pet-cage-art .pet-img { width: 100%; height: 100%; object-fit: contain; display: block; filter: saturate(0.85); }
 .pet-cage-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 800; }
-.pet-cage-label em { font-style: normal; color: #fde68a; }
-.pet-cage-zz { position: absolute; top: 2px; right: 4px; font-size: 9px; font-style: normal; font-weight: 800; color: #93c5fd; }
+.pet-cage-label em { font-style: normal; color: #f5e7a7; }
+.pet-cage-zz { position: absolute; top: 2px; right: 4px; font-size: 9px; font-style: normal; font-weight: 800; color: #9ec5ec; }
 .pet-keep-items { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.pet-btn.is-mat { border-color: #67e8f9; background: #083344; }
+.pet-btn.is-mat { border-color: #85e4f4; background: #153240; }
 .pet-gift-who { width: auto !important; min-width: 9rem; max-width: 12rem; }
 
 /* ---------- 펫 상점 ---------- */
-.pet-shop-box { border-radius: 0.9rem; border: 2px solid #334155; background: #0f172a; padding: 0.45rem 0.55rem; }
-.pet-shop-box > summary { cursor: pointer; font-size: 14px; font-weight: 900; color: #fde68a; list-style: none; }
+.pet-shop-box { border-radius: 0.9rem; border: 2px solid #363d61; background: #11152f; padding: 0.45rem 0.55rem; }
+.pet-shop-box > summary { cursor: pointer; font-size: 14px; font-weight: 900; color: #f5e7a7; list-style: none; }
 .pet-shop-box > summary::-webkit-details-marker { display: none; }
-.pet-shop-box > summary i { margin-left: 0.4rem; font-style: normal; font-size: 11px; font-weight: 700; color: #94a3b8; }
+.pet-shop-box > summary i { margin-left: 0.4rem; font-style: normal; font-size: 11px; font-weight: 700; color: #bbc3e3; }
 .pet-shop-box[open] > summary { margin-bottom: 0.35rem; }
 .pet-shop-list { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.35rem; }
-.pet-shop-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 4.6rem 4.6rem; align-items: center; gap: 0.4rem; padding: 0.25rem 0.35rem; border-radius: 0.7rem; background: #1e293b; border: 1px solid #334155; }
-.pet-shop-row.is-rare { border-color: #facc15; box-shadow: 0 0 10px rgba(250, 204, 21, 0.25); }
+.pet-shop-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 4.6rem 4.6rem; align-items: center; gap: 0.4rem; padding: 0.25rem 0.35rem; border-radius: 0.7rem; background: #202645; border: 1px solid #363d61; }
+.pet-shop-row.is-rare { border-color: #f5c848; box-shadow: 0 0 10px rgba(245, 200, 72, 0.25); }
 .pet-shop-art { width: 44px; height: 44px; display: grid; place-items: center; }
 .pet-shop-art .pet-art, .pet-shop-art .pet-img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .pet-shop-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.35rem; min-width: 0; }
-.pet-shop-name b { font-size: 13px; color: #f8fafc; }
-.pet-shop-name em { font-style: normal; font-size: 10px; font-weight: 900; color: #facc15; }
-.pet-shop-buy { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; padding: 0.15rem; border-radius: 0.6rem; border: 2px solid #22c55e; background: #14532d; color: #f0fdf4; }
+.pet-shop-name b { font-size: 13px; color: #f8fafe; }
+.pet-shop-name em { font-style: normal; font-size: 10px; font-weight: 900; color: #f5c848; }
+.pet-shop-buy { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; padding: 0.15rem; border-radius: 0.6rem; border: 2px solid #55c07b; background: #255036; color: #f2fdf6; }
 .pet-shop-buy b { font-size: 11px; }
-.pet-shop-buy i { font-style: normal; font-size: 11px; font-weight: 800; color: #fde68a; }
-.pet-shop-buy.is-shiny { border-color: #e879f9; background: linear-gradient(135deg, #4a044e, #1e1b4b); }
+.pet-shop-buy i { font-style: normal; font-size: 11px; font-weight: 800; color: #f5e7a7; }
+.pet-shop-buy.is-shiny { border-color: #d08dd9; background: linear-gradient(135deg, #3e1940, #1e1e3f); }
 .pet-shop-buy:disabled { opacity: 0.4; }
 
-.pet-skill.is-guard { grid-column: 1 / -1; border-style: solid; border-color: #60a5fa; }
-.pet-skill.is-guard.is-on b { color: #bfdbfe; }
+.pet-skill.is-guard { grid-column: 1 / -1; border-style: solid; border-color: #71a7e1; }
+.pet-skill.is-guard.is-on b { color: #c5dbf3; }
 
 /* 펫 상점: 강화석 */
 .pet-stone-icon { display: grid; place-items: center; font-size: 2rem; }
-.pet-btn.is-stone { border-color: #67e8f9; }
+.pet-btn.is-stone { border-color: #85e4f4; }
 
 /* 🔥 불알: 깨면 반드시 색다른 펫 */
 .pet-art.is-egg.is-fire { position: relative; }
-.pet-art.is-egg.is-fire > .pet-img { filter: drop-shadow(0 0 10px rgba(249, 115, 22, 0.85)) drop-shadow(0 0 22px rgba(239, 68, 68, 0.45)); }
-.pet-egg-tint { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(circle at 42% 34%, #fef08a 0%, #fb923c 38%, #ea580c 62%, #991b1b 100%); mix-blend-mode: multiply; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
-.pet-egg-flame { position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%); font-style: normal; font-size: 1.9em; line-height: 1; pointer-events: none; z-index: 2; animation: pet-egg-flame 0.9s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px #fb923c); }
+.pet-art.is-egg.is-fire > .pet-img { filter: drop-shadow(0 0 10px rgba(225, 130, 72, 0.85)) drop-shadow(0 0 22px rgba(220, 88, 88, 0.45)); }
+.pet-egg-tint { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(circle at 42% 34%, #ffee99 0%, #e69b5f 38%, #bd5826 62%, #8c2d2c 100%); mix-blend-mode: multiply; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
+.pet-egg-flame { position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%); font-style: normal; font-size: 1.9em; line-height: 1; pointer-events: none; z-index: 2; animation: pet-egg-flame 0.9s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px #e69b5f); }
 .pet-slot .pet-egg-flame { font-size: 1.1em; }
 @keyframes pet-egg-flame { from { transform: translateX(-50%) scale(0.92); } to { transform: translateX(-50%) scale(1.1) translateY(-6%); } }
-.pet-card.is-egg-card.is-fire-egg { --t1: #fdba74; --t2: #ea580c; --t3: #7c2d12; --sky: #fff7ed; }
-.pet-btn.is-fire-egg { background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; border-color: #fdba74; }
-.pet-chip.is-fire { border-color: #fb923c; color: #fed7aa; }
+.pet-card.is-egg-card.is-fire-egg { --t1: #edbf8b; --t2: #bd5826; --t3: #6f3621; --sky: #fdf8f0; }
+.pet-btn.is-fire-egg { background: linear-gradient(135deg, #e18248, #c94240); color: #fff; border-color: #edbf8b; }
+.pet-chip.is-fire { border-color: #e69b5f; color: #f4d9b7; }
 @media (prefers-reduced-motion: reduce) { .pet-egg-flame { animation: none; } }

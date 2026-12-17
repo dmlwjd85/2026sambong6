@@ -11,8 +11,8 @@
     color: #f8e7b0;
 }
 #boardgameChessLearnView .boardgame-primary-btn {
-    background: linear-gradient(180deg, #e8c36a, #b45309);
-    border-color: #fde68a;
+    background: linear-gradient(180deg, #e8c36a, #a65e26);
+    border-color: #f5e7a7;
     color: #2a1b0c;
 }
 #boardgameChessLearnView button:disabled { opacity: 0.4; cursor: default; }
@@ -33,7 +33,7 @@
     flex-shrink: 0;
     font-size: 13px;
     line-height: 1.5;
-    color: rgba(254, 243, 199, 0.85);
+    color: rgba(250, 243, 212, 0.85);
 }
 
 /* 단원 목록 */
@@ -57,11 +57,11 @@
     border-radius: 1rem;
     border: 1px solid rgba(196, 161, 90, 0.45);
     background: rgba(42, 27, 12, 0.78);
-    color: #fffbeb;
+    color: #fdfbef;
     text-align: left;
 }
-.chess-learn-card:hover { border-color: #fde68a; }
-.chess-learn-card.is-next { border-color: #fde68a; box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.3); }
+.chess-learn-card:hover { border-color: #f5e7a7; }
+.chess-learn-card.is-next { border-color: #f5e7a7; box-shadow: 0 0 0 2px rgba(245, 231, 167, 0.3); }
 .chess-learn-num {
     flex: 0 0 2.2rem;
     width: 2.2rem;
@@ -82,12 +82,12 @@
 }
 .chess-learn-card-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .chess-learn-card-text b { font-size: 15px; font-weight: 900; }
-.chess-learn-card-text i { font-style: normal; font-size: 12px; color: rgba(254, 243, 199, 0.72); }
+.chess-learn-card-text i { font-style: normal; font-size: 12px; color: rgba(250, 243, 212, 0.72); }
 .chess-learn-tag {
     margin-left: auto;
     padding: 0.2rem 0.5rem;
     border-radius: 999px;
-    background: #fde68a;
+    background: #f5e7a7;
     color: #2a1b0c;
     font-size: 11px;
     font-weight: 900;
@@ -111,14 +111,14 @@
     background: rgba(196, 161, 90, 0.28);
 }
 .chess-learn-dots i.is-done { background: #22c55e; }
-.chess-learn-dots i.is-on { background: #fde68a; }
+.chess-learn-dots i.is-on { background: #f5e7a7; }
 .chess-learn-text {
     flex-shrink: 0;
     padding: 0.6rem 0.8rem;
     border-radius: 0.9rem;
     border: 1px solid rgba(196, 161, 90, 0.4);
     background: rgba(42, 27, 12, 0.75);
-    color: #fffbeb;
+    color: #fdfbef;
     font-size: clamp(14px, 2.3vw, 17px);
     font-weight: 700;
     line-height: 1.5;
@@ -140,7 +140,7 @@
     font-size: clamp(13px, 2.1vw, 15px);
     font-weight: 800;
     line-height: 1.4;
-    color: rgba(254, 243, 199, 0.75);
+    color: rgba(250, 243, 212, 0.75);
     word-break: keep-all;
 }
 .chess-learn-msg.is-ok { color: #86efac; }
@@ -161,8 +161,8 @@
     display: grid;
     place-items: center;
     font-size: clamp(16px, 5vmin, 34px);
-    color: #fde047;
-    text-shadow: 0 0 6px rgba(69, 26, 3, 0.8), 0 1px 0 #451a03;
+    color: #fadb63;
+    text-shadow: 0 0 6px rgba(63, 31, 9, 0.8), 0 1px 0 #3f1f09;
     animation: chess-learn-star 1.2s ease-in-out infinite;
     pointer-events: none;
     z-index: 1;

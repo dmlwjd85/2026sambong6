@@ -1,40 +1,40 @@
 /* 수업도구 「수학 개념」 */
-.mathviz { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.9rem; align-items: start; color: #e2e8f0; }
+.mathviz { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.9rem; align-items: start; color: #e4e7f3; }
 .mathviz-side { display: flex; flex-direction: column; gap: 0.5rem; }
 .mathviz-terms { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
 .mathviz-term, .mathviz-unit, .mathviz-chip, .mathviz-btn, .mathviz-reset {
-    min-height: 44px; border-radius: 0.75rem; border: 2px solid #334155; background: #0f172a; color: #e2e8f0; font-weight: 800; cursor: pointer;
+    min-height: 44px; border-radius: 0.75rem; border: 2px solid #363d61; background: #11152f; color: #e4e7f3; font-weight: 800; cursor: pointer;
 }
 .mathviz-term { font-size: 12px; }
 .mathviz-term.is-on { background: #1d4ed8; border-color: #93c5fd; color: #fff; }
 .mathviz-units { display: flex; flex-direction: column; gap: 0.35rem; }
 .mathviz-unit { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.6rem; text-align: left; font-size: 13px; }
-.mathviz-unit b { flex: 0 0 1.6rem; height: 1.6rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #334155; font-size: 12px; }
+.mathviz-unit b { flex: 0 0 1.6rem; height: 1.6rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #363d61; font-size: 12px; }
 .mathviz-unit.is-on { background: #172554; border-color: #60a5fa; color: #fff; }
 .mathviz-unit.is-on b { background: #3b82f6; }
 .mathviz-main { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
 .mathviz-concepts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .mathviz-chip { padding: 0 0.9rem; font-size: 13px; }
-.mathviz-chip.is-on { background: #b45309; border-color: #fde68a; color: #fff; }
-.mathviz-params { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.8rem; padding: 0.6rem 0.7rem; border-radius: 0.9rem; background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; }
-.mathviz-field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 11px; font-weight: 800; color: #bae6fd; }
+.mathviz-chip.is-on { background: #a65e26; border-color: #f5e7a7; color: #fff; }
+.mathviz-params { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.8rem; padding: 0.6rem 0.7rem; border-radius: 0.9rem; background: rgba(17, 21, 47, 0.7); border: 1px solid #363d61; }
+.mathviz-field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 11px; font-weight: 800; color: #c2e4fc; }
 .mathviz-field.is-wide { flex: 1 1 16rem; }
-.mathviz-field input, .mathviz-field select { min-height: 40px; padding: 0 0.5rem; border-radius: 0.6rem; border: 2px solid #475569; background: #020617; color: #fff; font-size: 16px; font-weight: 800; }
+.mathviz-field input, .mathviz-field select { min-height: 40px; padding: 0 0.5rem; border-radius: 0.6rem; border: 2px solid #495177; background: #040517; color: #fff; font-size: 16px; font-weight: 800; }
 .mathviz-field input[type="number"] { width: 5.2rem; text-align: center; }
 .mathviz-field.is-wide input { width: 100%; }
 .mathviz-stepper { display: flex; align-items: center; gap: 0.2rem; }
-.mathviz-stepper button { width: 40px; height: 40px; border-radius: 0.6rem; border: 2px solid #475569; background: #1e293b; color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; }
-.mathviz-reset { min-height: 40px; padding: 0 0.8rem; font-size: 12px; color: #cbd5e1; }
-.mathviz-stage { border-radius: 0.9rem; overflow: hidden; background: #fff; border: 3px solid #cbd5e1; line-height: 0; }
+.mathviz-stepper button { width: 40px; height: 40px; border-radius: 0.6rem; border: 2px solid #495177; background: #202645; color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; }
+.mathviz-reset { min-height: 40px; padding: 0 0.8rem; font-size: 12px; color: #ced3e6; }
+.mathviz-stage { border-radius: 0.9rem; overflow: hidden; background: #fff; border: 3px solid #ced3e6; line-height: 0; }
 .mathviz-stage svg { display: block; width: 100%; height: auto; }
 .mathviz-stage:fullscreen { display: flex; align-items: center; justify-content: center; border: 0; border-radius: 0; background: #fff; }
 .mathviz-stage:fullscreen svg { width: 100vw; height: 100vh; }
 .mathviz-stage.is-zoom { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; border-radius: 0; }
-.mathviz-caption { margin: 0; font-size: 13px; font-weight: 700; color: #fde68a; line-height: 1.45; }
+.mathviz-caption { margin: 0; font-size: 13px; font-weight: 700; color: #f5e7a7; line-height: 1.45; }
 .mathviz-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .mathviz-btn { padding: 0 0.9rem; font-size: 13px; }
 .mathviz-btn.is-main { background: #15803d; border-color: #86efac; color: #fff; }
-.mathviz-note { margin: 0; font-size: 11px; color: #94a3b8; }
+.mathviz-note { margin: 0; font-size: 11px; color: #99a0bf; }
 @media (max-width: 760px) {
     .mathviz { grid-template-columns: minmax(0, 1fr); }
     .mathviz-units { flex-direction: row; flex-wrap: wrap; }
@@ -73,23 +73,23 @@
 
 /* 설명 문장과 재생 버튼 */
 .mathviz-player { display: flex; flex-direction: column; gap: 0.45rem; }
-.mathviz-talk { margin: 0; min-height: 3.4rem; display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.9rem; border-radius: 0.9rem; background: #fef3c7; border: 3px solid #f59e0b; color: #451a03; font-size: clamp(16px, 2.3vw, 24px); font-weight: 900; line-height: 1.35; word-break: keep-all; }
-.mathviz-talk b { flex: 0 0 2.2rem; height: 2.2rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #f59e0b; color: #fff; font-size: 1.1rem; }
-.mathviz-talk.is-idle { background: rgba(15, 23, 42, 0.7); border: 2px dashed #475569; color: #cbd5e1; font-size: 14px; font-weight: 700; min-height: 2.6rem; }
+.mathviz-talk { margin: 0; min-height: 3.4rem; display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.9rem; border-radius: 0.9rem; background: #faf3d4; border: 3px solid #dba552; color: #3f1f09; font-size: clamp(16px, 2.3vw, 24px); font-weight: 900; line-height: 1.35; word-break: keep-all; }
+.mathviz-talk b { flex: 0 0 2.2rem; height: 2.2rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #dba552; color: #fff; font-size: 1.1rem; }
+.mathviz-talk.is-idle { background: rgba(17, 21, 47, 0.7); border: 2px dashed #495177; color: #ced3e6; font-size: 14px; font-weight: 700; min-height: 2.6rem; }
 .mathviz-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .mathviz-btn.is-play { background: #dc2626; border-color: #fecaca; color: #fff; font-size: 15px; padding: 0 1.1rem; }
-.mathviz-btn.is-on { background: #0e7490; border-color: #67e8f9; color: #fff; }
+.mathviz-btn.is-on { background: #32728a; border-color: #85e4f4; color: #fff; }
 .mathviz-btn:disabled { opacity: 0.4; cursor: default; }
 .mathviz-dots { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0 0.3rem; }
-.mathviz-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #475569; background: #0f172a; color: #94a3b8; font-size: 12px; font-weight: 900; cursor: pointer; }
-.mathviz-dot.is-done { background: #334155; color: #e2e8f0; }
-.mathviz-dot.is-on { background: #f59e0b; border-color: #fde68a; color: #fff; transform: scale(1.15); }
-.mathviz-field span i { font-style: normal; font-weight: 700; color: #64748b; }
+.mathviz-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #495177; background: #11152f; color: #99a0bf; font-size: 12px; font-weight: 900; cursor: pointer; }
+.mathviz-dot.is-done { background: #363d61; color: #e4e7f3; }
+.mathviz-dot.is-on { background: #dba552; border-color: #f5e7a7; color: #fff; transform: scale(1.15); }
+.mathviz-field span i { font-style: normal; font-weight: 700; color: #687195; }
 .mathviz-grades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
-.mathviz-grade { min-height: 40px; border-radius: 0.7rem; border: 2px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 13px; font-weight: 900; cursor: pointer; }
+.mathviz-grade { min-height: 40px; border-radius: 0.7rem; border: 2px solid #363d61; background: #11152f; color: #e4e7f3; font-size: 13px; font-weight: 900; cursor: pointer; }
 .mathviz-grade.is-on { background: #7c3aed; border-color: #ddd6fe; color: #fff; }
 .mathviz-root:fullscreen .mathviz-stage, .mathviz-root.is-full .mathviz-stage { width: min(100%, calc((100vh - 20rem) * 800 / 520)); }
 
 /* 읽어 주는 목소리 고르기 */
-.mathviz-voice { height: 36px; max-width: 190px; padding: 0 0.5rem; border-radius: 10px; border: 1px solid #67e8f9; background: #0f172a; color: #e2e8f0; font-size: 12px; font-weight: 700; }
+.mathviz-voice { height: 36px; max-width: 190px; padding: 0 0.5rem; border-radius: 10px; border: 1px solid #85e4f4; background: #11152f; color: #e4e7f3; font-size: 12px; font-weight: 700; }
 .mathviz-voice[hidden] { display: none; }

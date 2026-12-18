@@ -10,7 +10,10 @@ import {
     applyBusSeatWalletChanges,
     busLayoutCells,
     busWideGridArea,
+    busSeatOwnerOf,
+    busSeatStatusLine,
     busSeatSummary,
+    busSeatsOwnedBy,
     emptyBusState,
     isBusSeatDisabled,
     minBusSeatBid,
@@ -205,10 +208,9 @@ describe('버스 자리 구입·입찰 환불', () => {
         assert.equal(owned.state.seats[1].paid, 12);
     });
 
-    it('한 학생이 다른 자리를 사면 예전 자리를 비우고 낸 봉을 돌려준다', () => {
-        let state = emptyBusState();
+    it('한 학생이 빈 자리를 더 사면 예전 자리는 그대로 두고 봉만 추가로 낸다', () => {
         const a = applyBusSeatPurchase({
-            state,
+            state: emptyBusState(),
             seatId: 0,
             buyerId: '3',
             bid: 10,
@@ -224,12 +226,31 @@ describe('버스 자리 구입·입찰 환불', () => {
             purchaseId: 's2',
         });
         assert.equal(b.ok, true);
-        assert.equal(b.state.seats[0].owner, null);
-        assert.equal(b.state.seats[0].paid, 0);
+        assert.equal(b.state.seats[0].owner, '3');
+        assert.equal(b.state.seats[0].paid, 10);
+        assert.equal(b.state.seats[0].assignee, '3');
         assert.equal(b.state.seats[2].owner, '3');
         assert.equal(b.state.seats[2].paid, 15);
-        assert.equal(b.buyerBong, 15);
-        assert.equal(b.refunds.some((r) => r.kind === 'vacate' && r.amount === 10 && r.seatId === 0), true);
+        assert.equal(b.buyerBong, 5);
+        assert.equal(b.charge, 15);
+        assert.equal(b.refunds.length, 0);
+        assert.deepEqual(b.vacatedSeatIds, []);
+        const mine = busSeatsOwnedBy(b.state, '3').map((s) => s.id);
+        assert.deepEqual(mine, [0, 2]);
+        assert.equal(busSeatOwnerOf(b.state, '3').id, 0);
+        const wallets = applyBusSeatWalletChanges({
+            buyerId: '3',
+            buyerBong: a.buyerBong,
+            charge: b.charge,
+            refunds: b.refunds,
+        });
+        assert.equal(wallets['3'], 5);
+        const sum = busSeatSummary(b.state);
+        assert.equal(sum.owned, 2);
+        assert.equal(sum.buyers, 1);
+        assert.equal(sum.filled, 2);
+        assert.equal(sum.seated, 1);
+        assert.equal(busSeatStatusLine(b.state), '활성 45석 · 구입 2석(1명) · 앉은 1명(2석) · 고정 0석 · 비활성 0석');
     });
 
     it('같은 구매 번호는 두 번 깎이지 않는다', () => {
@@ -466,6 +487,64 @@ describe('마스터 버스 자리 비우기·구매자 변경', () => {
         assert.equal(replaced.state.seats[11].owner, '12');
     });
 
+    it('여러 자리를 가진 학생을 다른 칸에 앉혀도 구입한 자리는 옮기지 않는다', () => {
+        let state = emptyBusState();
+        state = applyBusSeatPurchase({
+            state,
+            seatId: 1,
+            buyerId: '4',
+            bid: 10,
+            buyerBong: 40,
+            purchaseId: 'm1',
+        }).state;
+        state = applyBusSeatPurchase({
+            state,
+            seatId: 2,
+            buyerId: '4',
+            bid: 10,
+            buyerBong: 30,
+            purchaseId: 'm2',
+        }).state;
+        const seated = applyBusSeatAdminAssign({
+            state,
+            seatId: 9,
+            selectedId: '4',
+            actionId: 'adm-multi-assign',
+        });
+        assert.equal(seated.ok, true);
+        assert.equal(seated.kind, 'assign');
+        assert.equal(seated.otherOwnedCount, 2);
+        assert.equal(seated.state.seats[9].owner, null);
+        assert.equal(seated.state.seats[9].assignee, '4');
+        assert.equal(seated.state.seats[1].owner, '4');
+        assert.equal(seated.state.seats[1].paid, 10);
+        assert.equal(seated.state.seats[2].owner, '4');
+        assert.equal(seated.state.seats[2].paid, 10);
+        assert.equal(seated.refunds.length, 0);
+
+        const withOther = applyBusSeatPurchase({
+            state,
+            seatId: 7,
+            buyerId: '8',
+            bid: 14,
+            buyerBong: 40,
+            purchaseId: 'm8',
+        });
+        const replaced = applyBusSeatAdminAssign({
+            state: withOther.state,
+            seatId: 7,
+            selectedId: '4',
+            actionId: 'adm-multi-replace',
+        });
+        assert.equal(replaced.kind, 'replace');
+        assert.equal(replaced.otherOwnedCount, 2);
+        assert.equal(replaced.state.seats[7].owner, '4');
+        assert.equal(replaced.state.seats[7].paid, 0);
+        assert.equal(replaced.state.seats[1].owner, '4');
+        assert.equal(replaced.state.seats[2].owner, '4');
+        assert.deepEqual(replaced.refunds, [{ studentId: '8', amount: 14, seatId: 7, kind: 'replace' }]);
+    });
+
     it('주인이 없는 자리는 뽑기 앉히기만 한다', () => {
         const assigned = applyBusSeatAdminAssign({
             state: emptyBusState(),
@@ -496,5 +575,231 @@ describe('마스터 버스 자리 비우기·구매자 변경', () => {
         assert.equal(opened.state.seats[0].owner, '12');
         assert.equal(opened.state.seats[0].paid, 18);
         assert.equal(opened.refunds.length, 0);
+    });
+});
+
+describe('한 학생의 버스 자리 추가 구입', () => {
+    function twoSeats() {
+        const first = applyBusSeatPurchase({
+            state: emptyBusState(),
+            seatId: 4,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: 40,
+            purchaseId: 'legacy-buy',
+        });
+        return applyBusSeatPurchase({
+            state: first.state,
+            seatId: 8,
+            buyerId: '3',
+            bid: 12,
+            buyerBong: first.buyerBong,
+            purchaseId: 'extra-buy',
+        });
+    }
+
+    it('잔액이 모자라면 가진 자리와 빈 자리를 그대로 둔다', () => {
+        const held = applyBusSeatPurchase({
+            state: emptyBusState(),
+            seatId: 4,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: 16,
+            purchaseId: 'held',
+        });
+        const poor = applyBusSeatPurchase({
+            state: held.state,
+            seatId: 8,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: held.buyerBong,
+            purchaseId: 'poor-extra',
+        });
+        assert.equal(poor.ok, false);
+        assert.equal(poor.reason, 'funds');
+        assert.equal(poor.need, 10);
+        assert.equal(poor.wallet, 6);
+        assert.equal(poor.credit, 0);
+        assert.equal(held.state.seats[4].owner, '3');
+        assert.equal(held.state.seats[4].paid, 10);
+        assert.equal(held.state.seats[8].owner, null);
+        assert.equal(held.state.seats[8].paid, 0);
+    });
+
+    it('이미 팔린 자리는 더 높은 금액이 아니면 덮지 않는다', () => {
+        const mine = applyBusSeatPurchase({
+            state: emptyBusState(),
+            seatId: 1,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: 50,
+            purchaseId: 'mine',
+        });
+        const theirs = applyBusSeatPurchase({
+            state: mine.state,
+            seatId: 6,
+            buyerId: '9',
+            bid: 15,
+            buyerBong: 30,
+            purchaseId: 'theirs',
+        });
+        const low = applyBusSeatPurchase({
+            state: theirs.state,
+            seatId: 6,
+            buyerId: '3',
+            bid: 15,
+            buyerBong: mine.buyerBong,
+            purchaseId: 'too-low',
+        });
+        assert.equal(low.ok, false);
+        assert.equal(low.reason, 'low');
+        assert.equal(low.minBid, 16);
+        assert.equal(theirs.state.seats[6].owner, '9');
+        assert.equal(theirs.state.seats[6].paid, 15);
+        assert.equal(theirs.state.seats[1].owner, '3');
+        assert.equal(theirs.state.seats[1].paid, 10);
+
+        const taken = applyBusSeatPurchase({
+            state: theirs.state,
+            seatId: 6,
+            buyerId: '3',
+            bid: 16,
+            buyerBong: mine.buyerBong,
+            purchaseId: 'outbid-keep',
+        });
+        assert.equal(taken.ok, true);
+        assert.equal(taken.state.seats[6].owner, '3');
+        assert.equal(taken.state.seats[6].paid, 16);
+        assert.equal(taken.state.seats[1].owner, '3');
+        assert.equal(taken.state.seats[1].paid, 10);
+        assert.equal(taken.buyerBong, 24);
+        assert.deepEqual(taken.refunds, [{ studentId: '9', amount: 15, seatId: 6, kind: 'outbid' }]);
+        const wallets = applyBusSeatWalletChanges({
+            buyerId: '3',
+            buyerBong: 40,
+            charge: taken.charge,
+            refunds: taken.refunds,
+            otherBongs: { 9: 15 },
+        });
+        assert.equal(wallets['3'], 24);
+        assert.equal(wallets['9'], 30);
+    });
+
+    it('예전에 자리 하나만 산 문서를 그대로 읽고 그 자리를 유지한 채 빈 자리를 더 산다', () => {
+        const legacy = sanitizeBusState({
+            seats: [{ id: 4, owner: '3', assignee: '3', paid: 10, price: 10, hidden: false, locked: false }],
+            purchaseHistory: [{ id: 'legacy-buy', studentId: '3', seatId: 4, price: 10, kind: 'buy', at: 10 }],
+        });
+        assert.equal(legacy.seats.length, 45);
+        assert.equal(legacy.seats[4].owner, '3');
+        assert.equal(legacy.seats[4].paid, 10);
+        assert.equal(legacy.purchaseHistory.length, 1);
+        assert.equal(busSeatsOwnedBy(legacy, '3').length, 1);
+        assert.equal(busSeatStatusLine(legacy), '활성 45석 · 구입 1석 · 앉은 1명 · 고정 0석 · 비활성 0석');
+
+        const extra = applyBusSeatPurchase({
+            state: legacy,
+            seatId: 8,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: 25,
+            purchaseId: 'extra-buy',
+        });
+        assert.equal(extra.ok, true);
+        assert.equal(extra.state.seats[4].owner, '3');
+        assert.equal(extra.state.seats[4].paid, 10);
+        assert.equal(extra.state.seats[8].owner, '3');
+        assert.equal(extra.state.seats[8].paid, 10);
+        assert.equal(extra.state.purchaseHistory.length, 2);
+        assert.equal(extra.state.purchaseHistory[0].id, 'legacy-buy');
+        assert.equal(extra.buyerBong, 15);
+    });
+
+    it('추가 구입 뒤 한 자리만 해제·환불해도 나머지 자리는 남는다', () => {
+        const held = twoSeats();
+        const released = applyBusSeatRelease({
+            state: held.state,
+            seatId: 4,
+            hidden: true,
+            refundId: 'rel-one',
+        });
+        assert.equal(released.ok, true);
+        assert.equal(released.state.seats[4].owner, null);
+        assert.equal(released.state.seats[4].paid, 0);
+        assert.equal(released.state.seats[4].hidden, true);
+        assert.equal(released.state.seats[8].owner, '3');
+        assert.equal(released.state.seats[8].paid, 12);
+        assert.deepEqual(released.refunds, [{ studentId: '3', amount: 10, seatId: 4, kind: 'release' }]);
+
+        const vacated = applyBusSeatAdminAssign({
+            state: released.state,
+            seatId: 8,
+            selectedId: '',
+            actionId: 'vacate-one',
+        });
+        assert.equal(vacated.kind, 'vacate');
+        assert.equal(vacated.state.seats[8].owner, null);
+        assert.equal(vacated.state.seats[8].paid, 0);
+        assert.deepEqual(vacated.refunds, [{ studentId: '3', amount: 12, seatId: 8, kind: 'vacate' }]);
+        assert.equal(busSeatsOwnedBy(released.state, '3').length, 1);
+    });
+
+    it('뽑기 자리는 구입하면 비우지만, 돈을 낸 다른 자리는 남긴다', () => {
+        const board = emptyBusState();
+        board.seats[0].assignee = '3';
+        const bought = applyBusSeatPurchase({
+            state: board,
+            seatId: 5,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: 20,
+            purchaseId: 'from-draw',
+        });
+        assert.equal(bought.ok, true);
+        assert.equal(bought.state.seats[0].assignee, null);
+        assert.equal(bought.state.seats[0].owner, null);
+        assert.equal(bought.state.seats[5].owner, '3');
+        const again = applyBusSeatPurchase({
+            state: bought.state,
+            seatId: 6,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: bought.buyerBong,
+            purchaseId: 'second',
+        });
+        assert.equal(again.state.seats[5].owner, '3');
+        assert.equal(again.state.seats[5].assignee, '3');
+        assert.equal(again.state.seats[6].owner, '3');
+    });
+
+    it('여러 자리를 산 학생은 뽑기에서 빠지고, 여행 초기화는 그 자리를 모두 비운다', () => {
+        const held = twoSeats();
+        const drawn = shuffleBusAssignees(held.state, ['3', '7']);
+        assert.equal(drawn.kept, 2);
+        assert.equal(drawn.state.seats[4].owner, '3');
+        assert.equal(drawn.state.seats[8].owner, '3');
+        assert.equal(drawn.state.seats[4].assignee, '3');
+        assert.equal(drawn.state.seats[8].assignee, '3');
+        const names = drawn.state.seats.map((s) => s.assignee).filter(Boolean);
+        assert.equal(names.filter((id) => id === '3').length, 2);
+        assert.equal(names.includes('7'), true);
+        const next = resetBusForNextTrip(drawn.state);
+        assert.equal(next.seats[4].owner, null);
+        assert.equal(next.seats[8].owner, null);
+        assert.equal(next.purchaseHistory.length, 0);
+        assert.equal(busSeatSummary(next).owned, 0);
+    });
+
+    it('비활성으로 가린 자리 하나만 환불하고 같은 학생의 다른 자리는 남긴다', () => {
+        const held = twoSeats();
+        const bulk = applyBusSeatBulkSettings({
+            state: held.state,
+            batchId: 'hide-one',
+            updates: [{ id: 4, hidden: true, price: 10 }],
+        });
+        assert.deepEqual(bulk.refunds, [{ studentId: '3', amount: 10, seatId: 4, kind: 'release' }]);
+        assert.equal(bulk.state.seats[8].owner, '3');
+        assert.equal(bulk.state.seats[8].paid, 12);
+        assert.equal(busSeatsOwnedBy(bulk.state, '3').map((s) => s.id).join(','), '8');
     });
 });

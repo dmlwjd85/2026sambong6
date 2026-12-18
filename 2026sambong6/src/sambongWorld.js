@@ -794,7 +794,8 @@ import {
     applyBusSeatRelease,
     applyBusSeatWalletChanges,
     busLayoutCells,
-    busSeatSummary,
+    busSeatStatusLine,
+    busSeatsOwnedBy,
     emptyBusState,
     isBusSeatDisabled,
     minBusSeatBid,
@@ -1483,7 +1484,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.24';
+        const APP_VERSION = 'v2.25';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -25152,6 +25153,17 @@ ${subjectLine}
             return STUDENT_NAMES[id] || id;
         }
 
+        function busSeatHintLine(state) {
+            const board = sanitizeBusState(state);
+            let line = busSeatStatusLine(board);
+            const me = window.playerState;
+            if (!me || me.isGuest || me.isAdmin) return line;
+            const mine = busSeatsOwnedBy(board, me.id);
+            if (!mine.length) return `${line} · 내 자리 없음`;
+            const labels = mine.map((s) => `${s.id + 1}번${s.hidden ? '(비활성)' : ''}`).join(', ');
+            return `${line} · 내 자리 ${labels}`;
+        }
+
         function busSeatBuyErrorMessage(code, extra = {}) {
             const unit = getCurrencyUnit();
             return {
@@ -25165,7 +25177,7 @@ ${subjectLine}
                     ? `지금 가격보다 높아야 합니다. 최소 ${formatBongAmount(extra.minBid)}`
                     : '지금 가격보다 높은 금액을 제시해 주세요.',
                 funds: extra.need != null
-                    ? `잔액이 부족합니다. (필요 ${formatBongAmount(extra.need)}, 지갑 ${formatBongAmount(extra.wallet || 0)}${extra.credit ? `, 기존 자리 환불 ${formatBongAmount(extra.credit)}` : ''})`
+                    ? `잔액이 부족합니다. (필요 ${formatBongAmount(extra.need)}, 지갑 ${formatBongAmount(extra.wallet || 0)})`
                     : '잔액이 부족합니다.',
                 missing: '자리를 찾을 수 없습니다.',
             }[code] || ('구입에 실패했습니다. ' + code);
@@ -25207,10 +25219,9 @@ ${subjectLine}
             if (!grid) return;
             const force = !!(opts && opts.force);
             if (window._busSeatAdminDirty && !force) {
-                const sumLive = busSeatSummary(sanitizeBusState(window.busSeatState));
                 const hintLive = document.getElementById('busSeatHint');
                 if (hintLive) {
-                    hintLive.textContent = `활성 ${sumLive.active}석 · 구입 ${sumLive.owned}석 · 앉은 ${sumLive.filled}명 · 고정 ${sumLive.locked}석 · 비활성 ${sumLive.hidden}석 · 저장 안 한 변경 있음`;
+                    hintLive.textContent = `${busSeatHintLine(window.busSeatState)} · 저장 안 한 변경 있음`;
                 }
                 return;
             }
@@ -25228,12 +25239,12 @@ ${subjectLine}
             if (admin && bulkPriceEl && !window._busSeatAdminDirty) {
                 bulkPriceEl.value = String(BUS_SEAT_DEFAULT_PRICE);
             }
-            const sum = busSeatSummary(window.busSeatState);
             const hint = document.getElementById('busSeatHint');
-            if (hint) {
-                hint.textContent = `활성 ${sum.active}석 · 구입 ${sum.owned}석 · 앉은 ${sum.filled}명 · 고정 ${sum.locked}석 · 비활성 ${sum.hidden}석`;
-            }
+            if (hint) hint.textContent = busSeatHintLine(window.busSeatState);
             const seats = window.busSeatState.seats;
+            const myId = (!admin && window.playerState && !window.playerState.isGuest)
+                ? String(window.playerState.id || '')
+                : '';
             grid.innerHTML = busLayoutCells().map((cell) => {
                 const pos = `--bus-row:${cell.row};--bus-col:${cell.col}`;
                 if (cell.kind === 'aisle') {
@@ -25243,6 +25254,7 @@ ${subjectLine}
                 const unused = isBusSeatDisabled(seat);
                 const ownerName = busSeatName(seat.owner);
                 const assignName = busSeatName(seat.assignee);
+                const mine = !!(myId && String(seat.owner || '') === myId);
                 const buyable = !unused && !seat.locked;
                 let cls = 'bus-seat';
                 if (admin) cls += ' is-admin';
@@ -25252,6 +25264,7 @@ ${subjectLine}
                 else if (ownerName) cls += ' is-owned';
                 else if (assignName) cls += ' is-filled';
                 else cls += ' is-empty';
+                if (mine) cls += ' is-mine';
                 const status = unused
                     ? '비활성'
                     : (seat.locked
@@ -25274,7 +25287,8 @@ ${subjectLine}
                     </div>`;
                 }
                 const click = buyable ? `onclick="window.buyBusSeat(${seat.id})"` : '';
-                return `<div class="${cls}" style="${pos}" ${click}>
+                const mineLabel = mine ? ` aria-label="${cell.no}번 내 자리"` : '';
+                return `<div class="${cls}" style="${pos}" ${click}${mineLabel}>
                     <span class="bus-seat-no">${cell.no}번</span>
                     <span class="bus-seat-name">${escapeHtmlAttr(status)}</span>
                     ${priceText ? `<span class="bus-seat-price">${escapeHtmlAttr(priceText)}</span>` : ''}
@@ -25440,9 +25454,13 @@ ${subjectLine}
             }
             const minBid = minBusSeatBid(seat);
             const ownerName = seat.owner ? busSeatName(seat.owner) : '';
+            const already = busSeatsOwnedBy(window.busSeatState, buyerId);
+            const keepLine = already.length
+                ? `\n이미 가진 ${already.map((s) => `${s.id + 1}번`).join(', ')} 자리는 비우지 않고, 이 자리를 추가로 삽니다.`
+                : '';
             const hint = seat.owner
-                ? `${sid + 1}번 자리는 ${ownerName}이(가) ${formatBongAmount(seat.paid)}에 갖고 있습니다.\n더 높은 가격을 내면 자리를 가져오고, 그분은 낸 ${getCurrencyUnit()}을(를) 그대로 돌려받습니다.\n제시 가격 (최소 ${formatBongAmount(minBid)}):`
-                : `${sid + 1}번 자리를 구입합니다.\n기본 가격 ${formatBongAmount(seat.price)} · 최소 ${formatBongAmount(minBid)}\n제시 가격:`;
+                ? `${sid + 1}번 자리는 ${ownerName}이(가) ${formatBongAmount(seat.paid)}에 갖고 있습니다.\n더 높은 가격을 내면 이 자리만 가져오고, 그분은 낸 ${getCurrencyUnit()}을(를) 그대로 돌려받습니다.${keepLine}\n제시 가격 (최소 ${formatBongAmount(minBid)}):`
+                : `${sid + 1}번 자리를 구입합니다.\n기본 가격 ${formatBongAmount(seat.price)} · 최소 ${formatBongAmount(minBid)}${keepLine}\n제시 가격:`;
             window._busSeatBuyRunning = true;
             try {
                 const raw = await window.customPrompt(hint, 'number');
@@ -25462,8 +25480,9 @@ ${subjectLine}
                 if (preview.prevOwner) {
                     confirmMsg += `\n기존 구매자 ${busSeatName(preview.prevOwner)}에게 ${formatBongAmount(seat.paid)}를 돌려줍니다.`;
                 }
-                if (preview.vacatedSeatIds && preview.vacatedSeatIds.length) {
-                    confirmMsg += `\n내가 갖고 있던 ${preview.vacatedSeatIds.map((n) => `${n + 1}번`).join(', ')} 자리는 비우고 낸 돈을 돌려받습니다.`;
+                const kept = busSeatsOwnedBy(preview.state, buyerId).filter((s) => s.id !== sid);
+                if (kept.length) {
+                    confirmMsg += `\n이미 가진 ${kept.map((s) => `${s.id + 1}번`).join(', ')} 자리는 그대로 둡니다.`;
                 }
                 const ok = await window.customConfirm(confirmMsg);
                 if (!ok) return;
@@ -25577,6 +25596,12 @@ ${subjectLine}
             const ownerName = seat.owner ? busSeatName(seat.owner) : '없음';
             const owned = !!seat.owner;
             const currentPick = String(seat.owner || seat.assignee || '');
+            const ownerOthers = owned
+                ? busSeatsOwnedBy(window.busSeatState, seat.owner).filter((s) => s.id !== seatId)
+                : [];
+            const ownerExtra = ownerOthers.length
+                ? `<p class="text-[9px] text-amber-200/90 text-center">이 학생의 다른 구입: ${ownerOthers.map((s) => `${s.id + 1}번`).join(', ')}</p>`
+                : '';
             const ownerOptions = ['<option value="">(비움)</option>']
                 .concat(getActiveStudentIds().map((sid) => {
                     const id = String(sid);
@@ -25595,6 +25620,7 @@ ${subjectLine}
                         · 앉은 사람: ${escapeHtmlGb(assignName)}
                         · ${unused ? '<span class="text-slate-400 font-bold">비활성</span>' : (seat.locked ? '<span class="text-rose-400 font-bold">고정</span>' : '<span class="text-emerald-300 font-bold">구입·뽑기</span>')}
                     </p>
+                    ${ownerExtra}
                     <label class="flex items-center gap-2 text-[10px] text-slate-300 font-bold bg-slate-900/60 border border-slate-700 rounded-xl px-3 py-2">
                         <input type="checkbox" id="busAdminUnused" ${unused ? 'checked' : ''} class="rounded border-slate-600">
                         <span>이 자리 사용 안 함 (비활성)</span>
@@ -25609,7 +25635,7 @@ ${subjectLine}
                     <label class="block text-[10px] text-slate-300 font-bold">구매자 / 앉힐 학생
                         <select id="busAdminAssignee" class="mt-1 w-full bg-slate-900 border border-slate-600 text-white px-2 py-2 rounded text-xs" ${unused ? 'disabled' : ''}>${ownerOptions}</select>
                     </label>
-                    <p class="text-[9px] text-slate-500 leading-relaxed">구매자를 비우면 낸 봉을 돌려줍니다. 다른 자리에 구입한 학생을 고르면 그 구입을 이쪽으로 옮기고, 이 자리에도 구매자가 있으면 자리를 맞바꿉니다. 비활성으로 바꿔도 낸 봉을 돌려줍니다.</p>
+                    <p class="text-[9px] text-slate-500 leading-relaxed">구매자를 비우면 그 자리의 봉만 돌려줍니다. 구입 자리가 하나뿐인 학생을 고르면 그 구입을 이쪽으로 옮기거나, 이 자리에도 구매자가 있으면 맞바꿉니다. 이미 여러 자리를 가진 학생은 다른 자리를 옮기지 않고 이 자리만 바꿉니다. 비활성으로 바꿔도 그 자리의 봉만 돌려줍니다.</p>
                     <div class="flex gap-2">
                         <button type="button" id="busAdminSave" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 rounded-xl text-xs">저장</button>
                         <button type="button" id="busAdminCancel" class="bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold py-2.5 px-3 rounded-xl text-xs border border-slate-600">취소</button>
@@ -25657,6 +25683,12 @@ ${subjectLine}
                     } else if (preview.kind === 'replace') {
                         needsAsk = true;
                         confirmMsg = `${seatId + 1}번 구매자를 ${busSeatName(newSelected)}(으)로 바꿀까요?\n${ownerName}에게 ${formatBongAmount(seat.paid)}를 돌려줍니다.`;
+                        if (preview.otherOwnedCount > 1) {
+                            confirmMsg += `\n${busSeatName(newSelected)}의 다른 구입 자리는 그대로 둡니다.`;
+                        }
+                    } else if (preview.kind === 'assign' && preview.otherOwnedCount > 1) {
+                        needsAsk = true;
+                        confirmMsg = `${busSeatName(newSelected)}은(는) 이미 구입한 자리가 ${preview.otherOwnedCount}개 있습니다.\n${seatId + 1}번에는 이름만 앉히고, 구입한 자리는 옮기지 않습니다.`;
                     }
                 }
                 d.remove();

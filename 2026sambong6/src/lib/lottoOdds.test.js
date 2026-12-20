@@ -192,6 +192,6 @@ describe('앱 추첨 연결', () => {
         assert.match(src, /const roll = rollMysteryDiceFace\(pick\);/);
         assert.equal(src.includes('Math.floor(Math.random() * 11) * 10'), false);
         assert.match(src, /APP_VERSION = 'v2\.26'/);
-        assert.equal(src.includes('각 금액 균등 확률'), false);
+        assert.equal(src.includes('각 금액 균등 확률!'), true);
     });
 });

@@ -31607,7 +31607,7 @@ ${subjectLine}
                 }
                 const remainRb = getShopDailyPurchaseRemaining(window.playerState, id);
                 const ok = await window.customConfirm(
-                    `[${name}]을(를) ${formatBongAmount(price)}에 열어볼까요?\n(0~100${getCurrencyUnit()} 획득 가능)\n오늘 남은 구매: ${remainRb}/${SHOP_DAILY_PURCHASE_LIMIT}회`
+                    `[${name}]을(를) ${formatBongAmount(price)}에 열어볼까요?\n(0~100${getCurrencyUnit()} 획득 가능, 각 금액 균등 확률!)\n오늘 남은 구매: ${remainRb}/${SHOP_DAILY_PURCHASE_LIMIT}회`
                 );
                 if (!ok) return;
                 if (!window.playerState.isAdmin) window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) - price);

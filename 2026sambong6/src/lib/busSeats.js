@@ -181,6 +181,22 @@ export function minBusSeatBid(seat) {
     return Math.max(0, sanitizeBusSeatPrice(seat.price, BUS_SEAT_DEFAULT_PRICE));
 }
 
+/**
+ * 다른 학생이 이 자리를 더 비싸게 살 때 원래 주인에게 돌려줄 금액.
+ * 빈 자리, 본인 자리, 낸 금액이 0인 자리(마스터 무료 배정)는 환불하지 않습니다.
+ */
+export function busSeatOutbidRefund(seat, buyerId) {
+    if (!seat || seat.hidden) return null;
+    const owner = cleanId(seat.owner);
+    const buyer = cleanId(buyerId);
+    if (!owner || !buyer || owner === buyer) return null;
+    const amount = sanitizeBusPaid(seat.paid);
+    if (amount <= 0) return null;
+    const seatId = Math.floor(Number(seat.id));
+    if (!Number.isFinite(seatId) || seatId < 0 || seatId >= BUS_SEAT_COUNT) return null;
+    return { studentId: owner, amount, seatId, kind: 'outbid' };
+}
+
 function findOwnedSeats(seats, studentId) {
     const id = cleanId(studentId);
     if (!id) return [];
@@ -245,7 +261,8 @@ export function applyBusSeatPurchase({
         };
     }
     const minBid = minBusSeatBid(seat);
-    if (bidN < minBid) {
+    // 주인이 있으면 새 가격 > 기존 가격(paid)만 허용합니다. 같거나 더 싸면 거절합니다.
+    if (bidN < minBid || (prevOwner && bidN <= prevPaid)) {
         return {
             ok: false,
             reason: 'low',
@@ -253,6 +270,7 @@ export function applyBusSeatPurchase({
             minBid,
             currentPaid: prevPaid,
             listPrice: seat.price,
+            occupied: !!prevOwner,
         };
     }
 
@@ -277,9 +295,8 @@ export function applyBusSeatPurchase({
     });
 
     const refunds = [];
-    if (prevOwner && prevPaid > 0) {
-        refunds.push({ studentId: prevOwner, amount: prevPaid, seatId: sid, kind: 'outbid' });
-    }
+    const outbidRefund = busSeatOutbidRefund(seat, buyer);
+    if (outbidRefund) refunds.push(outbidRefund);
 
     seat.owner = buyer;
     seat.paid = bidN;

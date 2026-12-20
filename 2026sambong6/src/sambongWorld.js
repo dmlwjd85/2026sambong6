@@ -926,6 +926,7 @@ import {
 } from './lib/studentPassword.js';
 import { buildGroupBuyOrder, groupBuyOrderHtml, pendingGroupBuyOrders } from './lib/groupBuyOrder.js';
 import { bankHistoryHtml } from './lib/bankHistory.js';
+import { rollMysteryDiceFace, rollRandomBoxAmount } from './lib/lottoOdds.js';
 
 /** 마스터 지급 등: 로컬 캐시가 아닌 서버 최신 문서를 읽어 합산(캐시 기준 덮어쓰기로 새로고침 후 수치가 되돌아가는 현상 방지) */
 async function readStudentDocPreferServer(ref) {
@@ -1484,7 +1485,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.25';
+        const APP_VERSION = 'v2.26';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -31610,7 +31611,7 @@ ${subjectLine}
                 );
                 if (!ok) return;
                 if (!window.playerState.isAdmin) window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) - price);
-                const result = Math.floor(Math.random() * 11) * 10;
+                const result = rollRandomBoxAmount();
                 window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) + result);
                 playSfx('bong', result >= 50);
 
@@ -31666,7 +31667,7 @@ ${subjectLine}
 
                 if (!window.playerState.isAdmin) window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) - bet);
 
-                const roll = Math.floor(Math.random() * 6) + 1;
+                const roll = rollMysteryDiceFace(pick);
                 await window.runDiceRollAnimation(roll);
 
                 const win = roll === pick;
@@ -32793,7 +32794,7 @@ ${subjectLine}
 
             const poolRef = doc(db, 'artifacts', appId, 'public', 'data', 'shopGroupBuy', shopId);
             let savedContribs = null;
-            const resultRoll = shopId === 'item_random' ? Math.floor(Math.random() * 11) * 10 : 0;
+            const resultRoll = shopId === 'item_random' ? rollRandomBoxAmount() : 0;
             let shares = {};
 
             try {

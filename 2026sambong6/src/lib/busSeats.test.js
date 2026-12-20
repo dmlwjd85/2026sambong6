@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
     BUS_SEAT_COUNT,
     BUS_SEAT_DEFAULT_PRICE,
@@ -10,6 +13,7 @@ import {
     applyBusSeatWalletChanges,
     busLayoutCells,
     busWideGridArea,
+    busSeatOutbidRefund,
     busSeatOwnerOf,
     busSeatStatusLine,
     busSeatSummary,
@@ -135,7 +139,35 @@ describe('버스 자리 구입·입찰 환불', () => {
         assert.equal(same.ok, false);
         assert.equal(same.reason, 'low');
         assert.equal(same.minBid, 11);
+        assert.equal(same.occupied, true);
         assert.equal(first.state.seats[0].owner, '1');
+
+        const cheaper = applyBusSeatPurchase({
+            state: first.state,
+            seatId: 0,
+            buyerId: '2',
+            bid: 9,
+            buyerBong: 50,
+            purchaseId: 'buy-cheap',
+        });
+        assert.equal(cheaper.ok, false);
+        assert.equal(cheaper.reason, 'low');
+        assert.equal(cheaper.minBid, 11);
+        assert.equal(first.state.seats[0].owner, '1');
+        assert.equal(first.state.seats[0].paid, 10);
+
+        const higher = applyBusSeatPurchase({
+            state: first.state,
+            seatId: 0,
+            buyerId: '2',
+            bid: 11,
+            buyerBong: 50,
+            purchaseId: 'buy-higher',
+        });
+        assert.equal(higher.ok, true);
+        assert.equal(higher.state.seats[0].owner, '2');
+        assert.equal(higher.state.seats[0].paid, 11);
+        assert.deepEqual(higher.refunds, [{ studentId: '1', amount: 10, seatId: 0, kind: 'outbid' }]);
     });
 
     it('더 높은 가격이면 구매자가 바뀌고 기존 구매자는 낸 봉만 돌려받는다', () => {
@@ -274,7 +306,133 @@ describe('버스 자리 구입·입찰 환불', () => {
         assert.equal(retry.already, true);
         assert.equal(retry.charge, 0);
         assert.equal(retry.buyerBong, 40);
+        assert.equal(retry.refunds.length, 0);
         assert.equal(first.state.seats[4].paid, 10);
+    });
+
+    it('빈 자리·본인 자리·낸 봉이 없는 자리는 입찰 환불 대상이 아니다', () => {
+        const empty = emptyBusState().seats[0];
+        assert.equal(busSeatOutbidRefund(empty, '2'), null);
+
+        const owned = applyBusSeatPurchase({
+            state: emptyBusState(),
+            seatId: 2,
+            buyerId: '4',
+            bid: 10,
+            buyerBong: 20,
+            purchaseId: 'own-2',
+        });
+        assert.deepEqual(
+            busSeatOutbidRefund(owned.state.seats[2], '7'),
+            { studentId: '4', amount: 10, seatId: 2, kind: 'outbid' },
+        );
+        assert.equal(busSeatOutbidRefund(owned.state.seats[2], '4'), null);
+
+        const bought = applyBusSeatPurchase({
+            state: emptyBusState(),
+            seatId: 5,
+            buyerId: '8',
+            bid: 10,
+            buyerBong: 20,
+            purchaseId: 'paid-then-replace',
+        });
+        const assigned = applyBusSeatAdminAssign({
+            state: bought.state,
+            seatId: 5,
+            selectedId: '9',
+            actionId: 'admin-free',
+        });
+        assert.equal(assigned.state.seats[5].owner, '9');
+        assert.equal(assigned.state.seats[5].paid, 0);
+        assert.equal(busSeatOutbidRefund(assigned.state.seats[5], '1'), null);
+
+        const taken = applyBusSeatPurchase({
+            state: assigned.state,
+            seatId: 5,
+            buyerId: '1',
+            bid: 1,
+            buyerBong: 10,
+            purchaseId: 'take-free',
+        });
+        assert.equal(taken.ok, true);
+        assert.equal(taken.state.seats[5].owner, '1');
+        assert.equal(taken.refunds.length, 0);
+        const wallets = applyBusSeatWalletChanges({
+            buyerId: '1',
+            buyerBong: 10,
+            charge: taken.charge,
+            refunds: taken.refunds,
+            otherBongs: { 9: 3 },
+        });
+        assert.equal(wallets['1'], 9);
+        assert.equal(wallets['9'], undefined);
+    });
+
+    it('입찰로 자리를 넘긴 뒤 같은 구매 번호는 원래 주인에게 다시 환불하지 않는다', () => {
+        const first = applyBusSeatPurchase({
+            state: emptyBusState(),
+            seatId: 9,
+            buyerId: '2',
+            bid: 12,
+            buyerBong: 40,
+            purchaseId: 'owner-first',
+        });
+        const outbid = applyBusSeatPurchase({
+            state: first.state,
+            seatId: 9,
+            buyerId: '6',
+            bid: 20,
+            buyerBong: 30,
+            purchaseId: 'outbid-once',
+        });
+        assert.equal(outbid.ok, true);
+        assert.deepEqual(outbid.refunds, [{ studentId: '2', amount: 12, seatId: 9, kind: 'outbid' }]);
+
+        const retry = applyBusSeatPurchase({
+            state: outbid.state,
+            seatId: 9,
+            buyerId: '6',
+            bid: 20,
+            buyerBong: outbid.buyerBong,
+            purchaseId: 'outbid-once',
+        });
+        assert.equal(retry.ok, true);
+        assert.equal(retry.already, true);
+        assert.equal(retry.charge, 0);
+        assert.equal(retry.refunds.length, 0);
+        assert.equal(retry.state.seats[9].owner, '6');
+        assert.equal(retry.state.seats[9].paid, 20);
+
+        const wallets = applyBusSeatWalletChanges({
+            buyerId: '6',
+            buyerBong: 30,
+            charge: retry.charge,
+            refunds: retry.refunds,
+            otherBongs: { 2: 28 },
+        });
+        assert.equal(wallets['6'], 30);
+        assert.equal(wallets['2'], undefined);
+    });
+
+    it('빈 자리를 처음 사면 환불 목록이 비고 구매자만 낸다', () => {
+        const bought = applyBusSeatPurchase({
+            state: emptyBusState(),
+            seatId: 0,
+            buyerId: '3',
+            bid: 10,
+            buyerBong: 15,
+            purchaseId: 'fresh',
+        });
+        assert.equal(bought.ok, true);
+        assert.equal(bought.prevOwner, null);
+        assert.equal(bought.refunds.length, 0);
+        const wallets = applyBusSeatWalletChanges({
+            buyerId: '3',
+            buyerBong: 15,
+            charge: bought.charge,
+            refunds: bought.refunds,
+        });
+        assert.deepEqual(wallets, { 3: 5 });
     });
 
     it('비우면 기존 구매자에게 paid만 환불한다', () => {
@@ -801,5 +959,29 @@ describe('한 학생의 버스 자리 추가 구입', () => {
         assert.equal(bulk.state.seats[8].owner, '3');
         assert.equal(bulk.state.seats[8].paid, 12);
         assert.equal(busSeatsOwnedBy(bulk.state, '3').map((s) => s.id).join(','), '8');
+    });
+});
+
+describe('버스 자리 구입 화면·저장', () => {
+    it('구입 트랜잭션이 원래 주인 지갑에 환불을 적고 버전은 v2.27이다', () => {
+        const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../sambongWorld.js'), 'utf8');
+        const start = src.indexOf('window.buyBusSeat = async function');
+        const end = src.indexOf('window.openBusSeatAdmin = async function');
+        assert.ok(start > 0, 'buyBusSeat 핸들러가 있어야 합니다');
+        assert.ok(end > start, 'buyBusSeat 다음에 관리 화면이 있어야 합니다');
+        const body = src.slice(start, end);
+        assert.match(body, /busSeatOutbidRefund/);
+        assert.match(body, /applyBusSeatWalletChanges/);
+        assert.match(body, /busSeatRefund/);
+        assert.match(body, /기존 구매자/);
+        assert.match(src, /maybeShowBusSeatRefundNotice/);
+        assert.match(src, /APP_VERSION = 'v2\.27'/);
+        const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../index.html'), 'utf8');
+        assert.match(html, /원래 주인은 그 자리에 냈던 봉을 그대로 돌려받습니다/);
+        assert.match(html, /기존 가격보다 반드시 더 비싸야 살 수 있고/);
+        assert.match(html, /id="busSeatRefundHint"/);
+        assert.match(body, /customPrompt\(hint, 'number'/);
+        assert.match(body, /min: minBid/);
+        assert.match(src, /이미 팔린 자리는 기존 가격보다 더 비싸야 합니다/);
     });
 });

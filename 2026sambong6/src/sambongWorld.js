@@ -793,8 +793,10 @@ import {
     applyBusSeatPurchase,
     applyBusSeatRelease,
     applyBusSeatWalletChanges,
+    busSeatOutbidRefund,
     busLayoutCells,
-    busSeatSummary,
+    busSeatStatusLine,
+    busSeatsOwnedBy,
     emptyBusState,
     isBusSeatDisabled,
     minBusSeatBid,
@@ -925,6 +927,7 @@ import {
 } from './lib/studentPassword.js';
 import { buildGroupBuyOrder, groupBuyOrderHtml, pendingGroupBuyOrders } from './lib/groupBuyOrder.js';
 import { bankHistoryHtml } from './lib/bankHistory.js';
+import { rollMysteryDiceFace, rollRandomBoxAmount } from './lib/lottoOdds.js';
 
 /** 마스터 지급 등: 로컬 캐시가 아닌 서버 최신 문서를 읽어 합산(캐시 기준 덮어쓰기로 새로고침 후 수치가 되돌아가는 현상 방지) */
 async function readStudentDocPreferServer(ref) {
@@ -1483,7 +1486,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.25';
+        const APP_VERSION = 'v2.28';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -21841,7 +21844,7 @@ ${subjectLine}
             if (noBtn) noBtn.onclick = () => finish(false);
         });
 
-        window.customPrompt = (m, type="password") => new Promise(r => {
+        window.customPrompt = (m, type="password", inputOpts = {}) => new Promise(r => {
             const d = document.createElement('div'); 
             d.className = "sambong-custom-modal fixed inset-0 z-[800] flex items-center justify-center bg-black/80 px-4";
             d.innerHTML = `
@@ -21849,6 +21852,7 @@ ${subjectLine}
                     <h3 class="text-xl font-display text-sb-gold">입력</h3>
                     <p class="text-xs sm:text-sm text-slate-300 whitespace-pre-wrap">${m}</p>
                     <input type="${type}" class="js-custom-prompt-input w-full bg-slate-800 text-white rounded px-4 py-2 text-center my-2 font-bold">
+                    <p class="js-custom-prompt-error hidden text-[11px] text-rose-300 font-bold"></p>
                     <div class="flex gap-4">
                         <button type="button" class="js-custom-prompt-no bg-slate-700 text-white font-bold py-2 w-full rounded">취소</button>
                         <button type="button" class="js-custom-prompt-yes bg-emerald-500 text-white font-bold py-2 w-full rounded">확인</button>
@@ -21856,12 +21860,39 @@ ${subjectLine}
                 </div>`;
             sambongModalHost().appendChild(d);
             const inputEl = d.querySelector('.js-custom-prompt-input');
+            const errEl = d.querySelector('.js-custom-prompt-error');
             const yesBtn = d.querySelector('.js-custom-prompt-yes');
             const noBtn = d.querySelector('.js-custom-prompt-no');
+            const opts = inputOpts && typeof inputOpts === 'object' ? inputOpts : {};
+            if (inputEl && type === 'number') {
+                if (opts.min != null) inputEl.min = String(opts.min);
+                if (opts.max != null) inputEl.max = String(opts.max);
+                inputEl.step = opts.step != null ? String(opts.step) : '1';
+                if (opts.value != null) inputEl.value = String(opts.value);
+            }
             if (inputEl) inputEl.focus();
             let done = false;
             const finish = (v) => { if (done) return; done = true; d.remove(); r(v); };
-            if (yesBtn) yesBtn.onclick = () => finish(inputEl ? inputEl.value : '');
+            if (yesBtn) yesBtn.onclick = () => {
+                const raw = inputEl ? inputEl.value : '';
+                if (type === 'number' && opts.min != null) {
+                    const n = Math.floor(Number(raw));
+                    const minN = Math.floor(Number(opts.min));
+                    const maxN = opts.max != null ? Math.floor(Number(opts.max)) : null;
+                    if (!Number.isFinite(n) || n < minN || (maxN != null && n > maxN)) {
+                        if (errEl) {
+                            errEl.textContent = opts.minMessage
+                                || (maxN != null
+                                    ? `${minN} 이상 ${maxN} 이하로 입력해 주세요.`
+                                    : `${minN} 이상으로 입력해 주세요.`);
+                            errEl.classList.remove('hidden');
+                        }
+                        if (inputEl) inputEl.focus();
+                        return;
+                    }
+                }
+                finish(raw);
+            };
             if (noBtn) noBtn.onclick = () => finish(null);
         });
 
@@ -23100,6 +23131,7 @@ ${subjectLine}
                                     _prevXpFromSnapshot = nx;
 
                                     applyOwnStudentDocPreservingDragonBalls(myData, myId);
+                                    maybeShowBusSeatRefundNotice(myData);
                                     /** 스냅샷이 어제 quests·lastDailyReset을 다시 주면 자정 초기화가 덮어씌워지는 문제 보정(학생만, 알림 없음) */
                                     if (myId !== 'gm' && myId !== 'gm_a' && !window.playerState.isAdmin) {
                                         const dq = applyDailyQuestResetIfNewDay({ silent: true });
@@ -25205,6 +25237,47 @@ ${subjectLine}
             return STUDENT_NAMES[id] || id;
         }
 
+        /** 접속 중인 원래 주인에게 버스 자리 환불을 바로 알려 줍니다. 첫 스냅샷의 지난 기록은 다시 띄우지 않습니다. */
+        function maybeShowBusSeatRefundNotice(myData) {
+            if (!myData || (window.playerState && (window.playerState.isAdmin || window.playerState.isGuest))) return;
+            const logs = Array.isArray(myData.bongChangeLog) ? myData.bongChangeLog : [];
+            let latest = null;
+            for (let i = logs.length - 1; i >= 0; i -= 1) {
+                if (logs[i] && logs[i].source === 'busSeatRefund') {
+                    latest = logs[i];
+                    break;
+                }
+            }
+            const at = latest ? (Number(latest.at) || 0) : 0;
+            if (window._busSeatRefundNoticeSeenAt == null) {
+                window._busSeatRefundNoticeSeenAt = at;
+                return;
+            }
+            if (!(at > window._busSeatRefundNoticeSeenAt)) return;
+            window._busSeatRefundNoticeSeenAt = at;
+            const seatNo = Number.isFinite(Number(latest.seatId)) ? (Math.floor(Number(latest.seatId)) + 1) : '';
+            const amount = formatBongAmount(Math.abs(Number(latest.delta) || 0));
+            const seatLabel = seatNo ? `${seatNo}번 버스 자리` : '버스 자리';
+            const text = `${seatLabel}를 다른 친구가 더 높은 가격에 사서, 내가 낸 ${amount}를 돌려받았습니다. 은행 사용 기록에도 남습니다.`;
+            const hint = document.getElementById('busSeatRefundHint');
+            if (hint) {
+                hint.textContent = text;
+                hint.classList.remove('hidden');
+            }
+            void window.customAlert(`🚌 ${text}`);
+        }
+
+        function busSeatHintLine(state) {
+            const board = sanitizeBusState(state);
+            let line = busSeatStatusLine(board);
+            const me = window.playerState;
+            if (!me || me.isGuest || me.isAdmin) return line;
+            const mine = busSeatsOwnedBy(board, me.id);
+            if (!mine.length) return `${line} · 내 자리 없음`;
+            const labels = mine.map((s) => `${s.id + 1}번${s.hidden ? '(비활성)' : ''}`).join(', ');
+            return `${line} · 내 자리 ${labels}`;
+        }
+
         function busSeatBuyErrorMessage(code, extra = {}) {
             const unit = getCurrencyUnit();
             return {
@@ -25214,11 +25287,15 @@ ${subjectLine}
                 locked: '잠긴 자리는 구입할 수 없습니다.',
                 self: '이미 내가 구입한 자리입니다.',
                 bid: `제시 가격은 0~${BUS_SEAT_PRICE_MAX}${unit}만 가능합니다.`,
-                low: extra.minBid != null
-                    ? `지금 가격보다 높아야 합니다. 최소 ${formatBongAmount(extra.minBid)}`
-                    : '지금 가격보다 높은 금액을 제시해 주세요.',
+                low: extra.occupied
+                    ? (extra.minBid != null
+                        ? `이미 팔린 자리는 기존 가격보다 더 비싸야 합니다. 같은 가격이나 더 싼 가격으로는 살 수 없습니다. 최소 ${formatBongAmount(extra.minBid)}`
+                        : '이미 팔린 자리는 기존 가격보다 더 비싼 금액으로만 살 수 있습니다.')
+                    : (extra.minBid != null
+                        ? `기본 가격 이상으로 구입해 주세요. 최소 ${formatBongAmount(extra.minBid)}`
+                        : '기본 가격 이상의 금액을 제시해 주세요.'),
                 funds: extra.need != null
-                    ? `잔액이 부족합니다. (필요 ${formatBongAmount(extra.need)}, 지갑 ${formatBongAmount(extra.wallet || 0)}${extra.credit ? `, 기존 자리 환불 ${formatBongAmount(extra.credit)}` : ''})`
+                    ? `잔액이 부족합니다. (필요 ${formatBongAmount(extra.need)}, 지갑 ${formatBongAmount(extra.wallet || 0)})`
                     : '잔액이 부족합니다.',
                 missing: '자리를 찾을 수 없습니다.',
             }[code] || ('구입에 실패했습니다. ' + code);
@@ -25260,10 +25337,9 @@ ${subjectLine}
             if (!grid) return;
             const force = !!(opts && opts.force);
             if (window._busSeatAdminDirty && !force) {
-                const sumLive = busSeatSummary(sanitizeBusState(window.busSeatState));
                 const hintLive = document.getElementById('busSeatHint');
                 if (hintLive) {
-                    hintLive.textContent = `활성 ${sumLive.active}석 · 구입 ${sumLive.owned}석 · 앉은 ${sumLive.filled}명 · 고정 ${sumLive.locked}석 · 비활성 ${sumLive.hidden}석 · 저장 안 한 변경 있음`;
+                    hintLive.textContent = `${busSeatHintLine(window.busSeatState)} · 저장 안 한 변경 있음`;
                 }
                 return;
             }
@@ -25281,12 +25357,12 @@ ${subjectLine}
             if (admin && bulkPriceEl && !window._busSeatAdminDirty) {
                 bulkPriceEl.value = String(BUS_SEAT_DEFAULT_PRICE);
             }
-            const sum = busSeatSummary(window.busSeatState);
             const hint = document.getElementById('busSeatHint');
-            if (hint) {
-                hint.textContent = `활성 ${sum.active}석 · 구입 ${sum.owned}석 · 앉은 ${sum.filled}명 · 고정 ${sum.locked}석 · 비활성 ${sum.hidden}석`;
-            }
+            if (hint) hint.textContent = busSeatHintLine(window.busSeatState);
             const seats = window.busSeatState.seats;
+            const myId = (!admin && window.playerState && !window.playerState.isGuest)
+                ? String(window.playerState.id || '')
+                : '';
             grid.innerHTML = busLayoutCells().map((cell) => {
                 const pos = `--bus-row:${cell.row};--bus-col:${cell.col}`;
                 if (cell.kind === 'aisle') {
@@ -25296,6 +25372,7 @@ ${subjectLine}
                 const unused = isBusSeatDisabled(seat);
                 const ownerName = busSeatName(seat.owner);
                 const assignName = busSeatName(seat.assignee);
+                const mine = !!(myId && String(seat.owner || '') === myId);
                 const buyable = !unused && !seat.locked;
                 let cls = 'bus-seat';
                 if (admin) cls += ' is-admin';
@@ -25305,6 +25382,7 @@ ${subjectLine}
                 else if (ownerName) cls += ' is-owned';
                 else if (assignName) cls += ' is-filled';
                 else cls += ' is-empty';
+                if (mine) cls += ' is-mine';
                 const status = unused
                     ? '비활성'
                     : (seat.locked
@@ -25327,7 +25405,8 @@ ${subjectLine}
                     </div>`;
                 }
                 const click = buyable ? `onclick="window.buyBusSeat(${seat.id})"` : '';
-                return `<div class="${cls}" style="${pos}" ${click}>
+                const mineLabel = mine ? ` aria-label="${cell.no}번 내 자리"` : '';
+                return `<div class="${cls}" style="${pos}" ${click}${mineLabel}>
                     <span class="bus-seat-no">${cell.no}번</span>
                     <span class="bus-seat-name">${escapeHtmlAttr(status)}</span>
                     ${priceText ? `<span class="bus-seat-price">${escapeHtmlAttr(priceText)}</span>` : ''}
@@ -25493,14 +25572,36 @@ ${subjectLine}
             }
             const minBid = minBusSeatBid(seat);
             const ownerName = seat.owner ? busSeatName(seat.owner) : '';
+            const already = busSeatsOwnedBy(window.busSeatState, buyerId);
+            const previewRefund = busSeatOutbidRefund(seat, buyerId);
+            const keepLine = already.length
+                ? `\n이미 가진 ${already.map((s) => `${s.id + 1}번`).join(', ')} 자리는 비우지 않고, 이 자리를 추가로 삽니다.`
+                : '';
             const hint = seat.owner
-                ? `${sid + 1}번 자리는 ${ownerName}이(가) ${formatBongAmount(seat.paid)}에 갖고 있습니다.\n더 높은 가격을 내면 자리를 가져오고, 그분은 낸 ${getCurrencyUnit()}을(를) 그대로 돌려받습니다.\n제시 가격 (최소 ${formatBongAmount(minBid)}):`
-                : `${sid + 1}번 자리를 구입합니다.\n기본 가격 ${formatBongAmount(seat.price)} · 최소 ${formatBongAmount(minBid)}\n제시 가격:`;
+                ? (previewRefund
+                    ? `${sid + 1}번 자리는 ${ownerName}이(가) ${formatBongAmount(seat.paid)}에 갖고 있습니다.\n기존 가격보다 더 비싼 금액으로만 살 수 있습니다. 같은 가격이나 더 싼 가격은 안 됩니다.\n더 높은 가격을 내면 이 자리만 가져오고, 그분은 낸 ${formatBongAmount(previewRefund.amount)}을(를) 그대로 돌려받습니다.${keepLine}\n제시 가격 (최소 ${formatBongAmount(minBid)}):`
+                    : `${sid + 1}번 자리는 ${ownerName}이(가) 갖고 있습니다.\n기존 가격보다 더 비싼 금액으로만 살 수 있습니다. 같은 가격이나 더 싼 가격은 안 됩니다.\n더 높은 가격을 내면 이 자리만 가져옵니다. 그분이 낸 봉이 없어 돌려줄 금액은 없습니다.${keepLine}\n제시 가격 (최소 ${formatBongAmount(minBid)}):`)
+                : `${sid + 1}번 자리를 구입합니다.\n기본 가격 ${formatBongAmount(seat.price)} · 최소 ${formatBongAmount(minBid)}${keepLine}\n제시 가격:`;
             window._busSeatBuyRunning = true;
             try {
-                const raw = await window.customPrompt(hint, 'number');
+                const raw = await window.customPrompt(hint, 'number', {
+                    min: minBid,
+                    max: BUS_SEAT_PRICE_MAX,
+                    step: 1,
+                    value: minBid,
+                    minMessage: seat.owner
+                        ? `이미 팔린 자리는 기존 가격보다 더 비싸야 합니다. 최소 ${formatBongAmount(minBid)}`
+                        : `기본 가격 이상으로 입력해 주세요. 최소 ${formatBongAmount(minBid)}`,
+                });
                 if (raw == null || String(raw).trim() === '') return;
                 const bid = Math.floor(Number(raw));
+                if (!Number.isFinite(bid) || bid < minBid) {
+                    return window.customAlert(busSeatBuyErrorMessage('low', {
+                        minBid,
+                        occupied: !!seat.owner,
+                        currentPaid: seat.owner ? seat.paid : 0,
+                    }));
+                }
                 const preview = applyBusSeatPurchase({
                     state: window.busSeatState,
                     seatId: sid,
@@ -25512,11 +25613,15 @@ ${subjectLine}
                     return window.customAlert(busSeatBuyErrorMessage(preview.reason, preview));
                 }
                 let confirmMsg = `${sid + 1}번 자리를 ${formatBongAmount(bid)}에 구입할까요?`;
-                if (preview.prevOwner) {
-                    confirmMsg += `\n기존 구매자 ${busSeatName(preview.prevOwner)}에게 ${formatBongAmount(seat.paid)}를 돌려줍니다.`;
+                const confirmRefund = (preview.refunds || [])[0];
+                if (confirmRefund && confirmRefund.amount > 0) {
+                    confirmMsg += `\n기존 구매자 ${busSeatName(confirmRefund.studentId)}에게 ${formatBongAmount(confirmRefund.amount)}를 돌려줍니다.`;
+                } else if (preview.prevOwner) {
+                    confirmMsg += `\n기존 구매자 ${busSeatName(preview.prevOwner)}의 자리가 바뀝니다. 낸 봉이 없어 돌려줄 금액은 없습니다.`;
                 }
-                if (preview.vacatedSeatIds && preview.vacatedSeatIds.length) {
-                    confirmMsg += `\n내가 갖고 있던 ${preview.vacatedSeatIds.map((n) => `${n + 1}번`).join(', ')} 자리는 비우고 낸 돈을 돌려받습니다.`;
+                const kept = busSeatsOwnedBy(preview.state, buyerId).filter((s) => s.id !== sid);
+                if (kept.length) {
+                    confirmMsg += `\n이미 가진 ${kept.map((s) => `${s.id + 1}번`).join(', ')} 자리는 그대로 둡니다.`;
                 }
                 const ok = await window.customConfirm(confirmMsg);
                 if (!ok) return;
@@ -25528,6 +25633,7 @@ ${subjectLine}
                 let appliedBuyerBong = null;
                 let appliedBid = bid;
                 let appliedState = null;
+                let appliedRefund = null;
                 await runWithNetworkRetry(async () => {
                     await runTransaction(db, async (transaction) => {
                         const busRef = busSeatDocRef();
@@ -25597,6 +25703,7 @@ ${subjectLine}
                         appliedBuyerBong = nextWallets[buyerId];
                         appliedBid = applied.charge;
                         appliedState = applied.state;
+                        appliedRefund = (applied.refunds || [])[0] || null;
                     });
                 }, '버스 자리 구입');
 
@@ -25606,7 +25713,11 @@ ${subjectLine}
                 if (appliedState) window.busSeatState = appliedState;
                 if (typeof updateUI === 'function') updateUI();
                 if (typeof window.renderBusSeats === 'function') window.renderBusSeats();
-                await window.customAlert(`🚌 ${sid + 1}번 자리를 ${formatBongAmount(appliedBid)}에 구입했습니다.`);
+                let doneMsg = `🚌 ${sid + 1}번 자리를 ${formatBongAmount(appliedBid)}에 구입했습니다.`;
+                if (appliedRefund && appliedRefund.amount > 0) {
+                    doneMsg += `\n기존 구매자 ${busSeatName(appliedRefund.studentId)}에게 ${formatBongAmount(appliedRefund.amount)}를 돌려주었습니다.`;
+                }
+                await window.customAlert(doneMsg);
             } catch (e) {
                 const code = String(e && e.message ? e.message : e);
                 console.error('buyBusSeat', e);
@@ -25630,6 +25741,12 @@ ${subjectLine}
             const ownerName = seat.owner ? busSeatName(seat.owner) : '없음';
             const owned = !!seat.owner;
             const currentPick = String(seat.owner || seat.assignee || '');
+            const ownerOthers = owned
+                ? busSeatsOwnedBy(window.busSeatState, seat.owner).filter((s) => s.id !== seatId)
+                : [];
+            const ownerExtra = ownerOthers.length
+                ? `<p class="text-[9px] text-amber-200/90 text-center">이 학생의 다른 구입: ${ownerOthers.map((s) => `${s.id + 1}번`).join(', ')}</p>`
+                : '';
             const ownerOptions = ['<option value="">(비움)</option>']
                 .concat(getActiveStudentIds().map((sid) => {
                     const id = String(sid);
@@ -25648,6 +25765,7 @@ ${subjectLine}
                         · 앉은 사람: ${escapeHtmlGb(assignName)}
                         · ${unused ? '<span class="text-slate-400 font-bold">비활성</span>' : (seat.locked ? '<span class="text-rose-400 font-bold">고정</span>' : '<span class="text-emerald-300 font-bold">구입·뽑기</span>')}
                     </p>
+                    ${ownerExtra}
                     <label class="flex items-center gap-2 text-[10px] text-slate-300 font-bold bg-slate-900/60 border border-slate-700 rounded-xl px-3 py-2">
                         <input type="checkbox" id="busAdminUnused" ${unused ? 'checked' : ''} class="rounded border-slate-600">
                         <span>이 자리 사용 안 함 (비활성)</span>
@@ -25662,7 +25780,7 @@ ${subjectLine}
                     <label class="block text-[10px] text-slate-300 font-bold">구매자 / 앉힐 학생
                         <select id="busAdminAssignee" class="mt-1 w-full bg-slate-900 border border-slate-600 text-white px-2 py-2 rounded text-xs" ${unused ? 'disabled' : ''}>${ownerOptions}</select>
                     </label>
-                    <p class="text-[9px] text-slate-500 leading-relaxed">구매자를 비우면 낸 봉을 돌려줍니다. 다른 자리에 구입한 학생을 고르면 그 구입을 이쪽으로 옮기고, 이 자리에도 구매자가 있으면 자리를 맞바꿉니다. 비활성으로 바꿔도 낸 봉을 돌려줍니다.</p>
+                    <p class="text-[9px] text-slate-500 leading-relaxed">구매자를 비우면 그 자리의 봉만 돌려줍니다. 구입 자리가 하나뿐인 학생을 고르면 그 구입을 이쪽으로 옮기거나, 이 자리에도 구매자가 있으면 맞바꿉니다. 이미 여러 자리를 가진 학생은 다른 자리를 옮기지 않고 이 자리만 바꿉니다. 비활성으로 바꿔도 그 자리의 봉만 돌려줍니다.</p>
                     <div class="flex gap-2">
                         <button type="button" id="busAdminSave" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 rounded-xl text-xs">저장</button>
                         <button type="button" id="busAdminCancel" class="bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold py-2.5 px-3 rounded-xl text-xs border border-slate-600">취소</button>
@@ -25710,6 +25828,12 @@ ${subjectLine}
                     } else if (preview.kind === 'replace') {
                         needsAsk = true;
                         confirmMsg = `${seatId + 1}번 구매자를 ${busSeatName(newSelected)}(으)로 바꿀까요?\n${ownerName}에게 ${formatBongAmount(seat.paid)}를 돌려줍니다.`;
+                        if (preview.otherOwnedCount > 1) {
+                            confirmMsg += `\n${busSeatName(newSelected)}의 다른 구입 자리는 그대로 둡니다.`;
+                        }
+                    } else if (preview.kind === 'assign' && preview.otherOwnedCount > 1) {
+                        needsAsk = true;
+                        confirmMsg = `${busSeatName(newSelected)}은(는) 이미 구입한 자리가 ${preview.otherOwnedCount}개 있습니다.\n${seatId + 1}번에는 이름만 앉히고, 구입한 자리는 옮기지 않습니다.`;
                     }
                 }
                 d.remove();
@@ -31631,7 +31755,7 @@ ${subjectLine}
                 );
                 if (!ok) return;
                 if (!window.playerState.isAdmin) window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) - price);
-                const result = Math.floor(Math.random() * 11) * 10;
+                const result = rollRandomBoxAmount();
                 window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) + result);
                 playSfx('bong', result >= 50);
 
@@ -31687,7 +31811,7 @@ ${subjectLine}
 
                 if (!window.playerState.isAdmin) window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) - bet);
 
-                const roll = Math.floor(Math.random() * 6) + 1;
+                const roll = rollMysteryDiceFace(pick);
                 await window.runDiceRollAnimation(roll);
 
                 const win = roll === pick;
@@ -32814,7 +32938,7 @@ ${subjectLine}
 
             const poolRef = doc(db, 'artifacts', appId, 'public', 'data', 'shopGroupBuy', shopId);
             let savedContribs = null;
-            const resultRoll = shopId === 'item_random' ? Math.floor(Math.random() * 11) * 10 : 0;
+            const resultRoll = shopId === 'item_random' ? rollRandomBoxAmount() : 0;
             let shares = {};
 
             try {

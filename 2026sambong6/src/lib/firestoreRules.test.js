@@ -1211,6 +1211,45 @@ describe('firestore rules: admins 허용목록', { skip: emulatorOn ? false : 'F
         await assertFails(setDoc(doc(guest, path), valid));
     });
 
+    it('버스 자리 입찰은 기존 규칙으로 자리 문서와 원래 주인 지갑 환불을 한 트랜잭션에 쓴다', async () => {
+        const busPath = 'artifacts/class1/public/data/estate/bus';
+        const ownerPath = 'artifacts/class1/public/data/students/student_4';
+        const buyerPath = 'artifacts/class1/public/data/students/student_7';
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const seed = context.firestore();
+            await setDoc(doc(seed, ownerPath), { xp: 10, bong: 20, bongChangeLog: [] });
+            await setDoc(doc(seed, buyerPath), { xp: 10, bong: 40, bongChangeLog: [] });
+            await setDoc(doc(seed, busPath), {
+                seats: [{ id: 0, owner: '4', paid: 10, assignee: '4', hidden: false, locked: false, price: 10 }],
+                purchaseHistory: [],
+            });
+        });
+        const db = anon().firestore();
+        await assertSucceeds(runTransaction(db, async (tx) => {
+            const busSnap = await tx.get(doc(db, busPath));
+            const ownerSnap = await tx.get(doc(db, ownerPath));
+            const buyerSnap = await tx.get(doc(db, buyerPath));
+            assert.equal(busSnap.exists(), true);
+            tx.set(doc(db, busPath), {
+                seats: [{ id: 0, owner: '7', paid: 16, assignee: '7', hidden: false, locked: false, price: 10 }],
+                purchaseHistory: [{ id: 'bus_0_7_1', studentId: '7', seatId: 0, price: 16, prevOwner: '4', kind: 'buy', at: 1 }],
+            });
+            tx.set(doc(db, buyerPath), {
+                bong: (Number(buyerSnap.data().bong) || 0) - 16,
+                bongChangeLog: [{ reason: '버스 1번 자리 구입', before: 40, after: 24, delta: -16, source: 'busSeatBuy' }],
+            }, { merge: true });
+            tx.set(doc(db, ownerPath), {
+                bong: (Number(ownerSnap.data().bong) || 0) + 10,
+                bongChangeLog: [{ reason: '버스 1번 자리 환불', before: 20, after: 30, delta: 10, source: 'busSeatRefund' }],
+            }, { merge: true });
+        }));
+        assert.equal((await getDoc(doc(db, ownerPath))).data().bong, 30);
+        assert.equal((await getDoc(doc(db, buyerPath))).data().bong, 24);
+        const guest = testEnv.unauthenticatedContext().firestore();
+        await assertFails(setDoc(doc(guest, busPath), { seats: [], purchaseHistory: [] }));
+        await assertFails(setDoc(doc(guest, ownerPath), { bong: 99 }, { merge: true }));
+    });
+
     it('익명 로그인은 OX 문제 은행과 마스터 PIN을 저장하고, 로그인 없으면 저장하지 못한다', async () => {
         const db = anon().firestore();
         await assertSucceeds(setDoc(doc(db, 'artifacts/class1/public/data/oxQuizBank/bank'), {

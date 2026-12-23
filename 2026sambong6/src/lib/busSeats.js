@@ -1,7 +1,9 @@
 /**
  * 45인승 버스 자리 뽑기·구입.
  * 앞쪽은 2+통로+2, 맨 뒷줄은 5칸입니다. 부동산 자리표와 같이 활성·비활성·고정·랜덤 배치를 둡니다.
- * 자리마다 기본 가격을 두고, 더 높은 가격을 내면 구매자가 바뀌며 기존 구매자는 낸 봉만 돌려받습니다.
+ * 자리마다 기본 가격을 두고, 더 높은 가격을 내면 그 자리의 구매자만 바뀌며 이전 구매자는 낸 봉만 돌려받습니다.
+ * 한 학생은 빈 자리를 여러 개 살 수 있습니다. 이미 가진 자리는 새 구입으로 비우지 않습니다.
+ * 문서 모양은 자리마다 owner 한 명입니다. 예전 1자리 데이터도 그대로 읽습니다.
  */
 
 export const BUS_SEAT_COUNT = 45;
@@ -179,6 +181,22 @@ export function minBusSeatBid(seat) {
     return Math.max(0, sanitizeBusSeatPrice(seat.price, BUS_SEAT_DEFAULT_PRICE));
 }
 
+/**
+ * 다른 학생이 이 자리를 더 비싸게 살 때 원래 주인에게 돌려줄 금액.
+ * 빈 자리, 본인 자리, 낸 금액이 0인 자리(마스터 무료 배정)는 환불하지 않습니다.
+ */
+export function busSeatOutbidRefund(seat, buyerId) {
+    if (!seat || seat.hidden) return null;
+    const owner = cleanId(seat.owner);
+    const buyer = cleanId(buyerId);
+    if (!owner || !buyer || owner === buyer) return null;
+    const amount = sanitizeBusPaid(seat.paid);
+    if (amount <= 0) return null;
+    const seatId = Math.floor(Number(seat.id));
+    if (!Number.isFinite(seatId) || seatId < 0 || seatId >= BUS_SEAT_COUNT) return null;
+    return { studentId: owner, amount, seatId, kind: 'outbid' };
+}
+
 function findOwnedSeats(seats, studentId) {
     const id = cleanId(studentId);
     if (!id) return [];
@@ -187,7 +205,9 @@ function findOwnedSeats(seats, studentId) {
 
 /**
  * 버스 자리 구입·입찰을 한 번에 계산합니다.
- * 환불액은 자리의 paid만 쓰고, 같은 학생이 다른 자리를 갖고 있으면 그 자리도 비우고 낸 봉을 돌려줍니다.
+ * 환불은 이번 자리의 이전 구매자가 낸 paid만 해당합니다.
+ * 구매자가 이미 가진 다른 자리는 그대로 두고, 제시 금액은 지갑에서만 냅니다.
+ * 본인 자리는 다시 살 수 없고, 다른 학생 자리는 더 높은 금액이 아니면 바꾸지 않습니다.
  */
 export function applyBusSeatPurchase({
     state,
@@ -241,7 +261,8 @@ export function applyBusSeatPurchase({
         };
     }
     const minBid = minBusSeatBid(seat);
-    if (bidN < minBid) {
+    // 주인이 있으면 새 가격 > 기존 가격(paid)만 허용합니다. 같거나 더 싸면 거절합니다.
+    if (bidN < minBid || (prevOwner && bidN <= prevPaid)) {
         return {
             ok: false,
             reason: 'low',
@@ -249,44 +270,33 @@ export function applyBusSeatPurchase({
             minBid,
             currentPaid: prevPaid,
             listPrice: seat.price,
+            occupied: !!prevOwner,
         };
     }
 
-    const vacates = [];
-    board.seats.forEach((s) => {
-        if (s.id === sid) return;
-        if (String(s.owner || '') === buyer) {
-            const paid = sanitizeBusPaid(s.paid);
-            vacates.push({ studentId: buyer, amount: paid, seatId: s.id, kind: 'vacate' });
-            s.owner = null;
-            s.paid = 0;
-            if (String(s.assignee || '') === buyer) s.assignee = null;
-        } else if (String(s.assignee || '') === buyer) {
-            s.assignee = null;
-        }
-    });
-
-    const vacateCredit = vacates.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
     const wallet = Math.floor(Number(buyerBong) || 0);
-    const nextBuyerBong = wallet + vacateCredit - bidN;
+    const nextBuyerBong = wallet - bidN;
     if (nextBuyerBong < 0) {
         return {
             ok: false,
             reason: 'funds',
             state: sanitizeBusState(state),
             need: bidN,
-            credit: vacateCredit,
+            credit: 0,
             wallet,
         };
     }
 
-    const refunds = [];
-    if (prevOwner && prevPaid > 0) {
-        refunds.push({ studentId: prevOwner, amount: prevPaid, seatId: sid, kind: 'outbid' });
-    }
-    vacates.forEach((v) => {
-        if (v.amount > 0) refunds.push(v);
+    // 뽑기로만 앉아 있던 칸은 비웁니다. 돈을 내고 산 다른 자리는 그대로 둡니다.
+    board.seats.forEach((s) => {
+        if (s.id === sid) return;
+        if (String(s.owner || '') === buyer) return;
+        if (String(s.assignee || '') === buyer) s.assignee = null;
     });
+
+    const refunds = [];
+    const outbidRefund = busSeatOutbidRefund(seat, buyer);
+    if (outbidRefund) refunds.push(outbidRefund);
 
     seat.owner = buyer;
     seat.paid = bidN;
@@ -313,14 +323,14 @@ export function applyBusSeatPurchase({
         prevOwner,
         minBid,
         seatId: sid,
-        vacatedSeatIds: vacates.map((v) => v.seatId),
+        vacatedSeatIds: [],
         purchaseId: pid,
     };
 }
 
 /**
  * 구입 결과를 지갑 잔액에 반영합니다.
- * 구매자는 차감(charge) 후 자기 자리 환불(vacate)을 받고, 이전 주인은 paid만 받습니다.
+ * 구매자는 이번 자리 금액(charge)만 내고, 그 자리의 이전 주인은 paid만 받습니다.
  */
 export function applyBusSeatWalletChanges({
     buyerId,
@@ -405,9 +415,10 @@ export function applyBusSeatRelease({
 
 /**
  * 마스터가 자리를 비우거나 구매자를 바꿉니다.
- * - 비우면 기존 구매자에게 paid만 환불합니다.
- * - 빈 자리로 옮기면 낸 paid를 그대로 가져가고 환불하지 않습니다.
- * - 다른 구매자와 바꾸면 각자 paid를 들고 자리를 맞바꿉니다.
+ * - 비우면 이 자리의 기존 구매자에게 paid만 환불합니다. 그 학생의 다른 자리는 그대로입니다.
+ * - 구입 자리가 하나뿐이면, 빈 자리로 옮길 때 paid를 가져가고 환불하지 않습니다.
+ * - 구입 자리가 하나뿐인 다른 구매자와 바꾸면 각자 paid를 들고 자리를 맞바꿉니다.
+ * - 구입 자리가 둘 이상이면 그 자리들은 옮기지 않고, 이 자리만 바꿉니다.
  * - 구입 자리가 없는 학생으로 바꾸면 기존 구매자에게 환불하고 새 주인의 paid는 0입니다.
  * - 주인이 없는 자리에 구입 이력이 없는 학생을 넣으면 뽑기(assignee)만 바꿉니다.
  */
@@ -439,6 +450,7 @@ export function applyBusSeatAdminAssign({
             prevOwner: board.seats[sid] ? board.seats[sid].owner : null,
             selectedId: cleanId(selectedId) || null,
             paid: board.seats[sid] ? sanitizeBusPaid(board.seats[sid].paid) : 0,
+            otherOwnedCount: 0,
         };
     }
     const seat = board.seats[sid];
@@ -448,9 +460,11 @@ export function applyBusSeatAdminAssign({
     const selected = cleanId(selectedId) || null;
     const prevOwner = seat.owner || null;
     const prevPaid = prevOwner ? sanitizeBusPaid(seat.paid) : 0;
-    const otherOwned = selected
-        ? board.seats.find((s) => s && s.id !== sid && String(s.owner || '') === selected)
-        : null;
+    const otherOwnedList = selected
+        ? board.seats.filter((s) => s && s.id !== sid && String(s.owner || '') === selected)
+        : [];
+    // 자리가 하나일 때만 옮기거나 맞바꿉니다. 여러 자리면 다른 구입을 건드리지 않습니다.
+    const otherOwned = otherOwnedList.length === 1 ? otherOwnedList[0] : null;
     const refunds = [];
     let kind = 'keep';
     let movedFromSeatId = null;
@@ -543,6 +557,7 @@ export function applyBusSeatAdminAssign({
         kind,
         paid: sanitizeBusPaid(seat.paid),
         actionId: aid,
+        otherOwnedCount: otherOwnedList.length,
     };
 }
 
@@ -595,27 +610,33 @@ export function applyBusSeatBulkSettings({ state, updates, batchId = '' } = {}) 
  */
 export function shuffleBusAssignees(state, studentIds, rng = Math.random) {
     const next = sanitizeBusState(state);
-    const kept = new Set();
+    const keptIds = new Set();
+    let keptSeats = 0;
     next.seats.forEach((s) => {
         if (s.hidden) {
             s.assignee = null;
-            if (s.owner) kept.add(String(s.owner));
+            if (s.owner) {
+                keptIds.add(String(s.owner));
+                keptSeats += 1;
+            }
             return;
         }
         if (s.owner) {
             s.assignee = s.owner;
-            kept.add(String(s.owner));
+            keptIds.add(String(s.owner));
+            keptSeats += 1;
             return;
         }
         if (s.locked && s.assignee) {
-            kept.add(String(s.assignee));
+            keptIds.add(String(s.assignee));
+            keptSeats += 1;
             return;
         }
         if (!s.locked) s.assignee = null;
     });
     const needing = (Array.isArray(studentIds) ? studentIds : [])
         .map((id) => cleanId(id))
-        .filter((id) => id && !kept.has(id));
+        .filter((id) => id && !keptIds.has(id));
     const available = next.seats.filter((s) => !s.hidden && !s.locked && !s.owner);
     const students = shuffleCopy(needing, rng);
     const seats = shuffleCopy(available, rng);
@@ -628,7 +649,7 @@ export function shuffleBusAssignees(state, studentIds, rng = Math.random) {
         placed: n,
         leftoverStudents: Math.max(0, students.length - n),
         leftoverSeats: Math.max(0, seats.length - n),
-        kept: kept.size,
+        kept: keptSeats,
         available: available.length,
         needing: needing.length,
     };
@@ -677,22 +698,41 @@ export function resetBusForNextTrip(state) {
 export function busSeatSummary(state) {
     const board = sanitizeBusState(state);
     const active = board.seats.filter((s) => !isBusSeatDisabled(s));
-    const filled = active.filter((s) => !!s.assignee).length;
+    const filledSeats = active.filter((s) => !!s.assignee);
+    const ownedSeats = active.filter((s) => !!s.owner);
     const locked = active.filter((s) => s.locked).length;
-    const owned = active.filter((s) => !!s.owner).length;
     return {
         total: BUS_SEAT_COUNT,
         active: active.length,
         hidden: board.seats.length - active.length,
-        filled,
+        filled: filledSeats.length,
+        seated: new Set(filledSeats.map((s) => String(s.assignee))).size,
         locked,
-        owned,
+        owned: ownedSeats.length,
+        buyers: new Set(ownedSeats.map((s) => String(s.owner))).size,
     };
 }
 
-export function busSeatOwnerOf(state, studentId) {
+/** 좌석표 한 줄. 한 사람이 한 자리일 때는 예전 문구와 같습니다. */
+export function busSeatStatusLine(state) {
+    const sum = busSeatSummary(state);
+    const ownedLabel = sum.buyers < sum.owned
+        ? `구입 ${sum.owned}석(${sum.buyers}명)`
+        : `구입 ${sum.owned}석`;
+    const seatedLabel = sum.seated < sum.filled
+        ? `앉은 ${sum.seated}명(${sum.filled}석)`
+        : `앉은 ${sum.filled}명`;
+    return `활성 ${sum.active}석 · ${ownedLabel} · ${seatedLabel} · 고정 ${sum.locked}석 · 비활성 ${sum.hidden}석`;
+}
+
+/** 한 학생이 구입한 자리를 번호순으로 모두 돌려줍니다. 없으면 빈 배열입니다. */
+export function busSeatsOwnedBy(state, studentId) {
     const id = cleanId(studentId);
-    if (!id) return null;
+    if (!id) return [];
     const board = sanitizeBusState(state);
-    return findOwnedSeats(board.seats, id)[0] || null;
+    return findOwnedSeats(board.seats, id);
+}
+
+export function busSeatOwnerOf(state, studentId) {
+    return busSeatsOwnedBy(state, studentId)[0] || null;
 }

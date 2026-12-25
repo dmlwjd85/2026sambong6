@@ -110,7 +110,6 @@ export const DAILY_ALL_CLEAR_BONG = 5;
 export const DRAGON_BALL_XP = 20;
 export const DRAGON_BALL_COMPLETE_XP = 80;
 export const XP_PACK_GAIN = 25;
-export const XP_PACK_DAILY_LIMIT = 1;
 export const CUSTOM_SHOP_XP_MAX = 50;
 export const CUSTOM_SHOP_XP_DAILY_LIMIT = 1;
 export const CUSTOM_QUEST_XP_MAX = 80;
@@ -360,6 +359,12 @@ export function catalogQuestRewards(quest, fallbackXp, fallbackBong) {
     return { xp, bong };
 }
 
+/** 상점에서 봉을 내고 산 경험치 팩은 정상 구매라 감시 경고에서 뺍니다. */
+export function isXpPackPurchaseLog(row) {
+    const reason = String((row && row.reason) || '');
+    return reason === '경험치 팩 구매' || reason.startsWith('경험치 팩');
+}
+
 export function buildXpSupervisionIncidents(stu, todayYmd, expectedXp, sinceMs = 0) {
     if (!stu) return [];
     const today = toYmd(todayYmd);
@@ -382,6 +387,7 @@ export function buildXpSupervisionIncidents(stu, todayYmd, expectedXp, sinceMs =
     const todayRows = [];
     logs.forEach((row) => {
         if (!row || !row.at) return;
+        if (isXpPackPurchaseLog(row)) return;
         const ds = toYmd(row.at);
         if (ds !== today) return;
         const delta = Math.floor(Number(row.delta) || 0);
@@ -405,6 +411,7 @@ export function buildXpSupervisionIncidents(stu, todayYmd, expectedXp, sinceMs =
     }
 
     logs.forEach((row, idx) => {
+        if (isXpPackPurchaseLog(row)) return;
         const delta = Math.floor(Number(row && row.delta) || 0);
         if (delta < XP_ANOMALY_SINGLE_DELTA_WARN) return;
         const ds = row.at ? toYmd(row.at) : today;

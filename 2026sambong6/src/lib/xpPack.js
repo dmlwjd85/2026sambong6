@@ -1,0 +1,65 @@
+/**
+ * 상점 경험치 팩 구매.
+ * 하루 구매 횟수·하루 경험치 상한은 두지 않습니다. 가진 봉만큼 여러 개를 한 번에 살 수 있습니다.
+ */
+
+import { XP_PACK_GAIN } from './season2.js';
+
+export { XP_PACK_GAIN };
+
+/** 한 번에 살 수 있는 최대 개수. 봉이 더 많아도 입력 실수로 과도하게 사지 않게 둡니다. */
+export const XP_PACK_MAX_PER_BUY = 999;
+
+export function parseXpPackCount(raw) {
+    if (typeof raw === 'string' && raw.trim() === '') return 0;
+    const n = Math.floor(Number(raw));
+    if (!Number.isFinite(n) || n < 1) return 0;
+    return Math.min(XP_PACK_MAX_PER_BUY, n);
+}
+
+export function maxXpPacksAffordable(bong, price, isAdmin = false) {
+    if (isAdmin) return XP_PACK_MAX_PER_BUY;
+    const p = Number(price);
+    const wallet = Number(bong);
+    if (!Number.isFinite(p) || p <= 0) return 0;
+    if (!Number.isFinite(wallet) || wallet < p) return 0;
+    return Math.min(XP_PACK_MAX_PER_BUY, Math.floor(wallet / p));
+}
+
+/**
+ * 경험치 팩을 count개 산 다음 지갑·경험치.
+ * 기존 xp·레벨 필드는 그대로 두고 경험치만 더합니다.
+ */
+export function applyXpPackPurchase(state, { count = 1, price = 20, gain = XP_PACK_GAIN, isAdmin = false } = {}) {
+    const n = parseXpPackCount(count);
+    if (n <= 0) return { ok: false, reason: 'count', count: 0, cost: 0, xpGain: 0 };
+    const unitPrice = Math.max(0, Number(price) || 0);
+    const unitGain = Math.max(0, Math.floor(Number(gain) || 0));
+    const cost = isAdmin ? 0 : unitPrice * n;
+    const wallet = Number(state && state.bong) || 0;
+    if (!isAdmin && wallet + 1e-9 < cost) {
+        return { ok: false, reason: 'bong', count: n, cost, xpGain: 0 };
+    }
+    const xpBefore = Math.max(0, Math.floor(Number(state && state.xp) || 0));
+    const xpGain = unitGain * n;
+    return {
+        ok: true,
+        reason: '',
+        count: n,
+        cost,
+        xpGain,
+        xpBefore,
+        xpAfter: xpBefore + xpGain,
+        bongAfter: isAdmin ? wallet : wallet - cost,
+    };
+}
+
+/**
+ * 저장 직전 경험치. 예전에는 1회 저장마다 상승분을 잘랐지만,
+ * 경험치 팩을 여러 개 사면 그 상한에 걸려 경험치가 사라졌습니다.
+ */
+export function xpAfterSaveRise(serverXp, nextXp) {
+    const next = Math.floor(Number(nextXp) || 0);
+    if (!Number.isFinite(next)) return Math.max(0, Math.floor(Number(serverXp) || 0));
+    return Math.max(0, next);
+}

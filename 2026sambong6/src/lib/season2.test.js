@@ -16,6 +16,7 @@ import {
     CUSTOM_QUEST_XP_MAX,
     CUSTOM_SHOP_XP_MAX,
     catalogQuestRewards,
+    isXpPackPurchaseLog,
     academicDayKind,
     buildAcademicMonthGrid,
     countInstructionalWeekdays,
@@ -200,6 +201,27 @@ describe('시즌 2 악용 가드', () => {
             xpChangeLog: [{ at: Date.parse('2026-09-02T10:00:00'), delta: 450, reason: '비정상' }],
         }, today, expectedXpPace(today));
         assert.ok(incidents.some((i) => i.category === '과다 일일 XP'));
+    });
+
+    it('경험치 팩 다량 구매는 감시 경고로 잡지 않는다', () => {
+        const today = '2026-12-25';
+        const packLog = { at: Date.parse('2026-12-25T10:00:00'), delta: 200, reason: '경험치 팩 구매' };
+        assert.equal(isXpPackPurchaseLog(packLog), true);
+        const incidents = buildXpSupervisionIncidents({
+            xp: 300,
+            xpChangeLog: [packLog],
+        }, today, 0);
+        assert.equal(incidents.some((i) => i.category === '단일 대량 XP'), false);
+        assert.equal(incidents.some((i) => i.category === '과다 일일 XP'), false);
+        const mixed = buildXpSupervisionIncidents({
+            xp: 800,
+            xpChangeLog: [
+                packLog,
+                { at: Date.parse('2026-12-25T11:00:00'), delta: 450, reason: '비정상' },
+            ],
+        }, today, 0);
+        assert.ok(mixed.some((i) => i.category === '과다 일일 XP'));
+        assert.ok(mixed.some((i) => i.category === '단일 대량 XP'));
     });
 });
 

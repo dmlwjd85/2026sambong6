@@ -963,7 +963,7 @@ describe('한 학생의 버스 자리 추가 구입', () => {
 });
 
 describe('버스 자리 구입 화면·저장', () => {
-    it('구입 트랜잭션이 원래 주인 지갑에 환불을 적고 버전은 v2.27이다', () => {
+    it('구입 트랜잭션이 원래 주인 지갑에 환불을 적고 버전은 v2.28이다', () => {
         const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../sambongWorld.js'), 'utf8');
         const start = src.indexOf('window.buyBusSeat = async function');
         const end = src.indexOf('window.openBusSeatAdmin = async function');
@@ -975,7 +975,7 @@ describe('버스 자리 구입 화면·저장', () => {
         assert.match(body, /busSeatRefund/);
         assert.match(body, /기존 구매자/);
         assert.match(src, /maybeShowBusSeatRefundNotice/);
-        assert.match(src, /APP_VERSION = 'v2\.27'/);
+        assert.match(src, /APP_VERSION = 'v2\.28'/);
         const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../index.html'), 'utf8');
         assert.match(html, /원래 주인은 그 자리에 냈던 봉을 그대로 돌려받습니다/);
         assert.match(html, /기존 가격보다 반드시 더 비싸야 살 수 있고/);

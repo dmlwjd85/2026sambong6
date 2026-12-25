@@ -356,7 +356,6 @@ import {
     XP_ANOMALY_AHEAD_OF_PACE_WARN,
     XP_ANOMALY_DAILY_GAIN_WARN,
     XP_ANOMALY_SINGLE_DELTA_WARN,
-    XP_PACK_DAILY_LIMIT,
     XP_PACK_GAIN,
     CUSTOM_SHOP_XP_MAX,
     CUSTOM_SHOP_XP_DAILY_LIMIT,
@@ -386,6 +385,12 @@ import {
     season2SupervisionSinceMs,
     worldSettingsForSeason2,
 } from './lib/season2.js';
+import {
+    applyXpPackPurchase,
+    maxXpPacksAffordable,
+    parseXpPackCount,
+    xpAfterSaveRise,
+} from './lib/xpPack.js';
 import {
     GEAR_ENHANCE_MAX,
     GEAR_ENHANCE_MIN,
@@ -1486,7 +1491,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.27';
+        const APP_VERSION = 'v2.28';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -2828,7 +2833,7 @@ function redrawPlazaGrantsUi() {
 
         const SHOP_DATA = [
             { id: 'item_random', name: '랜덤 박스', desc: '50B로 0~100${getCurrencyUnit()} 행운! (1인 1일 3회)', price: 50, icon: 'fa-box-open', iconColor: 'text-yellow-400', isConsumable: true },
-            { id: 'item_xp_pack', name: '경험치 팩', desc: `20B로 즉시 ${XP_PACK_GAIN} XP (1인 1일 ${XP_PACK_DAILY_LIMIT}회)`, price: 20, icon: 'fa-bolt', iconColor: 'text-amber-400', isConsumable: true },
+            { id: 'item_xp_pack', name: '경험치 팩', desc: `20B로 즉시 ${XP_PACK_GAIN} XP (여러 개 구매 가능)`, price: 20, icon: 'fa-bolt', iconColor: 'text-amber-400', isConsumable: true },
             { id: 'item_mystery_dice', name: '미스테리 박스(주사위)', desc: '1~6 숫자에 투자! 맞추면 5배 (1인 1일 3회)', price: 0, icon: 'fa-dice-six', iconColor: 'text-emerald-400', isConsumable: true },
             { id: 'item_lotto', name: '삼봉 로또 복권', desc: '1~30 중 3개 선택! 금요일 점심 추첨, 당첨금 40% 세금', price: 10, icon: 'fa-ticket', iconColor: 'text-lime-300', isConsumable: true },
             { id: 'item_shield', name: '절대 방패', desc: '경험치 차감만 방어(내구100, 봉 무관)', price: 50, icon: 'fa-shield-halved', iconColor: 'text-indigo-400', isConsumable: true },
@@ -8311,7 +8316,7 @@ ${subjectLine}
             }, 0);
         }
 
-        /** 학생 자가 저장·Firestore 규칙과 맞춘 1회 XP 상승 상한(퀘스트·일일보너스·무기버프 여유) */
+        /** 마스터가 학생 XP를 한 번에 고칠 때 쓰는 안내 상한. 학생 저장·경험치 팩에는 적용하지 않습니다. */
         const STUDENT_MAX_XP_INCREASE_PER_SAVE = 650;
         const XP_CHANGE_LOG_LIMIT = 40;
 
@@ -8434,7 +8439,6 @@ ${subjectLine}
         const SHOP_DAILY_ITEM_LIMITS = {
             item_random: SHOP_DAILY_PURCHASE_LIMIT,
             item_mystery_dice: SHOP_DAILY_PURCHASE_LIMIT,
-            item_xp_pack: XP_PACK_DAILY_LIMIT,
             [CUSTOM_XP_DAILY_KEY]: CUSTOM_SHOP_XP_DAILY_LIMIT,
         };
         const SHOP_DAILY_LIMIT_ITEM_IDS = Object.keys(SHOP_DAILY_ITEM_LIMITS);
@@ -29797,12 +29801,7 @@ ${subjectLine}
                             }
                         }
                         if (Number.isFinite(serverXp) && Number.isFinite(nextXp) && nextXp > serverXp) {
-                            const maxRise = (window.playerState && window.playerState.isAdmin)
-                                ? STUDENT_MAX_XP_INCREASE_PER_SAVE
-                                : 250;
-                            if (nextXp > serverXp + maxRise) {
-                                dataToSave.xp = Math.floor(serverXp + maxRise);
-                            }
+                            dataToSave.xp = xpAfterSaveRise(serverXp, nextXp);
                         }
                         const todaySave = getLocalDateStr();
                         const bankAccrued = applyServerBankAccrual(serverData, window.globalSettings, {
@@ -31789,28 +31788,47 @@ ${subjectLine}
 
             if (id === 'item_xp_pack') {
                 const packPrice = getEffectiveShopPrice('item_xp_pack');
-                const gainXp = XP_PACK_GAIN;
                 if (studentIsCreditDefault(window.playerState) && !window.playerState.isAdmin) {
                     return await window.customAlert(playerCreditDefaultMessage());
                 }
+                let packCount = 1;
                 if (!groupEx) {
-                    if (!canShopItemBePurchasedToday(window.playerState, id)) {
-                        return await window.customAlert(`오늘 경험치 팩은 1인당 ${XP_PACK_DAILY_LIMIT}회까지만 살 수 있어요.`);
-                    }
-                    if (window.playerState.bong < packPrice && !window.playerState.isAdmin) {
+                    const maxPacks = maxXpPacksAffordable(window.playerState.bong, packPrice, !!window.playerState.isAdmin);
+                    if (maxPacks <= 0) {
                         return await window.customAlert(formatInsufficientBongAlert(packPrice - (Number(window.playerState.bong) || 0)));
                     }
-                    const ok = await window.customConfirm(`[경험치 팩]\n${formatBongAmount(packPrice)}를 사용해 즉시 ${gainXp} XP를 획득할까요?\n(1인 1일 ${XP_PACK_DAILY_LIMIT}회)`);
-                    if (!ok) return;
-                    if (!window.playerState.isAdmin) window.playerState.bong = normalizeBongValue((Number(window.playerState.bong) || 0) - packPrice);
+                    const countRaw = await window.customPrompt(
+                        `[경험치 팩]\n몇 개 살까요? 1개에 ${formatBongAmount(packPrice)} · +${XP_PACK_GAIN} XP\n경험치 팩은 하루 구매 횟수 제한이 없습니다.\n지금 살 수 있는 개수: ${maxPacks}개`,
+                        'number',
+                        { min: 1, max: maxPacks, value: 1, step: 1 }
+                    );
+                    if (countRaw === null) return;
+                    packCount = parseXpPackCount(countRaw);
+                    if (packCount <= 0 || packCount > maxPacks) {
+                        return await window.customAlert(`경험치 팩은 1개부터 ${maxPacks}개까지 살 수 있어요.`);
+                    }
                 }
-                window.playerState.xp += gainXp;
-                if (!window.playerState.isAdmin) incrementShopDailyPurchase(window.playerState, id);
+                const bought = applyXpPackPurchase(window.playerState, {
+                    count: packCount,
+                    price: packPrice,
+                    gain: XP_PACK_GAIN,
+                    isAdmin: !!window.playerState.isAdmin || groupEx,
+                });
+                if (!bought.ok) {
+                    if (bought.reason === 'bong') {
+                        return await window.customAlert(formatInsufficientBongAlert(bought.cost - (Number(window.playerState.bong) || 0)));
+                    }
+                    return await window.customAlert('경험치 팩 개수를 다시 확인해 주세요.');
+                }
+                if (!window.playerState.isAdmin && !groupEx) {
+                    window.playerState.bong = normalizeBongValue(bought.bongAfter);
+                }
+                window.playerState.xp = bought.xpAfter;
                 playSfx('xp', true);
                 updateUI();
-                const saved = await saveDataToCloud({ allowBongDecrease: true, maxBongDecrease: groupEx ? 0 : packPrice, requireServerBongBalance: !groupEx, operationLabel: '경험치 팩 구매' });
+                const saved = await saveDataToCloud({ allowBongDecrease: true, maxBongDecrease: groupEx ? 0 : bought.cost, requireServerBongBalance: !groupEx, operationLabel: '경험치 팩 구매' });
                 if (!saved) return;
-                return await window.customAlert(`⚡ 경험치 팩 사용!\n+${gainXp} XP 획득했습니다.`);
+                return await window.customAlert(`⚡ 경험치 팩 ${bought.count}개 사용!\n+${bought.xpGain} XP 획득했습니다.`);
             }
 
             if (currentShopItem && currentShopItem.custom && currentShopItem.effect === 'xp') {

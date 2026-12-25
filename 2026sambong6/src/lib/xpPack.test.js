@@ -1,0 +1,96 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import {
+    XP_PACK_GAIN,
+    XP_PACK_MAX_PER_BUY,
+    applyXpPackPurchase,
+    maxXpPacksAffordable,
+    parseXpPackCount,
+    xpAfterSaveRise,
+} from './xpPack.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+
+describe('경험치 팩 다량 구매', () => {
+    it('하루 구매 횟수 없이 여러 개를 사면 경험치가 그대로 쌓인다', () => {
+        const first = applyXpPackPurchase({ xp: 120, bong: 400 }, { count: 1, price: 20 });
+        assert.equal(first.ok, true);
+        assert.equal(first.xpGain, XP_PACK_GAIN);
+        assert.equal(first.xpAfter, 145);
+        assert.equal(first.bongAfter, 380);
+
+        const bulk = applyXpPackPurchase(
+            { xp: first.xpAfter, bong: first.bongAfter },
+            { count: 12, price: 20 },
+        );
+        assert.equal(bulk.ok, true);
+        assert.equal(bulk.count, 12);
+        assert.equal(bulk.xpGain, XP_PACK_GAIN * 12);
+        assert.equal(bulk.xpAfter, 145 + XP_PACK_GAIN * 12);
+        assert.equal(bulk.bongAfter, 140);
+        assert.equal(bulk.xpAfter > 400, true);
+    });
+
+    it('기존 경험치·레벨을 유지한 채 팩 경험치만 더한다', () => {
+        const stu = { xp: 2540, level: 12, bong: 80, seasonNumberApplied: 2 };
+        const bought = applyXpPackPurchase(stu, { count: 3, price: 20 });
+        assert.equal(bought.ok, true);
+        assert.equal(bought.xpBefore, 2540);
+        assert.equal(bought.xpAfter, 2540 + 75);
+        assert.equal(stu.level, 12);
+        assert.equal(stu.seasonNumberApplied, 2);
+        assert.equal(stu.xp, 2540);
+    });
+
+    it('봉이 모자라면 사지 않고, 마스터는 봉 없이 여러 개를 살 수 있다', () => {
+        assert.equal(applyXpPackPurchase({ xp: 10, bong: 30 }, { count: 2, price: 20 }).reason, 'bong');
+        const admin = applyXpPackPurchase({ xp: 10, bong: 0 }, { count: 4, price: 20, isAdmin: true });
+        assert.equal(admin.ok, true);
+        assert.equal(admin.cost, 0);
+        assert.equal(admin.xpAfter, 10 + XP_PACK_GAIN * 4);
+        assert.equal(maxXpPacksAffordable(100, 20), 5);
+        assert.equal(maxXpPacksAffordable(0, 20, true), XP_PACK_MAX_PER_BUY);
+        assert.equal(parseXpPackCount('0'), 0);
+        assert.equal(parseXpPackCount('12'), 12);
+    });
+
+    it('저장할 때 경험치 상승분을 하루·1회 상한으로 자르지 않는다', () => {
+        assert.equal(xpAfterSaveRise(100, 100 + XP_PACK_GAIN * 20), 600);
+        assert.equal(xpAfterSaveRise(50, 50 + 800), 850);
+        assert.equal(xpAfterSaveRise(10, 10), 10);
+    });
+});
+
+describe('경험치 팩 상점·저장 연결', () => {
+    it('상점 경험치 팩은 일일 횟수 제한이 없고 여러 개 구매를 받는다', () => {
+        const src = readFileSync(join(root, 'src/sambongWorld.js'), 'utf8');
+        const season2 = readFileSync(join(root, 'src/lib/season2.js'), 'utf8');
+        assert.equal(season2.includes('XP_PACK_DAILY_LIMIT'), false);
+        assert.equal(src.includes('XP_PACK_DAILY_LIMIT'), false);
+        assert.match(src, /applyXpPackPurchase/);
+        assert.match(src, /parseXpPackCount/);
+        assert.match(src, /경험치 팩은 하루 구매 횟수 제한이 없습니다/);
+        assert.match(src, /item_random: SHOP_DAILY_PURCHASE_LIMIT/);
+        assert.match(src, /item_mystery_dice: SHOP_DAILY_PURCHASE_LIMIT/);
+        assert.match(src, /CUSTOM_SHOP_XP_DAILY_LIMIT/);
+        assert.equal(src.includes('오늘 경험치 팩은 1인당'), false);
+        assert.match(src, /APP_VERSION = 'v2\.28'/);
+        const season2Src = readFileSync(join(root, 'src/lib/season2.js'), 'utf8');
+        assert.match(season2Src, /isXpPackPurchaseLog/);
+        const saveStart = src.indexOf('async function saveDataToCloud');
+        const saveEnd = src.indexOf('window._suppressXpSyncToast', saveStart);
+        const saveHead = src.slice(saveStart, saveStart + 4500);
+        assert.equal(saveHead.includes('serverXp + maxRise'), false);
+        assert.equal(saveHead.includes(': 250'), false);
+        assert.ok(saveEnd > saveStart);
+    });
+
+    it('관리자 안내에서 옛 경험치 상승 상한 문구를 뺀다', () => {
+        const html = readFileSync(join(root, 'index.html'), 'utf8');
+        assert.equal(html.includes('학생 저장은 1회 +650 XP까지만 반영됩니다'), false);
+        assert.match(html, /경험치 팩은 하루 구매 횟수 제한 없이/);
+    });
+});

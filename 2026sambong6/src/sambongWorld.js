@@ -11381,6 +11381,8 @@ ${subjectLine}
         let _diarySaving = false;
         /** 글을 고칠 때마다 1씩 늘어요. 저장하는 동안 더 쓴 글이 '저장됨'으로 잘못 표시되지 않게 해요. */
         let _diaryEditSeq = 0;
+        /** 네트워크가 끊긴 일기 저장을 줄에 넣어 두었는지. 실패한 본문을 그대로 다시 쓰지 않아요. */
+        let _diaryNetRetryQueued = false;
         const DIARY_AUTOSAVE_MS = 2500;
         let _readingBound = false;
         let _readingSnapReady = false;
@@ -12259,35 +12261,39 @@ ${subjectLine}
                 if (!silent) return window.customAlert('오늘은 이미 확인된 일기입니다.');
                 return false;
             }
-            const bodyEl = document.getElementById('diaryBody');
-            if (bodyEl) {
-                const clipped = clipDiaryBodyLive(bodyEl.value);
-                if (clipped !== bodyEl.value) bodyEl.value = clipped;
+            /** 화면의 글·그림·날씨·기분을 지금 기준으로 읽어요. 기다리기 전에 찍어 둔 값을 다시 쓰지 않습니다. */
+            function readDiarySavePayload() {
+                const bodyEl = document.getElementById('diaryBody');
+                if (bodyEl) {
+                    const clipped = clipDiaryBodyLive(bodyEl.value);
+                    if (clipped !== bodyEl.value) bodyEl.value = clipped;
+                }
+                writeDiaryLocalDraft(sid, today);
+                const existing = diarySubmitState(_diaries, sid, today).existing;
+                const now = Date.now();
+                const keepReview = !!(existing && existing.status === 'approved' && existing.rewarded);
+                const draft = {
+                    id: diaryDocId(sid, today),
+                    studentId: sid,
+                    date: today,
+                    weather: _diaryWeather,
+                    mood: _diaryMood,
+                    body: (document.getElementById('diaryBody') || {}).value,
+                    strokes: _diaryStrokes,
+                    updatedAt: now,
+                    submittedAt: (existing && existing.submittedAt) || now,
+                    status: keepReview ? 'approved' : 'pending',
+                    rewarded: keepReview ? true : false,
+                    rewardXp: keepReview ? (existing.rewardXp || 0) : 0,
+                    rewardBong: keepReview ? (existing.rewardBong || 0) : 0,
+                    reviewedAt: keepReview ? (existing.reviewedAt || 0) : 0,
+                    teacherNote: existing && existing.teacherNote ? existing.teacherNote : '',
+                    teacherNoteAt: existing && existing.teacherNoteAt ? existing.teacherNoteAt : 0,
+                };
+                return { checked: validateDiaryDraft(draft), now, keepReview };
             }
-            writeDiaryLocalDraft(sid, today);
-            const existing = state.existing;
-            const now = Date.now();
-            const keepReview = !!(existing && existing.status === 'approved' && existing.rewarded);
-            const draft = {
-                id: diaryDocId(sid, today),
-                studentId: sid,
-                date: today,
-                weather: _diaryWeather,
-                mood: _diaryMood,
-                body: (document.getElementById('diaryBody') || {}).value,
-                strokes: _diaryStrokes,
-                updatedAt: now,
-                submittedAt: (existing && existing.submittedAt) || now,
-                status: keepReview ? 'approved' : 'pending',
-                rewarded: keepReview ? true : false,
-                rewardXp: keepReview ? (existing.rewardXp || 0) : 0,
-                rewardBong: keepReview ? (existing.rewardBong || 0) : 0,
-                reviewedAt: keepReview ? (existing.reviewedAt || 0) : 0,
-                teacherNote: existing && existing.teacherNote ? existing.teacherNote : '',
-                teacherNoteAt: existing && existing.teacherNoteAt ? existing.teacherNoteAt : 0,
-            };
-            const checked = validateDiaryDraft(draft);
-            if (!checked.ok) {
+            const preview = readDiarySavePayload();
+            if (!preview.checked.ok) {
                 if (!silent) return window.customAlert('글이나 그림을 조금 남긴 뒤 저장해 주세요.');
                 return false;
             }
@@ -12298,43 +12304,90 @@ ${subjectLine}
                 for (let i = 0; i < 20 && _diarySaving; i += 1) {
                     await new Promise((resolve) => setTimeout(resolve, 100));
                 }
+                // 앞선 저장이 아직이면 더 옛 본문으로 겹쳐 쓰지 않아요. 그 저장이 끝나면 지금 화면을 다시 저장합니다.
+                if (_diarySaving) {
+                    scheduleDiaryAutosave();
+                    setDiaryAutoSaveHint('저장 중입니다. 끝난 뒤 이어서 저장합니다.');
+                    return false;
+                }
             }
-            const authOk = await ensureAnonAuthReady();
-            if (!authOk || !db) {
-                if (!silent) return window.customAlert('네트워크를 확인한 뒤 다시 시도해 주세요.');
-                setDiaryAutoSaveHint('연결이 불안정합니다. 글은 이 기기에 보관했습니다.');
-                return false;
-            }
+            // 로그인 확인이 끝나기 전에 다른 저장이 끼어들면 더 옛 본문이 나중에 덮어씁니다.
             _diarySaving = true;
-            const seqAtSave = _diaryEditSeq;
+            let keepErrorOverlay = false;
+            let loadingShown = false;
             try {
-                await runWithNetworkRetry(async () => {
+                const authOk = await ensureAnonAuthReady();
+                if (!authOk || !db) {
+                    if (!silent) return window.customAlert('네트워크를 확인한 뒤 다시 시도해 주세요.');
+                    setDiaryAutoSaveHint('연결이 불안정합니다. 글은 이 기기에 보관했습니다.');
+                    return false;
+                }
+                // 로그인 확인을 기다리는 동안 쓴 글·그림은 그 전에 찍어 둔 스냅샷에 없습니다.
+                // 본문과 순번을 보내는 순간에 같이 찍어야, 그 사이 입력이 '저장됨'으로 지워지지 않습니다.
+                const payload = readDiarySavePayload();
+                if (!payload.checked.ok) {
+                    if (!silent) return window.customAlert('글이나 그림을 조금 남긴 뒤 저장해 주세요.');
+                    return false;
+                }
+                if (silent && !_diaryBodyDirty) return true;
+                const { checked, now, keepReview } = payload;
+                const seqAtSave = _diaryEditSeq;
+                await withRetry(async () => {
                     await setDoc(
                         doc(db, 'artifacts', appId, 'public', 'data', 'diaries', checked.entry.id || diaryDocId(sid, today)),
                         stripTeacherNoteForStudentWrite(checked.entry),
                         { merge: true },
                     );
-                }, '일기 저장');
+                }, {
+                    retries: 2,
+                    baseDelayMs: 600,
+                    onRetry: (n, err) => {
+                        console.warn(`일기 저장 재시도 ${n}`, err);
+                        if (!silent && typeof window.showGlobalLoading === 'function') {
+                            loadingShown = true;
+                            window.showGlobalLoading(`일기 저장 재시도 중… (${n})`);
+                        }
+                    },
+                });
                 const typedMeanwhile = diarySaveNeedsFollowUp(seqAtSave, _diaryEditSeq);
                 _diaryBodyDirty = typedMeanwhile;
                 // 저장하는 동안 더 쓴 글·그림·날씨·기분은 기기 초안을 덮지 않고, 조금 뒤 다시 저장해요.
-                if (typedMeanwhile) { writeDiaryLocalDraft(sid, today); scheduleDiaryAutosave(); }
-                else writeDiaryLocalDraft(sid, today, { body: checked.entry.body, strokes: checked.entry.strokes, updatedAt: now });
-                const clock = new Date();
-                const hh = String(clock.getHours()).padStart(2, '0');
-                const mm = String(clock.getMinutes()).padStart(2, '0');
-                setDiaryAutoSaveHint(silent ? `자동 저장됨 ${hh}:${mm}` : `저장됨 ${hh}:${mm}`);
-                if (!silent && typeof window.showToast === 'function') {
-                    window.showToast(keepReview ? '확인된 일기를 고쳐서 저장했습니다.' : '오늘의 일기를 저장했습니다. 선생님 확인을 기다려 주세요.');
+                if (typedMeanwhile) {
+                    writeDiaryLocalDraft(sid, today);
+                    scheduleDiaryAutosave();
+                    setDiaryAutoSaveHint('이어서 저장하는 중…');
+                } else {
+                    writeDiaryLocalDraft(sid, today, { body: checked.entry.body, strokes: checked.entry.strokes, updatedAt: now });
+                    const clock = new Date();
+                    const hh = String(clock.getHours()).padStart(2, '0');
+                    const mm = String(clock.getMinutes()).padStart(2, '0');
+                    setDiaryAutoSaveHint(silent ? `자동 저장됨 ${hh}:${mm}` : `저장됨 ${hh}:${mm}`);
+                    if (!silent && typeof window.showToast === 'function') {
+                        window.showToast(keepReview ? '확인된 일기를 고쳐서 저장했습니다.' : '오늘의 일기를 저장했습니다. 선생님 확인을 기다려 주세요.');
+                    }
                 }
                 return true;
             } catch (e) {
                 console.error('saveDiaryEntry', e);
+                // 실패한 스냅샷을 나중에 다시 쓰면, 그 사이 저장된 글·그림을 덮습니다. 재시도는 지금 화면을 다시 읽어요.
+                if (isLikelyNetworkError(e) && !_diaryNetRetryQueued) {
+                    _diaryNetRetryQueued = true;
+                    window._networkRetryQueue = window._networkRetryQueue || [];
+                    window._networkRetryQueue.push(async () => {
+                        _diaryNetRetryQueued = false;
+                        try { await persistDiaryEntry({ silent: true }); } catch (err) { console.warn('일기 저장 재시도', err); }
+                    });
+                    if (!silent && typeof window.showGlobalLoadingError === 'function') {
+                        keepErrorOverlay = true;
+                        window.showGlobalLoadingError('일기 저장 실패: 네트워크를 확인한 뒤 「지금 재시도」를 눌러 주세요.');
+                    }
+                }
                 if (!silent) await window.customAlert('일기 저장에 실패했습니다.');
                 else setDiaryAutoSaveHint('자동 저장에 실패했습니다. 글은 이 기기에 남아 있습니다.');
                 return false;
             } finally {
                 _diarySaving = false;
+                if (loadingShown && !keepErrorOverlay && typeof window.hideGlobalLoading === 'function') window.hideGlobalLoading();
             }
         }
 

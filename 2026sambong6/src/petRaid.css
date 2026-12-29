@@ -42,7 +42,7 @@
 
 .raid-stage-pick { display: flex; align-items: center; gap: 0.5rem; font-size: 12px; font-weight: 800; color: #cbd5e1; }
 .raid-stage-pick select { flex: 1; min-width: 0; padding: 0.4rem 0.5rem; border-radius: 0.6rem; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 13px; }
-.raid-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 0.35rem; }
+.raid-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10.4rem, 47%), 1fr)); gap: 0.35rem; }
 .raid-member { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.45rem; border-radius: 0.7rem; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.25); min-width: 0; }
 .raid-member.is-me { border-color: #fbbf24; }
 .raid-member-art { flex: 0 0 2.2rem; height: 2.2rem; position: relative; }
@@ -100,7 +100,7 @@
 .raid-fx-name { margin: 0.1rem 0 0.4rem; font-size: 22px; font-weight: 900; text-shadow: 0 2px 10px #000; }
 .raid-fx-hp { position: relative; height: 1.15rem; border-radius: 999px; background: rgba(2, 6, 23, 0.8); border: 2px solid rgba(255, 255, 255, 0.5); overflow: hidden; }
 .raid-fx-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ef4444, #f97316 55%, #fde047); transition: width 0.22s ease-out; box-shadow: 0 0 12px #f97316; }
-.raid-fx-hp span { position: relative; font-size: 11px; font-weight: 900; line-height: 1rem; text-shadow: 0 1px 2px #000; }
+.raid-fx-hp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 900; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 .raid-fx-boss { position: relative; z-index: 2; flex: 1 1 0; min-height: 0; width: min(70vw, 20rem); display: flex; align-items: center; justify-content: center; animation: raid-boss-idle 2.6s ease-in-out infinite; }
 .raid-fx-boss img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 0 22px var(--boss)) drop-shadow(0 12px 14px rgba(0, 0, 0, 0.7)) saturate(1.25) contrast(1.1); }
 @keyframes raid-boss-idle { 50% { transform: translateY(-8px) scale(1.03); } }
@@ -220,6 +220,9 @@
 .raid-chart thead th { border-top: 0; font-size: 10px; color: #94a3b8; font-weight: 800; }
 .raid-chart td .pet-type, .raid-chart th .pet-type { margin: 1px 0; display: inline-block; }
 .raid-chart-none { font-style: normal; color: #64748b; }
+.raid-chart table.raid-plan-help { margin-bottom: 0.4rem; }
+.raid-chart .raid-plan-help th, .raid-chart .raid-plan-help td { font-size: 12px; color: #e2e8f0; }
+.raid-chart .raid-plan-help thead th { font-size: 10px; color: #94a3b8; }
 
 /* 기술별 연출: 1번은 빛구슬, 2번은 빛줄기, 3번은 굵은 빛줄기 + 큰 폭발 */
 .raid-fx-shot.is-s1 { width: 18px; height: 18px; }
@@ -240,17 +243,22 @@
 /* 준비 표시·데려갈 펫 고르기 */
 .raid-ready { font-style: normal; font-size: 13px; flex: 0 0 auto; }
 .raid-member:has(.raid-ready.is-on) { border-color: #4ade80; }
-.raid-petpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.35rem; }
+/* 펫 고르기: 한 줄로 놓고 옆으로 넘겨요 */
+.raid-petpick { display: flex; gap: 0.35rem; overflow-x: auto; padding: 2px 2px 0.35rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.raid-petpick-item { flex: 0 0 4.9rem; scroll-snap-align: start; }
 .raid-petpick-item { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0.35rem 0.2rem; border-radius: 0.7rem; border: 2px solid rgba(148, 163, 184, 0.3); background: rgba(15, 23, 42, 0.7); color: #e2e8f0; cursor: pointer; min-height: 44px; }
 .raid-petpick-item .raid-member-art { flex: 0 0 auto; width: 2.6rem; height: 2.6rem; }
-.raid-petpick-item b { font-size: 12px; font-weight: 900; }
-.raid-petpick-item i { font-style: normal; font-size: 10px; color: #94a3b8; }
+.raid-petpick-item b { max-width: 100%; font-size: 12px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-petpick-item i { font-style: normal; font-size: 11px; font-weight: 800; color: #cbd5e1; line-height: 1.2; }
+.raid-petpick-item .raid-eff { font-size: 10.5px; color: #94a3b8; }
+.raid-petpick-item .raid-eff.is-good { color: #86efac; }
+.raid-petpick-item .raid-eff.is-bad { color: #fca5a5; }
 .raid-petpick-item.is-on { border-color: #fbbf24; background: rgba(120, 53, 15, 0.5); }
 
 /* ---------- 아래 미터기: 체력은 막대, 입힌·막은 데미지는 숫자 ---------- */
 .raid-fx-meter { position: relative; z-index: 4; order: 6; width: min(98vw, 64rem); display: grid; grid-template-columns: repeat(auto-fill, minmax(10.6rem, 1fr)); gap: 3px 6px;
     padding: 0.35rem 0.45rem calc(0.45rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgba(2, 6, 23, 0.2), rgba(2, 6, 23, 0.85) 30%); pointer-events: none; }
-.raid-fx-mrow { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "n d b" "h h h"; align-items: center; column-gap: 6px; row-gap: 2px;
+.raid-fx-mrow { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "n d b e" "h h h h"; align-items: center; column-gap: 6px; row-gap: 2px;
     padding: 3px 7px 4px; border-radius: 7px; background: rgba(15, 23, 42, 0.85); border-left: 3px solid #4ade80; font-size: 11px; }
 .raid-fx-mrow b { grid-area: n; font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .raid-fx-mrow small { font-size: 11px; font-weight: 900; white-space: nowrap; }
@@ -258,6 +266,7 @@
 .raid-fx-mrow small u.is-up { animation: raid-up 0.3s ease-out; }
 .raid-fx-mrow small:nth-of-type(1) { grid-area: d; color: #fde68a; }
 .raid-fx-mrow small:nth-of-type(2) { grid-area: b; color: #93c5fd; }
+.raid-fx-mrow small:nth-of-type(3) { grid-area: e; color: #86efac; }
 .raid-fx-mbar { grid-area: h; position: relative; height: 13px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .raid-fx-mbar i { position: absolute; inset: 0 auto 0 0; display: block; background: linear-gradient(90deg, #16a34a, #4ade80); transition: width 0.3s ease-out; }
 .raid-fx-mbar em { position: relative; display: block; text-align: center; font-style: normal; font-size: 10px; font-weight: 900; line-height: 13px; color: #fff; text-shadow: 0 1px 2px #000; }
@@ -299,6 +308,12 @@
 }
 
 /* 방 안 초읽기(혼자 있는 방 닫기 · 준비 안 한 친구 내보내기) */
+/* 준비·방 만들기 단추: 제자리가 화면 밖이면 화면 아래에 붙어서 늘 보여요(휴대폰은 아래 메뉴 위에) */
+.raid-go { position: sticky; bottom: 0.6rem; z-index: 6; display: grid; padding: 0.3rem; border-radius: 1rem; background: rgba(15, 23, 42, 0.92); box-shadow: 0 -8px 18px rgba(2, 6, 23, 0.5); }
+.raid-go .raid-clock { margin: 0 0 0.3rem; word-break: keep-all; }
+.raid-omen .pet-sub, .raid-party .pet-sub { word-break: keep-all; }
+@media (max-width: 767px) { .raid-go { bottom: calc(6.2rem + env(safe-area-inset-bottom, 0px)); } }
+@media (max-height: 480px) { .raid-go { position: static; } }
 .raid-clock { margin: 0.35rem 0; padding: 0.4rem 0.6rem; border-radius: 0.6rem; font-size: 13px; font-weight: 800; color: #fde68a; background: rgba(120, 53, 15, 0.45); text-align: center; }
 .raid-clock.is-warn { color: #fff; background: #dc2626; animation: raid-clock-warn 0.6s ease-in-out infinite alternate; }
 @keyframes raid-clock-warn { to { background: #f97316; } }
@@ -321,3 +336,95 @@
 /* 합동 필살기: 보스 자리에서 터지는 큰 빛 */
 .raid-fx-ult { position: absolute; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fde047 35%, rgba(249, 115, 22, 0.7) 60%, transparent 72%); animation: raid-ult 0.9s ease-out forwards; pointer-events: none; }
 @keyframes raid-ult { 0% { transform: scale(0.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(16); opacity: 0; } }
+
+/* ---------- 규칙 7: 보스 예고 · 작전 · 이길 가능성 · 돌아보기 ---------- */
+.raid-study { color: #a5f3fc; font-weight: 800; }
+.raid-omen { display: flex; flex-direction: column; gap: 0.3rem; }
+.raid-omen-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.3rem; }
+.raid-omen-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0.3rem 0.1rem 0.35rem; border-radius: 0.7rem; border: 2px solid #334155; background: rgba(15, 23, 42, 0.75); }
+.raid-omen-cell small { font-size: 11px; font-weight: 800; color: #cbd5e1; }
+.raid-omen-cell b { font-size: 11px; font-weight: 900; white-space: nowrap; }
+.raid-omen-cell.is-storm { border-color: #f87171; background: rgba(127, 29, 29, 0.45); }
+.raid-omen-cell.is-storm b { color: #fecaca; }
+.raid-omen-cell.is-mixed { border-color: #fbbf24; }
+.raid-omen-cell.is-mixed b { color: #fde68a; }
+.raid-omen-cell.is-calm { border-color: #34d399; background: rgba(6, 78, 59, 0.35); }
+.raid-omen-cell.is-calm b { color: #a7f3d0; }
+.raid-omen-row { display: flex; gap: 0; }
+.raid-omen-row i, .pet-sub em > i, .raid-fx-quiz-tag > i { font-style: normal; font-size: 12px; line-height: 1.3; }
+@media (max-width: 385px) { .raid-omen-row i { font-size: 10.5px; } }
+@media (min-width: 560px) { .raid-omen-row i { font-size: 16px; } .raid-omen-cell b { font-size: 13px; } }
+
+.raid-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+.raid-plan { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; padding: 0.4rem 0.2rem; border-radius: 0.9rem; border: 2px solid #475569; background: #1e293b; color: #e2e8f0; text-align: center; cursor: pointer; }
+.raid-plan b { font-size: 14px; font-weight: 900; white-space: nowrap; }
+.raid-plan i { font-style: normal; font-size: 10.5px; font-weight: 700; color: #cbd5e1; line-height: 1.25; word-break: keep-all; }
+.raid-plan em { font-style: normal; font-size: 11.5px; font-weight: 900; color: #86efac; line-height: 1.25; word-break: keep-all; }
+.raid-plan em.is-risky { color: #fcd34d; }
+.raid-plan em.is-dead { color: #fca5a5; }
+.raid-plan small { font-size: 10.5px; font-weight: 700; color: #cbd5e1; }
+.raid-plan.is-on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.raid-plan.is-atk.is-on { background: #9a3412; }
+.raid-plan.is-bal.is-on { background: #1e40af; }
+.raid-plan.is-def.is-on { background: #065f46; }
+
+.raid-odds { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0.65rem; border-radius: 0.9rem; border: 2px solid #475569; background: rgba(15, 23, 42, 0.8); }
+.raid-odds-line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.raid-odds-line b { font-size: 16px; font-weight: 900; color: #fff; }
+.raid-odds-line span { font-size: 13px; font-weight: 800; color: #cbd5e1; }
+.raid-odds-pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.raid-odds-pips i { height: 14px; border-radius: 5px; background: #0b1220; border: 2px solid #334155; }
+.raid-odds-pips i.is-win { border-color: rgba(255, 255, 255, 0.75); }
+.raid-odds-pips.is-good i.is-win { background: linear-gradient(180deg, #86efac, #16a34a); }
+.raid-odds-pips.is-even i.is-win { background: linear-gradient(180deg, #fde68a, #d97706); }
+.raid-odds-pips.is-bad i.is-win { background: linear-gradient(180deg, #fca5a5, #dc2626); }
+
+.raid-learn { padding: 0.5rem 0.7rem; border-radius: 0.9rem; border: 2px solid #67e8f9; background: rgba(8, 51, 68, 0.75); font-size: 13px; font-weight: 700; line-height: 1.5; color: #e0f2fe; word-break: keep-all; }
+.raid-learn b { color: #a5f3fc; }
+.raid-learn.is-none { border-color: #475569; background: rgba(15, 23, 42, 0.7); color: #cbd5e1; }
+.raid-review { display: flex; flex-direction: column; gap: 0.35rem; text-align: left; }
+.raid-review .pet-sub { font-size: 13.5px; }
+.raid-why, .raid-tips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.raid-why li { padding: 0.35rem 0.6rem; border-radius: 0.6rem; border-left: 4px solid #f87171; background: rgba(69, 10, 10, 0.45); font-size: 13px; font-weight: 700; color: #fee2e2; word-break: keep-all; }
+.raid-tips li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; min-height: 40px; padding: 0.35rem 0.65rem 0.55rem; border-radius: 0.6rem; background: #1e293b; overflow: hidden; }
+.raid-tips li > span { font-size: 13px; font-weight: 800; color: #fff; line-height: 1.35; word-break: keep-all; }
+.raid-tips li small { display: block; font-size: 11.5px; font-weight: 700; color: #a8b5c7; }
+.raid-tips li > em { font-style: normal; font-size: 16px; font-weight: 900; color: #86efac; font-variant-numeric: tabular-nums; }
+.raid-tips li > i { position: absolute; left: 0; bottom: 0; height: 5px; background: #4ade80; }
+.raid-tips li.is-now > em { color: #cbd5e1; }
+.raid-tips li.is-now > i { background: #64748b; }
+.raid-tips li.is-all { background: #14532d; }
+
+/* 전투 화면: 보스 예고 줄과 작전 그림 */
+.raid-fx-omen { display: flex; align-items: center; justify-content: center; gap: 0.3rem; margin: 0.35rem 0 0; min-height: 24px; }
+.raid-fx-omen:empty { display: none; }
+.raid-fx-omen small { margin-right: 0.2rem; font-size: 11px; font-weight: 800; color: #cbd5e1; }
+.raid-fx-omen i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(2, 6, 23, 0.65); font-style: normal; font-size: 13px; }
+.raid-fx-omen i.is-past { opacity: 0.35; }
+.raid-fx-omen i.is-now { border-color: #fde047; box-shadow: 0 0 10px #fde047; transform: scale(1.15); }
+.raid-fx-plan { font-style: normal; margin-right: 2px; }
+.raid-fx-plan:empty { display: none; }
+.raid-fx-quiz-tag.is-omen { color: #fecaca; }
+.raid-fx-quiz .raid-plans { margin-bottom: 0.7rem; }
+.raid-fx-quiz .is-locked .raid-plan:not(.is-on) { opacity: 0.35; }
+.raid-fx-quiz .is-locked .raid-plan { cursor: default; }
+@media (max-height: 700px) { .raid-fx-quiz-btns button { min-height: 60px; font-size: 34px; } .raid-plan { min-height: 64px; } }
+
+/* 펫이 아홉 마리부터(휴대폰): 이름과 체력을 한 줄에 겹쳐서 보스 자리를 넓혀요. 입힌 데미지는 펫 아래 숫자로 봐요. */
+@media (max-width: 640px) {
+    .raid-fx.is-crowd .raid-fx-team { gap: 0.15rem 0.2rem; padding: 0.2rem 0.2rem 0.25rem; }
+    .raid-fx.is-crowd .raid-fx-pet { width: 3rem; }
+    .raid-fx.is-crowd .raid-fx-pet .pet-art { width: 2.5rem; height: 2.5rem; }
+    .raid-fx.is-crowd .raid-fx-pet em { min-height: 11px; font-size: 9.5px; }
+    .raid-fx.is-crowd .raid-fx-meter { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 5px; }
+    .raid-fx.is-crowd .raid-fx-mrow { display: block; position: relative; height: 21px; padding: 0; overflow: hidden; }
+    .raid-fx.is-crowd .raid-fx-mrow b { position: absolute; z-index: 1; left: 5px; top: 0; max-width: calc(100% - 3.4rem); line-height: 21px; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+    .raid-fx.is-crowd .raid-fx-mrow small { display: none; }
+    .raid-fx.is-crowd .raid-fx-mbar { position: absolute; inset: 0; height: auto; border-radius: 0; }
+    .raid-fx.is-crowd .raid-fx-mbar em { padding-right: 6px; text-align: right; font-size: 10.5px; line-height: 21px; }
+}
+.raid-rooms.has-rooms { border-color: #facc15; box-shadow: 0 0 0 2px #0b1220, 0 0 18px rgba(250, 204, 21, 0.45); }
+.raid-rooms.has-rooms .pet-sub { font-size: 15px; }
+/* 예고 줄이 있으면 오른쪽 기록을 그 아래로 내려요. */
+.raid-fx.has-omen .raid-fx-feed { top: calc(9.6rem + env(safe-area-inset-top, 0px)); }
+@media (orientation: landscape) and (max-height: 520px) { .raid-fx.has-omen .raid-fx-feed { top: calc(5rem + env(safe-area-inset-top, 0px)); } }

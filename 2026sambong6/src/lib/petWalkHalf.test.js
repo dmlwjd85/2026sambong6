@@ -45,8 +45,8 @@ describe('산책 보상 반으로', () => {
         assert.equal(Math.min(...seen), v.walkRange.min);
         assert.equal(Math.max(...seen), v.walkRange.max);
     });
-    it('탐험 보상과 규칙 번호는 그대로예요', () => {
-        assert.equal(R.RAID_RULES, 6);
+    it('탐험 보상은 그대로예요(규칙 번호는 작전이 들어간 7)', () => {
+        assert.equal(R.RAID_RULES, 7);
         assert.deepEqual(R.RAID_DEFAULT_STAGES.map((s) => s.first).slice(0, 3), [3, 4, 5]);
         assert.equal(R.RAID_DEFAULT_STAGES.reduce((t, s) => t + s.first, 0), 606);
         assert.equal(R.RAID_DEFAULT_STAGES.reduce((t, s) => t + s.repeat, 0), 122);

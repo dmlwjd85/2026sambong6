@@ -23,7 +23,8 @@
 .pet-skill.is-role.is-on { box-shadow: inset 0 0 0 2px #facc15; }
 
 /* 탭 */
-.pet-tabs { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.pet-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: 0.35rem; }
+.pet-tab i { font-style: normal; margin-right: 0.25rem; }
 .pet-tab {
     min-height: 40px;
     padding: 0 0.85rem;
@@ -35,9 +36,14 @@
     font-weight: 900;
     box-shadow: 0 2px 0 #0b1220;
 }
+@media (max-width: 560px) {
+    .pet-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 48px; padding: 0.15rem 0; border-radius: 1rem; font-size: 12px; line-height: 1.15; white-space: nowrap; }
+    .pet-tab i { margin: 0; font-size: 16px; }
+}
 .pet-tab.is-on { background: linear-gradient(180deg, #ef4444, #b91c1c); border-color: #fecaca; color: #fff; box-shadow: 0 2px 0 #7f1d1d; }
 .pet-wallet {
-    margin-left: auto;
+    grid-column: 1 / -1;
+    justify-self: end;
     padding: 0.2rem 0.6rem;
     border-radius: 999px;
     background: #0f172a;
@@ -70,7 +76,7 @@
     position: relative;
     display: block;
     width: 100%;
-    height: clamp(200px, 36vh, 290px);
+    height: clamp(190px, 30vh, 280px);
     border-radius: 1rem;
     border: 2px solid rgba(255, 255, 255, 0.5);
     background:
@@ -288,10 +294,9 @@
 .pet-btn.is-food { background: linear-gradient(180deg, #166534, #14532d); border-color: #4ade80; box-shadow: 0 3px 0 #052e16; }
 @keyframes pet-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 114, 182, 0.6); } 50% { box-shadow: 0 0 0 8px rgba(244, 114, 182, 0); } }
 .pet-foods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
-.pet-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.pet-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.4rem; }
 @media (max-width: 420px) {
-    .pet-actions { grid-template-columns: 1fr; }
-    .pet-btn.is-food i { font-size: 9.5px; }
+    .pet-btn.is-food i { font-size: 10.5px; }
 }
 .pet-link { align-self: center; padding: 0.4rem 0.8rem; font-size: 11px; font-weight: 700; color: #64748b; text-decoration: underline; background: none; border: 0; }
 
@@ -532,31 +537,69 @@
 .pet-skill.is-heal.is-on b { color: #a7f3d0; }
 .pet-skill.is-on i { color: #fed7aa; }
 
-/* ---------- 케이지(쉬는 펫)·알 보관함·강화 재료 ---------- */
-.pet-keep { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem 0.55rem; border-radius: 0.9rem; border: 2px solid #334155; background: #0f172a; }
-.pet-keep-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; font-size: 12px; color: #94a3b8; }
-.pet-keep-head b { font-size: 13px; color: #e2e8f0; }
-.pet-cage { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 0.3rem; }
-.pet-cage-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 64px; padding: 0.25rem 0.15rem; border-radius: 0.7rem; border: 2px solid #475569; background: repeating-linear-gradient(90deg, #1e293b 0 9px, #243044 9px 11px); color: #e2e8f0; }
-.pet-cage-cell.is-first { border-left-color: #facc15; }
-.pet-cage-cell.is-empty { border-style: dashed; color: #64748b; }
+/* ---------- 내 펫 모두: 함께 지내는 칸·케이지(쉬는 펫)·알 보관함·강화 재료 ---------- */
+.pet-herd, .pet-care { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.6rem; border-radius: 1.1rem; border: 2px solid #334155; background: #0f172a; }
+.pet-herd-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.5rem; font-size: 12px; font-weight: 700; color: #a8b5c7; }
+.pet-herd-head b { font-size: 14px; font-weight: 900; color: #f1f5f9; }
+.pet-herd .pet-cage + .pet-keep-items { margin-top: 0.15rem; }
+.pet-cage { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
+@media (min-width: 560px) { .pet-cage { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.pet-cage-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 64px; padding: 0.3rem 0.1rem 0.25rem; border-radius: 0.8rem; border: 2px solid #475569; background: repeating-linear-gradient(90deg, #1e293b 0 9px, #243044 9px 11px); color: #e2e8f0; }
+.pet-cage-cell.is-on { border-color: #facc15; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35); }
 button.pet-cage-cell:active { transform: scale(0.97); }
-.pet-cage-art { width: 38px; height: 38px; display: grid; place-items: center; }
-.pet-cage-art .pet-art, .pet-cage-art .pet-img { width: 100%; height: 100%; object-fit: contain; display: block; filter: saturate(0.85); }
-.pet-cage-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 800; }
-.pet-cage-label em { font-style: normal; color: #fde68a; }
-.pet-cage-zz { position: absolute; top: 2px; right: 4px; font-size: 9px; font-style: normal; font-weight: 800; color: #93c5fd; }
+.pet-cage-art { width: 44px; height: 44px; display: grid; place-items: center; }
+.pet-cage-art .pet-art, .pet-cage-art .pet-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pet-cage-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 800; }
+.pet-cage-lv { font-size: 10px; font-weight: 800; color: #fde68a; line-height: 1.1; }
+/* 지금 해 줄 수 있는 일 */
+.pet-todo { min-height: 17px; font-size: 11px; line-height: 1.4; letter-spacing: 1px; white-space: nowrap; }
+.pet-todo.is-done { color: #4ade80; font-weight: 900; }
+.pet-mini-full { display: block; width: 70%; height: 5px; border-radius: 999px; background: #0b1220; overflow: hidden; }
+.pet-mini-full i { display: block; height: 100%; border-radius: 999px; background: #22c55e; }
+.pet-mini-full.is-low i { background: #ef4444; }
+
+/* ---------- 오늘의 돌보기 ---------- */
+.pet-care { border-color: #facc15; background: linear-gradient(180deg, #3a2f0b, #0f172a 6rem); }
+.pet-care.is-idle { border-color: #3f7d57; background: linear-gradient(180deg, #12301f, #0f172a 6rem); }
+.pet-care-foods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.3rem; }
+.pet-care-food { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; padding: 0.2rem 0.1rem; border-radius: 0.8rem; border: 2px solid #475569; background: #1e293b; color: #e2e8f0; }
+.pet-care-food b { font-size: 12.5px; font-weight: 900; white-space: nowrap; }
+.pet-care-food i { font-style: normal; font-size: 11px; font-weight: 700; color: #a8b5c7; white-space: nowrap; }
+.pet-care-food.is-on { border-color: #4ade80; background: #14532d; }
+.pet-care-food.is-on i { color: #bbf7d0; }
+.pet-care-go { min-height: 60px; }
+.pet-care-go b { font-size: 18px; }
+.pet-btn.pet-care-go i { font-size: 12.5px; font-weight: 800; }
+.pet-care.is-idle .pet-care-go { opacity: 1; background: #1e293b; border-color: #3f7d57; box-shadow: none; }
+.pet-care.is-idle .pet-care-go b, .pet-care.is-idle .pet-care-go i { color: #bbf7d0; }
+.pet-care.is-idle .pet-care-go b { font-size: 15px; }
+.pet-care-done { display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.15rem; animation: pet-fx-rise 0.35s ease-out; }
+.pet-care-line { font-size: 15px; font-weight: 900; color: #fff; text-align: center; }
+.pet-care-up { font-size: 13px; font-weight: 800; color: #fde68a; text-align: center; word-break: keep-all; }
+@keyframes pet-fx-rise { from { opacity: 0; transform: translateY(8px); } }
+/* 방금 돌본 펫: 폴짝 + 하트 */
+.is-cared .pet-art { animation: pet-react 0.8s ease-in-out 2; }
+.is-cared::after { content: '💕'; position: absolute; left: 50%; top: 4px; font-size: 16px; animation: pet-heart 1.4s ease-out forwards; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .is-cared .pet-art, .is-cared::after, .pet-care-done { animation: none; } .is-cared::after { opacity: 1; } }
+
+/* 접었다 펴는 칸 */
+.pet-fold { border-radius: 0.9rem; border: 2px solid #334155; background: rgba(15, 23, 42, 0.7); }
+.pet-fold > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 0.1rem 0.5rem; min-height: 44px; padding: 0.35rem 0.75rem; font-size: 13.5px; font-weight: 900; color: #fde68a; cursor: pointer; list-style: none; }
+.pet-fold > summary::-webkit-details-marker { display: none; }
+.pet-fold > summary::after { content: '▾'; margin-left: auto; color: #94a3b8; }
+.pet-fold[open] > summary::after { content: '▴'; }
+.pet-fold > summary i { font-style: normal; font-size: 11.5px; font-weight: 700; color: #a8b5c7; }
+.pet-fold-body { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.1rem 0.6rem 0.65rem; }
+.pet-chip.is-rest { background: #1e3a5f; border-color: #93c5fd; color: #dbeafe; }
+.pet-card.is-resting .pet-stage { filter: saturate(0.85); }
+.pet-btn.is-meal { background: linear-gradient(180deg, #0e7490, #155e75); border-color: #67e8f9; box-shadow: 0 3px 0 #083344; }
 .pet-keep-items { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .pet-btn.is-mat { border-color: #67e8f9; background: #083344; }
 .pet-gift-who { width: auto !important; min-width: 9rem; max-width: 12rem; }
 
 /* ---------- 펫 상점 ---------- */
-.pet-shop-box { border-radius: 0.9rem; border: 2px solid #334155; background: #0f172a; padding: 0.45rem 0.55rem; }
-.pet-shop-box > summary { cursor: pointer; font-size: 14px; font-weight: 900; color: #fde68a; list-style: none; }
-.pet-shop-box > summary::-webkit-details-marker { display: none; }
-.pet-shop-box > summary i { margin-left: 0.4rem; font-style: normal; font-size: 11px; font-weight: 700; color: #94a3b8; }
-.pet-shop-box[open] > summary { margin-bottom: 0.35rem; }
-.pet-shop-list { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.35rem; }
+.pet-shop-box { display: flex; flex-direction: column; gap: 0.4rem; border-radius: 1.1rem; border: 2px solid #334155; background: #0f172a; padding: 0.6rem; }
+.pet-shop-list { display: flex; flex-direction: column; gap: 0.3rem; }
 .pet-shop-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 4.6rem 4.6rem; align-items: center; gap: 0.4rem; padding: 0.25rem 0.35rem; border-radius: 0.7rem; background: #1e293b; border: 1px solid #334155; }
 .pet-shop-row.is-rare { border-color: #facc15; box-shadow: 0 0 10px rgba(250, 204, 21, 0.25); }
 .pet-shop-art { width: 44px; height: 44px; display: grid; place-items: center; }

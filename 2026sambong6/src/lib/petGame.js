@@ -39,6 +39,8 @@ export const PET_RUNAWAY_HOURS = 72;
 export const PET_RETURN_PRICE = 10;
 /** 산책을 보내려면 포만감이 이만큼은 있어야 해요. */
 export const PET_WALK_MIN_FULL = 30;
+/** 급식: 봉이 없는 학생의 배고픈 펫은 하루 한 번 배부름을 이만큼까지 공짜로 채워 줘요(경험치는 없어요). 마스터가 바꿔요(0이면 끔). */
+export const PET_MEAL_FULL = 40;
 export const PET_NAME_MAX = 8;
 const HOUR = 3600000;
 const DAY_MS = 24 * HOUR;
@@ -98,6 +100,20 @@ export function petAddAwakeHours(from, hours) {
         if (left > perDay * 3) { const skip = Math.floor(left / perDay) - 1; left -= skip * perDay; t += skip * DAY_MS; }
     }
     return t;
+}
+
+/* ---------- 방학: 배는 고파지지만 가출하지는 않아요 ---------- */
+
+let restRanges = [];
+const ymdMs = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - KST_MS : NaN; };
+/** 가출 시간을 세지 않는 날들([{ start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }], 두 날 모두 포함). 방학 날짜를 넘겨요. */
+export function setPetRestDays(list) {
+    restRanges = (Array.isArray(list) ? list : []).map((r) => ({ from: ymdMs(r && r.start), to: ymdMs(r && r.end) + DAY_MS })).filter((r) => Number.isFinite(r.from) && Number.isFinite(r.to) && r.to > r.from).slice(0, 5);
+    return restRanges.length;
+}
+/** a~b 사이에 방학이 겹친 시간(시간 단위) */
+function restHoursBetween(a, b) {
+    return restRanges.reduce((t, r) => t + Math.max(0, Math.min(b, r.to) - Math.max(a, r.from)), 0) / HOUR;
 }
 
 export const PET_FOODS = Object.freeze({
@@ -250,6 +266,8 @@ export const PET_DEFAULT_SETTINGS = Object.freeze({
     awake: PET_AWAKE_DEFAULT,
     /** 펫 상점(봉으로 바로 사기): 일반 펫·색다른 펫, 희귀(별빛룡)·희귀 색다른 */
     shop: Object.freeze({ normal: 50, shiny: 70, rare: 500, rareShiny: 700, stone: 100 }),
+    /** 급식: 봉이 없을 때 하루 한 번 배부름을 이만큼까지 채워 줘요(0이면 끔) */
+    mealFull: PET_MEAL_FULL,
 });
 
 export function sanitizePetSettings(raw) {
@@ -280,7 +298,7 @@ export function sanitizePetSettings(raw) {
     const end = Math.max(start + 1, num(aw.end, d.awake.end, 1, 24));
     const sh = src.shop && typeof src.shop === 'object' ? src.shop : {};
     const shop = { normal: num(sh.normal, d.shop.normal, 1, 100000), shiny: num(sh.shiny, d.shop.shiny, 1, 100000), rare: num(sh.rare, d.shop.rare, 1, 100000), rareShiny: num(sh.rareShiny, d.shop.rareShiny, 1, 100000), stone: num(sh.stone, d.shop.stone, 1, 100000) };
-    return { slotRules, walk: { min, max, step: num(w.step, d.walk.step, 10, 1000), cap }, expPacks, shop, cageSize: num(src.cageSize, d.cageSize, 1, PET_MAX_CAGE_SIZE), awake: { start, end }, ...(raid ? { raid } : {}) };
+    return { slotRules, walk: { min, max, step: num(w.step, d.walk.step, 10, 1000), cap }, expPacks, shop, cageSize: num(src.cageSize, d.cageSize, 1, PET_MAX_CAGE_SIZE), awake: { start, end }, mealFull: num(src.mealFull, d.mealFull, 0, 90), ...(raid ? { raid } : {}) };
 }
 
 export function emptyPet() {
@@ -360,6 +378,8 @@ export function sanitizePet(raw) {
         playCount: int(src.playCount, 0, PET_PLAY_PER_DAY),
         playAt: int(src.playAt),
         walkDate: String(src.walkDate || '').slice(0, 10),
+        /** 급식을 받은 날(없으면 안 적어요) */
+        ...(src.mealDate ? { mealDate: String(src.mealDate).slice(0, 10) } : {}),
         bornAt: int(src.bornAt),
         earned: int(src.earned, 0, 1e7),
         // 색다른 펫이 일반 그림으로 보이게 고른 경우만 붙어요(겉모습만 바뀌고 능력치는 색다른 펫 그대로).
@@ -404,7 +424,7 @@ export function petView(pet, now = Date.now(), today = '', settings = null) {
     const hours = petAwakeHoursBetween(p.fedAt, t);
     const fullNow = Math.max(0, Math.round(p.full - hours * PET_HUNGER_PER_HOUR));
     const emptyAt = petAddAwakeHours(p.fedAt, p.full / PET_HUNGER_PER_HOUR);
-    const hungryHours = Math.max(0, (t - emptyAt) / HOUR);
+    const hungryHours = Math.max(0, (t - emptyAt) / HOUR - restHoursBetween(emptyAt, t));
     const away = hungryHours >= PET_RUNAWAY_HOURS;
     const mood = away ? 'away' : fullNow >= 60 ? 'happy' : fullNow >= 30 ? 'ok' : fullNow > 0 ? 'hungry' : 'starving';
     const playsLeft = p.playDate === today ? Math.max(0, PET_PLAY_PER_DAY - p.playCount) : PET_PLAY_PER_DAY;
@@ -572,6 +592,23 @@ export function feedPet(pet, { food, bong = 0, now = 0, today = '' } = {}) {
     return done(grown.pet, { cost: f.price, levelUps: grown.ups, exp: f.exp });
 }
 
+/**
+ * 급식: 가장 싼 먹이도 살 수 없을 만큼 봉이 없을 때, 배고픈 펫의 배부름을 mealFull 까지 채워 줘요.
+ * 펫마다 하루 한 번이고 경험치는 없어요(봉이 있으면 먹이를 사서 줘요).
+ */
+export function petFreeMeal(pet, { bong = 0, now = 0, today = '', mealFull = PET_MEAL_FULL } = {}) {
+    const p = sanitizePet(pet);
+    if (p.phase !== 'pet') return fail(p, 'no_pet');
+    const upTo = int(mealFull, 0, 90);
+    if (!today || upTo <= 0) return fail(p, 'meal_off');
+    const v = petView(p, now, today);
+    if (v.away) return fail(p, 'away');
+    if (Number(bong) >= PET_FOODS.kibble.price) return fail(p, 'meal_has_bong');
+    if (p.mealDate === today) return fail(p, 'meal_done');
+    if (v.fullNow >= upTo) return fail(p, 'meal_full');
+    return done({ ...p, full: upTo, fedAt: int(now), mealDate: today }, { meal: true, exp: 0, levelUps: 0 });
+}
+
 /** 경험치 팩 사기: packs 는 설정의 expPacks, index 는 몇 번째 팩인지 */
 export function buyPetExpPack(pet, { index = 0, packs = PET_DEFAULT_SETTINGS.expPacks, bong = 0, now = 0, today = '' } = {}) {
     const p = sanitizePet(pet);
@@ -704,6 +741,11 @@ export const PET_ERROR_TEXT = Object.freeze({
     pet_loss: '펫이 사라질 수 있는 저장이라 막았어요. 화면을 새로 고쳐 주세요.',
     owned: '이미 가진 펫이에요. 같은 종류는 한 마리씩만 살 수 있어요.',
     unknown_pet: '새 버전에서 온 펫이에요. 화면을 새로 고치면 만날 수 있어요.',
+    meal_off: '지금은 급식이 없어요.',
+    meal_has_bong: '봉이 있으면 먹이를 사서 줘요. 급식은 봉이 없을 때 나와요.',
+    meal_done: '오늘 급식을 먹었어요. 내일 또 나와요.',
+    meal_full: '배가 많이 고프지 않아요. 배고플 때 급식을 줘요.',
+    nothing_to_care: '지금은 돌볼 게 없어요. 조금 있다가 또 와요.',
 });
 
 export function petErrorText(code) {
@@ -883,18 +925,15 @@ export const petShowsShinyArt = (p) => !!(p && p.shiny === true && p.normalLook 
  * 색다른 펫의 겉모습 바꾸기(무료, 언제든). normal 이 true 면 일반 그림, false 면 색다른 그림.
  * 능력치·전투력·도감·색다름 표시는 그대로예요. 일반 펫은 바꿀 수 없어요.
  */
-export function setPetLook(box, i, normal) {
+export function setPetLook(box, ref, normal) {
     const b = sanitizePetBox(box);
-    const idx = Math.floor(Number(i));
-    if (!(idx >= 0 && idx < b.slots)) return { ok: false, error: 'bad_slot', box: b };
-    const p = b.list[idx];
-    if (!p || p.phase !== 'pet') return { ok: false, error: 'no_pet', box: b };
+    const p = petAt(b, ref);
+    if (!p) return { ok: false, error: 'bad_slot', box: b };
+    if (p.phase !== 'pet') return { ok: false, error: 'no_pet', box: b };
     if (!p.shiny) return { ok: false, error: 'not_shiny', box: b };
     const next = { ...p };
     if (normal) next.normalLook = true; else delete next.normalLook;
-    const list = b.list.slice();
-    list[idx] = next;
-    return { ok: true, error: '', box: { ...b, list } };
+    return { ok: true, error: '', box: petBoxPut(b, ref, next) };
 }
 
 export function setPetBoxMain(box, i) {
@@ -905,10 +944,124 @@ export function setPetBoxMain(box, i) {
     return { ok: true, error: '', box: { ...b, main: idx } };
 }
 
+/* ---------- 펫 자리(ref): 칸에 있든 케이지에 있든 한 마리 고르기 ---------- */
+/*
+ * 칸에 있는 펫은 칸 번호(0~2), 케이지에서 쉬는 펫은 'cage:종'이에요(케이지에는 한 종류를 한 마리씩만 넣어요).
+ * 케이지 펫은 배가 멈춰 있어서, 돌볼 때는 지금 막 넣은 것처럼(fedAt = 지금) 계산해요.
+ */
+const CAGE_REF = /^cage:([a-z][a-z0-9_]*)$/;
+export const petCageRef = (species) => `cage:${species}`;
+export const isCageRef = (ref) => CAGE_REF.test(String(ref));
+const cageRefIndex = (b, ref) => { const m = CAGE_REF.exec(String(ref)); return m ? b.cage.findIndex((p) => p.phase === 'pet' && p.species === m[1]) : -1; };
+
+/** 그 자리의 펫(도감을 붙여서). 없으면 null */
+export function petAt(box, ref, now = Date.now()) {
+    const b = sanitizePetBox(box);
+    if (!isCageRef(ref)) return petBoxSlot(b, ref);
+    const c = cageRefIndex(b, ref);
+    return c >= 0 ? { ...b.cage[c], fedAt: int(now), dex: b.dex } : null;
+}
+
+/** 그 자리의 펫을 바꾼 새 상자 */
+export function petBoxPut(box, ref, pet) {
+    const b = sanitizePetBox(box);
+    if (!isCageRef(ref)) return petBoxWith(b, ref, pet);
+    const c = cageRefIndex(b, ref);
+    if (c < 0) return b;
+    const p = sanitizePet(pet);
+    return { ...b, cage: b.cage.map((cur, k) => (k === c ? stripDex(p) : cur)), dex: { ...b.dex, ...p.dex } };
+}
+
+/** 태어난 펫들의 자리: 칸 먼저, 그다음 케이지 */
+export function petBoxRefs(box) {
+    const b = sanitizePetBox(box);
+    const out = [];
+    b.list.forEach((p, i) => { if (p.phase === 'pet') out.push(i); });
+    b.cage.forEach((p) => { if (p.phase === 'pet') out.push(petCageRef(p.species)); });
+    return out;
+}
+
+/* ---------- 모두 돌보기 ---------- */
+
+/** 먹이를 이만큼 되풀이해도 안 차면 멈춰요(안전장치) */
+const CARE_FEED_MAX = 12;
+
+/**
+ * 한 번에 돌보기: 칸의 펫과 케이지에서 쉬는 펫을 모두 먹이고, 놀아 주고, 산책을 보내요.
+ * 한 마리씩 하던 일(feedPet·playWithPet·walkPet)과 규칙·값이 똑같아요. 대표 펫부터 차례로 돌봐요.
+ * - food 는 배부를 때까지 줘요. 가진 봉(bong) 안에서만 쓰고, 이번 산책으로 번 봉은 쓰지 않아요.
+ *   고른 먹이를 살 봉이 모자라면 사료로 바꾸고, 최고 레벨 펫은 경험치가 필요 없어서 늘 사료예요. '' 이면 먹이는 건너뛰어요.
+ * - 봉이 없으면 배고픈 펫에게 급식(petFreeMeal)을 줘요.
+ * @returns {{ ok, error, box, cost, gain, exp, levelUps, fed, meals, plays, walks, hungry, away, rows }}
+ *   rows: [{ ref, species, name, level, fed, meal, played, walked, gain, exp, levelUps, away, canEvolve }]
+ */
+export function careAllPets(box, { food = 'kibble', bong = 0, now = 0, today = '', rnd = Math.random, settings = null } = {}) {
+    let b = sanitizePetBox(box);
+    const cfg = sanitizePetSettings(settings);
+    const wanted = Object.prototype.hasOwnProperty.call(PET_FOODS, String(food || '')) ? PET_FOODS[food] : null;
+    const kibble = PET_FOODS.kibble;
+    let left = Math.max(0, Number(bong) || 0);
+    const sum = { cost: 0, gain: 0, exp: 0, levelUps: 0, fed: 0, meals: 0, plays: 0, walks: 0, hungry: 0, away: 0, rows: [] };
+    const main = petBoxMainIndex(b);
+    const refs = petBoxRefs(b);
+    for (const ref of refs.filter((r) => r === main).concat(refs.filter((r) => r !== main))) {
+        let p = petAt(b, ref, now);
+        const row = { ref, species: p.species, name: p.name, level: p.level, fed: 0, meal: false, played: false, walked: false, gain: 0, exp: 0, levelUps: 0, away: false, canEvolve: false };
+        sum.rows.push(row);
+        if (petView(p, now, today).away) { row.away = true; sum.away += 1; continue; }
+        const take = (r) => {
+            if (p.level < PET_MAX_LEVEL) row.exp += r.exp || 0;
+            row.levelUps += r.levelUps || 0;
+            p = r.pet;
+        };
+        // 1) 먹이: 배부를 때까지
+        const pick = wanted && p.level >= PET_MAX_LEVEL ? kibble : wanted;
+        for (let k = 0; pick && k < CARE_FEED_MAX; k += 1) {
+            const f = left >= pick.price ? pick : kibble;
+            const r = feedPet(p, { food: f.id, bong: left, now, today });
+            if (!r.ok) break;
+            take(r);
+            left -= r.cost;
+            sum.cost += r.cost;
+            row.fed += 1;
+        }
+        const meal = row.fed ? { ok: false } : petFreeMeal(p, { bong: left, now, today, mealFull: cfg.mealFull });
+        if (meal.ok) { take(meal); row.meal = true; }
+        // 2) 놀아 주기 3) 산책
+        const played = playWithPet(p, { now, today });
+        if (played.ok) { take(played); row.played = true; }
+        const walked = walkPet(p, { now, today, rnd, walk: cfg.walk });
+        if (walked.ok) { take(walked); row.walked = true; row.gain = walked.gain; }
+        const v = petView(p, now, today);
+        row.level = p.level;
+        row.canEvolve = v.canEvolve;
+        if (v.fullNow < PET_WALK_MIN_FULL) sum.hungry += 1;
+        if (!row.fed && !row.meal && !row.played && !row.walked) continue;
+        b = petBoxPut(b, ref, p);
+        sum.gain += row.gain;
+        sum.exp += row.exp;
+        sum.levelUps += row.levelUps;
+        sum.fed += row.fed ? 1 : 0;
+        sum.meals += row.meal ? 1 : 0;
+        sum.plays += row.played ? 1 : 0;
+        sum.walks += row.walked ? 1 : 0;
+    }
+    if (!refs.length) return boxFail(b, 'no_pet');
+    if (!sum.fed && !sum.meals && !sum.plays && !sum.walks) return boxFail(b, 'nothing_to_care');
+    return boxDone(b, sum);
+}
+
+/** 지금 놀아 줄 수 있는 펫이 하나도 없을 때, 다음에 놀 수 있는 때(시각). 오늘 다 놀았으면 0 */
+export function petNextPlayAt(box, now = Date.now(), today = '') {
+    const b = sanitizePetBox(box);
+    const waits = petBoxRefs(b).map((ref) => petView(petAt(b, ref, now), now, today)).filter((v) => !v.away && v.playsLeft > 0).map((v) => int(now) + v.playWaitMs);
+    return waits.length ? Math.min(...waits) : 0;
+}
+
 /* ---------- 케이지(쉬는 곳)·알 보관함·강화 재료 ---------- */
 /*
- * 펫 칸(list)에 있는 펫은 밖에서 활동해요(배고파지고, 산책·놀이·탐험을 해요).
- * 케이지(cage)에 넣은 펫은 쉬어요: 배고프지 않고, 꺼내기 전까지 아무것도 하지 않아요.
+ * 펫 칸(list)에 있는 펫은 밖에서 지내요(배고파지고, 먹이를 먹고 빨리 커요).
+ * 케이지(cage)에 넣은 펫은 쉬어요: 배고프지 않아서 먹이를 덜 먹고 천천히 커요. 놀아 주기·산책·탐험은 케이지에서도 돼요.
  * - 펫 칸 하나마다 케이지가 하나씩 있고, 케이지 하나에 cageSize(기본 3)마리까지 들어가요.
  * - 케이지에는 한 종류(종)를 한 마리씩만 넣을 수 있어요.
  * 알에서 이미 가진 종이 나오면 펫 대신 그 종의 '강화 재료'가 돼요(mats).
@@ -998,7 +1151,7 @@ export function uncagePet(box, cageIdx, i, { now = 0, today = '' } = {}) {
     const b = sanitizePetBox(box);
     const idx = slotIndex(b, i);
     if (idx < 0) return boxFail(b, 'bad_slot');
-    const c = Math.floor(Number(cageIdx));
+    const c = isCageRef(cageIdx) ? cageRefIndex(b, cageIdx) : Math.floor(Number(cageIdx));
     const out = b.cage[c];
     if (!out) return boxFail(b, 'cage_empty');
     const cur = b.list[idx];
@@ -1081,18 +1234,16 @@ export function settleHatchedPet(box, i, born) {
 }
 
 /** 강화 재료로 강화: 같은 종의 재료 1개를 쓰면 봉 없이 반드시 +1 */
-export function enhancePetWithMat(box, i, { now = 0, today = '' } = {}) {
+export function enhancePetWithMat(box, ref, { now = 0, today = '' } = {}) {
     const b = sanitizePetBox(box);
-    const idx = slotIndex(b, i);
-    if (idx < 0) return boxFail(b, 'bad_slot');
-    const p = b.list[idx];
+    const p = petAt(b, ref, now);
+    if (!p) return boxFail(b, 'bad_slot');
     if (p.phase !== 'pet') return boxFail(b, 'no_pet');
     if (petView(p, now, today).away) return boxFail(b, 'away');
     if (p.enhance >= PET_MAX_ENHANCE) return boxFail(b, 'max_enhance');
     if (!(b.mats[p.species] > 0)) return boxFail(b, 'no_mat');
     const pet = { ...p, enhance: p.enhance + 1 };
-    const list = b.list.map((cur, k) => (k === idx ? pet : cur));
-    return boxDone({ ...b, list, mats: { ...b.mats, [p.species]: b.mats[p.species] - 1 } }, { pet, success: true });
+    return boxDone({ ...petBoxPut(b, ref, pet), mats: { ...b.mats, [p.species]: b.mats[p.species] - 1 } }, { pet, success: true });
 }
 
 /** 펫 상점: 강화석 사기(count개, 봉은 cost 로 돌려줘요) */
@@ -1105,19 +1256,17 @@ export function buyEnhanceStones(box, { count = 1, bong = 0, settings = null } =
     return boxDone({ ...b, stones: b.stones + n }, { cost, count: n });
 }
 
-/** 강화석 쓰기: i번째 칸 펫의 전투력 +10(영구). 봉은 들지 않아요. */
-export function useEnhanceStone(box, i, { now = 0, today = '' } = {}) {
+/** 강화석 쓰기: 그 자리 펫의 전투력 +10(영구). 봉은 들지 않아요. */
+export function useEnhanceStone(box, ref, { now = 0, today = '' } = {}) {
     const b = sanitizePetBox(box);
-    const idx = slotIndex(b, i);
-    if (idx < 0) return boxFail(b, 'bad_slot');
-    const p = b.list[idx];
+    const p = petAt(b, ref, now);
+    if (!p) return boxFail(b, 'bad_slot');
     if (p.phase !== 'pet') return boxFail(b, 'no_pet');
     if (petView(p, now, today).away) return boxFail(b, 'away');
     if (p.boost >= PET_MAX_BOOST) return boxFail(b, 'max_boost');
     if (!(b.stones > 0)) return boxFail(b, 'no_stone');
     const pet = { ...p, boost: p.boost + PET_STONE_POWER };
-    const list = b.list.map((cur, k) => (k === idx ? pet : cur));
-    return boxDone({ ...b, list, stones: b.stones - 1 }, { pet, added: PET_STONE_POWER });
+    return boxDone({ ...petBoxPut(b, ref, pet), stones: b.stones - 1 }, { pet, added: PET_STONE_POWER });
 }
 
 /* ---------- 펫 상점: 봉으로 펫을 바로 사요 ---------- */
@@ -1135,8 +1284,16 @@ function newbornPet(species, shiny, now) {
     return { v: 1, phase: 'pet', species, shiny: !!shiny, name: PET_SPECIES[species].names[0], named: false, stage: 1, level: 1, exp: 0, enhance: 0, full: 60, fedAt: int(now), playDate: '', playCount: 0, playAt: 0, walkDate: '', bornAt: int(now), earned: 0 };
 }
 
+/** 새 펫이 들어갈 자리: 빈 칸 번호, 빈 칸이 없으면 'cage', 케이지도 꽉 찼으면 -1 */
+export function petFreePlace(box, settings = null) {
+    const b = sanitizePetBox(box);
+    const empty = b.list.findIndex((p) => p.phase === 'none');
+    if (empty >= 0) return empty;
+    return b.cage.length < petCageCapacity(b, settings) ? 'cage' : -1;
+}
+
 /**
- * 빈 칸에 펫을 사서 넣어요. 이미 가진 종(칸·케이지)은 못 사요.
+ * 빈 칸(i)이나 케이지(i = 'cage')에 펫을 사서 넣어요. 이미 가진 종(칸·케이지)은 못 사요.
  * 단, 일반 펫을 가지고 있을 때 같은 종의 색다른 펫은 살 수 있어요(가진 펫이 색다른 펫이 돼요, 칸은 그대로).
  */
 export function buyShopPet(box, i, { species = '', shiny = false, bong = 0, now = 0, settings = null } = {}) {
@@ -1152,6 +1309,12 @@ export function buyShopPet(box, i, { species = '', shiny = false, bong = 0, now 
         const up = { ...owned.p, shiny: true };
         const next = owned.where === 'list' ? { ...b, list: b.list.map((p, k) => (k === owned.k ? up : p)) } : { ...b, cage: b.cage.map((p, k) => (k === owned.k ? up : p)) };
         return boxDone({ ...next, dex: withDex({ ...up, dex: b.dex }) }, { cost: price, pet: up, upgraded: true });
+    }
+    if (i === 'cage') {
+        if (b.cage.length >= petCageCapacity(b, settings)) return boxFail(b, 'cage_full');
+        if (Number(bong) < price) return boxFail(b, 'no_bong');
+        const baby = newbornPet(sp.id, shiny, now);
+        return boxDone({ ...b, cage: b.cage.concat(baby), dex: withDex({ ...baby, dex: b.dex }) }, { cost: price, pet: baby, upgraded: false });
     }
     const idx = slotIndex(b, i);
     if (idx < 0) return boxFail(b, 'bad_slot');

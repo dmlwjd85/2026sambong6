@@ -208,15 +208,16 @@ export function createPetMode(deps) {
         feedback: () => feedback,
         flush: () => flush(),
         isFoldOpen: (id) => opened.has(id),
-        render: () => {
-            if (tab !== 'raid') return;
-            // 마스터가 탐험 설정 칸에 적는 중이면 다시 그리지 않아요.
-            const el = root();
-            const a = document.activeElement;
-            if (el && a && a.closest && a.closest('.raid-admin') && el.contains(a)) return;
-            render();
-        },
+        render: () => renderRaid(),
     });
+    /** 탐험 탭을 보고 있으면 다시 그려요. 마스터가 탐험 설정 칸에 적는 중이면 그대로 둬요. */
+    function renderRaid() {
+        if (tab !== 'raid') return;
+        const el = root();
+        const a = document.activeElement;
+        if (el && a && a.closest && a.closest('.raid-admin') && el.contains(a)) return;
+        render();
+    }
 
     function isOpen() { const el = root(); return !!(el && !el.classList.contains('hidden')); }
 
@@ -523,6 +524,7 @@ export function createPetMode(deps) {
         const val = (name) => { const i = el.querySelector(`[data-pet-set="${name}"]`); return i ? i.value : ''; };
         const next = sanitizePetSettings({
             raid: ((deps.settings && deps.settings()) || {}).raid, // 탐험 설정은 그대로 둬요
+            boss: ((deps.settings && deps.settings()) || {}).boss, // 다 같이 보스전 설정도 그대로 둬요
             slotRules: [{ level: val('s2-level'), price: val('s2-price') }, { level: val('s3-level'), price: val('s3-price') }],
             walk: { min: val('walk-min'), max: val('walk-max'), step: val('walk-step'), cap: val('walk-cap') },
             expPacks: [0, 1, 2].map((i) => ({ price: val(`pack${i}-price`), exp: val(`pack${i}-exp`) })),
@@ -1247,5 +1249,5 @@ export function createPetMode(deps) {
         void raid.join(String(partyId));
     }
 
-    return { joinRaid, open, render, flush, showsClass: () => tab === 'class' && !busy, isOpen, close: () => { raid.stop(); void flush(); } };
+    return { joinRaid, open, render, renderRaid: () => { if (isOpen()) renderRaid(); }, flush, showsClass: () => tab === 'class' && !busy, isOpen, close: () => { raid.stop(); void flush(); } };
 }

@@ -42,7 +42,7 @@ export function defaultImpact(S, e, t, { n = 0, last, skill, crit }) {
     S.burst(S.bitsOf(e.type), p.x, p.y, last ? 6 + skill * 3 + (crit ? 5 : 0) : 3, { speed: s * (0.9 + skill * 0.35), s: s * 0.075, life: 620, g: s * 1.7 });
     const push = Math.sign(S.center(t).x - S.center(e).x) || -1;
     S.react(t, { x: push, power: (last ? [0.7, 1, 1.45][skill] : 0.45) * (crit ? 1.35 : 1), white: last ? 1 : 0.6 });
-    S.shake(last ? [2.4, 4.4, 7.5][skill] * (crit ? 1.4 : 1) : 1.4, 200);
+    if (e.mine || S.shakeK === 1) S.shake(last ? [2.4, 4.4, 7.5][skill] * (crit ? 1.4 : 1) : 1.4, 200);
     if (near) S.hold(e, (last ? [38, 55, 80][skill] : 26) + (crit ? 30 : 0));
     S.hold(t, last ? 26 + skill * 12 + (crit ? 16 : 0) : 14);
     if (crit && last) {

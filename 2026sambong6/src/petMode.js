@@ -84,6 +84,7 @@ import {
 } from './lib/petGame.js';
 import { petArtHtml, petEggHtml, petEggSvg, petSvg } from './lib/petArt.js';
 import { createOxFeedback } from './lib/oxQuizFeedback.js';
+import { openPetShow } from './petShow.js';
 import { createPetRaidView } from './petRaidView.js';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -250,6 +251,7 @@ export function createPetMode(deps) {
             else if (act === 'back') void run('펫 데려오기', (p, o) => bringPetBack(p, o), { after: () => { react('back'); show('집으로 돌아왔어요! 이제 잘 챙겨 줘요.', 'good'); } });
             else if (act === 'rename') void rename();
             else if (act === 'pet-tap') { const v = petView(myPet(), now(), today(), settings()); react(v.mood === 'hungry' || v.mood === 'starving' ? 'hungry' : 'tap'); try { if (navigator.vibrate) navigator.vibrate(10); } catch (_) { /* 진동 없는 기기 */ } render(); }
+            else if (act === 'show') { const v = t.getAttribute('data-sp') ? { species: t.getAttribute('data-sp'), stage: Number(t.getAttribute('data-stage')) || 1, shiny: t.getAttribute('data-shiny') === '1' } : petView(myPet(), now(), today(), settings()); if (!openPetShow(v)) deps.toast('이 기기에서는 기술을 보여 줄 수 없어요.'); }
             else if (act === 'release') void release();
             else if (act === 'unrelease') void unrelease();
             else if (act === 'cage') void cage();
@@ -1124,6 +1126,7 @@ export function createPetMode(deps) {
                 <button type="button" class="pet-sprite pet-sprite-btn stage-${v.stage}${talking ? ' is-react' : ''}" data-p="pet-tap" aria-label="${esc(v.name)} 쓰다듬기">${petArtHtml({ species: v.species, stage: v.stage, shiny: v.shiny, normalLook: v.normalLook, mood: v.mood, eager: true, alt: sp.names[v.stage - 1] })}</button>
                 ${talking ? `<span class="pet-talk" role="status">${esc(talk.text)}</span><span class="pet-hearts" aria-hidden="true"><i>💕</i><i>💗</i><i>✨</i></span>` : bubble}
                 ${fxHtml()}
+                <button type="button" class="pet-show-chip" data-p="show">▶ 기술 보기</button>
             </div>
             ${head}
             ${warn || v.mood === 'hungry' || v.mood === 'starving' ? `<p class="pet-mood is-warn">${MOOD_TEXT[v.mood] || ''} ${esc(warn)}</p>` : ''}
@@ -1185,11 +1188,11 @@ export function createPetMode(deps) {
         const found = Object.keys(dex).filter((id) => PET_SPECIES[id]).length;
         const total = Object.keys(PET_SPECIES).length;
         return `<div class="pet-dex-head"><b>📖 메이트 도감</b><span>만난 펫 <em>${found}</em> / ${total}종</span><i style="--p:${Math.round((found / total) * 100)}%"></i></div>
-        <p class="pet-note">진화시킨 단계까지 기록돼요. 아직 못 만난 모습은 그림자로 보여요.</p>
+        <p class="pet-note">진화시킨 단계까지 기록돼요. 아직 못 만난 모습은 그림자로 보여요. 만난 펫을 누르면 기술을 쓰는 모습을 볼 수 있어요!</p>
         <div class="pet-dex">${Object.values(PET_SPECIES).map((sp) => {
             const d = dex[sp.id];
             const cells = [1, 2, 3].map((stage) => (d && d.stage >= stage
-                ? `<span class="pet-dex-cell">${petArtHtml({ species: sp.id, stage, shiny: d.shiny, alt: sp.names[stage - 1] })}<i>${esc(sp.names[stage - 1])}</i></span>`
+                ? `<button type="button" class="pet-dex-cell" data-p="show" data-sp="${sp.id}" data-stage="${stage}" data-shiny="${d.shiny ? 1 : 0}" aria-label="${esc(sp.names[stage - 1])} 기술 보기">${petArtHtml({ species: sp.id, stage, shiny: d.shiny, alt: '' })}<i>▶ ${esc(sp.names[stage - 1])}</i></button>`
                 : `<span class="pet-dex-cell is-unknown">${petArtHtml({ species: sp.id, stage, silhouette: true })}<i>???</i></span>`)).join('<span class="pet-dex-arrow" aria-hidden="true">▸</span>');
             return `<div class="pet-dex-row type-${sp.type}${d ? ' is-found' : ''}">
                 <span class="pet-dex-type"><b>No.${dexNo(sp.id)}</b>${typeBadge(sp.type)}${sp.rare ? '<em>희귀</em>' : ''}${d && d.shiny ? '<em>✨ 색다름</em>' : ''}</span>

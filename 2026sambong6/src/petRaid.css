@@ -79,110 +79,75 @@
 #challengePane-pet .raid-admin .pet-set-input.is-narrow { width: 3rem; }
 
 /* ----- 전투 연출 ----- */
-.raid-fx-wrap { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #020617; }
+/* 펫·보스·이펙트는 캔버스 무대(src/petStage.js)가 그리고, 여기는 체력·숫자·글자만 맡아요. */
+.raid-fx-wrap { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #020617; animation: raid-in 0.35s ease-out; }
 .raid-fx-wrap:fullscreen { width: 100vw; height: 100vh; }
 .raid-fx-wrap::backdrop { background: #020617; }
-.raid-fx {
-    position: absolute; inset: 0; overflow: hidden; color: #fff; user-select: none;
-    background: radial-gradient(ellipse at 50% 28%, color-mix(in srgb, var(--boss) 38%, #020617) 0%, #020617 70%);
-    display: flex; flex-direction: column; align-items: center;
-    animation: raid-in 0.35s ease-out;
-}
+.raid-fx { position: absolute; inset: 0; overflow: hidden; color: #fff; user-select: none; background: #020617; display: flex; flex-direction: column; align-items: center; }
 @keyframes raid-in { from { opacity: 0; } }
-.raid-fx-bg i { position: absolute; left: 50%; top: 30%; width: 160vmax; height: 160vmax; margin: -80vmax; border-radius: 50%;
-    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--boss) 16%, transparent) 0 6deg, transparent 6deg 18deg);
-    animation: raid-spin 40s linear infinite; opacity: 0.55; }
-.raid-fx-bg i + i { animation-direction: reverse; animation-duration: 65s; opacity: 0.3; }
-@keyframes raid-spin { to { transform: rotate(360deg); } }
-.raid-fx-skip { position: absolute; right: 0.8rem; top: calc(0.8rem + env(safe-area-inset-top, 0px)); z-index: 5; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(2, 6, 23, 0.6); color: #fff; font-size: 12px; font-weight: 800; }
-.raid-fx-top { position: relative; z-index: 2; width: min(92vw, 30rem); margin-top: calc(2.6rem + env(safe-area-inset-top, 0px)); text-align: center; }
-.raid-fx-stage { margin: 0; font-size: 11px; font-weight: 900; letter-spacing: 0.3em; color: var(--boss); }
+/* 전장 배경(public/petfx/bg-*.webp): 세로 화면에서는 볼거리(화산·행성)가 있는 쪽을 보여 줘요. */
+.raid-fx-bg { position: absolute; inset: -26px; background: radial-gradient(ellipse at 50% 28%, color-mix(in srgb, var(--boss) 38%, #020617) 0%, #020617 70%); will-change: transform; }
+.raid-fx-bg i { position: absolute; inset: 0; background: var(--scene) var(--scene-x, 50%) 40% / cover no-repeat; }
+.raid-fx-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2, 6, 23, 0.55) 0, rgba(2, 6, 23, 0.1) 24%, rgba(2, 6, 23, 0) 45%); }
+.raid-fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+.raid-fx-field { order: 3; flex: 1 1 0; min-height: 0; width: 100%; }
+.raid-fx-skip { position: absolute; right: 0.8rem; top: calc(0.8rem + env(safe-area-inset-top, 0px)); z-index: 6; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(2, 6, 23, 0.6); color: #fff; font-size: 12px; font-weight: 800; }
+.raid-fx-top { position: relative; z-index: 4; order: 1; width: min(92vw, 30rem); margin-top: calc(2.6rem + env(safe-area-inset-top, 0px)); text-align: center; }
+.raid-fx-stage { margin: 0; font-size: 11px; font-weight: 900; letter-spacing: 0.3em; color: var(--boss); text-shadow: 0 1px 3px #000; }
 .raid-fx-name { margin: 0.1rem 0 0.4rem; font-size: 22px; font-weight: 900; text-shadow: 0 2px 10px #000; }
 .raid-fx-hp { position: relative; height: 1.15rem; border-radius: 999px; background: rgba(2, 6, 23, 0.8); border: 2px solid rgba(255, 255, 255, 0.5); overflow: hidden; }
-.raid-fx-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ef4444, #f97316 55%, #fde047); transition: width 0.22s ease-out; box-shadow: 0 0 12px #f97316; }
+/* 깎인 만큼 하얀 줄이 잠깐 남았다가 따라 줄어요. */
+.raid-fx-hp u { position: absolute; inset: 0 auto 0 0; background: #fff7d6; transition: width 0.55s 0.16s ease-out; }
+.raid-fx-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ef4444, #f97316 55%, #fde047); transition: width 0.1s linear; box-shadow: 0 0 12px #f97316; }
 .raid-fx-hp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 900; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-.raid-fx-boss { position: relative; z-index: 2; flex: 1 1 0; min-height: 0; width: min(70vw, 20rem); display: flex; align-items: center; justify-content: center; animation: raid-boss-idle 2.6s ease-in-out infinite; }
-.raid-fx-boss img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 0 22px var(--boss)) drop-shadow(0 12px 14px rgba(0, 0, 0, 0.7)) saturate(1.25) contrast(1.1); }
-@keyframes raid-boss-idle { 50% { transform: translateY(-8px) scale(1.03); } }
-@keyframes raid-hit { 0% { filter: brightness(3) saturate(0); transform: translate(5px, -3px) scale(0.97); } 100% { transform: none; } }
-.raid-fx-boss.is-roar { animation: raid-roar 0.5s ease-out; }
-@keyframes raid-roar { 30% { transform: scale(1.22) translateY(10px); } 100% { transform: none; } }
-.raid-fx-boss.is-down { animation: raid-down 1.3s ease-in forwards; }
-@keyframes raid-down { 20% { transform: rotate(-6deg) scale(1.05); filter: brightness(2.5); } 100% { transform: translateY(40px) rotate(14deg) scale(0.4); opacity: 0; filter: brightness(4) blur(4px); } }
-.raid-fx-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.raid-fx-team { position: relative; z-index: 3; width: min(96vw, 34rem); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 0.45rem; padding: 0.5rem 0.4rem 0.35rem; order: 5; }
-.raid-fx-pet { position: relative; width: 3.5rem; display: flex; flex-direction: column; align-items: center; transition: opacity 0.4s, filter 0.4s, transform 0.4s; }
-.raid-fx-pet .pet-art { position: relative; width: 3.2rem; height: 3.2rem; display: block; filter: drop-shadow(0 0 6px var(--c)); }
-.raid-fx-pet .pet-art img, .raid-fx-pet .pet-art svg { width: 100%; height: 100%; object-fit: contain; }
-.raid-fx-pet b { max-width: 100%; font-size: 9px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
-.raid-fx-pet.is-attack .pet-art { animation: raid-atk 0.28s ease-out; }
-@keyframes raid-atk { 40% { transform: translateY(-16px) scale(1.25); filter: drop-shadow(0 0 14px var(--c)) brightness(1.6); } }
-.raid-fx-pet.is-hurt .pet-art { animation: raid-hurt 0.34s linear; }
-@keyframes raid-hurt { 0%, 60% { filter: brightness(0.5) sepia(1) saturate(8) hue-rotate(-40deg); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } }
-.raid-fx-pet.is-faint { opacity: 0.35; filter: grayscale(1); transform: rotate(80deg) translateX(8px); }
-.raid-fx-shot { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, var(--c) 55%, transparent 75%); box-shadow: 0 0 14px 5px var(--c); }
-.raid-fx-shot.is-crit { width: 22px; height: 22px; box-shadow: 0 0 24px 10px var(--c), 0 0 4px 2px #fff; }
-.raid-fx-burst { position: absolute; width: 70px; height: 70px; margin: -35px; border-radius: 50%; border: 4px solid var(--c); background: radial-gradient(circle, rgba(255, 255, 255, 0.9), transparent 60%); animation: raid-burst 0.4s ease-out forwards; }
-.raid-fx-burst.is-crit { width: 130px; height: 130px; margin: -65px; border-width: 7px; }
-@keyframes raid-burst { from { transform: scale(0.2); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
-.raid-fx-wave { position: absolute; width: 60px; height: 60px; margin: -30px; border-radius: 50%; border: 6px solid var(--boss); animation: raid-wave 0.6s ease-out forwards; }
-@keyframes raid-wave { to { transform: scale(16); opacity: 0; border-width: 1px; } }
-.raid-fx-num { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); white-space: nowrap; animation: raid-num 1.2s ease-out forwards; }
+.raid-fx-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.raid-fx-num { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); white-space: nowrap; animation: raid-num 1.1s ease-out forwards; }
 .raid-fx-num small { padding: 1px 7px; border-radius: 999px; background: rgba(2, 6, 23, 0.82); border: 1px solid rgba(255, 255, 255, 0.45); font-size: 11px; font-weight: 800; color: #e2e8f0; }
-.raid-fx-num b { font-size: 26px; font-weight: 900; line-height: 1.05; color: #fff; -webkit-text-stroke: 1.5px #0f172a; paint-order: stroke fill; text-shadow: 0 3px 0 #0f172a, 0 0 10px rgba(0, 0, 0, 0.8); }
-.raid-fx-num.is-crit b { font-size: 38px; color: #fde047; text-shadow: 0 3px 0 #b45309, 0 0 16px #f59e0b; }
+.raid-fx-num b { font-size: clamp(22px, calc(2.6vmin + 5px), 38px); font-weight: 900; line-height: 1.05; color: #fff; -webkit-text-stroke: 1.5px #0f172a; paint-order: stroke fill; text-shadow: 0 3px 0 #0f172a, 0 0 10px rgba(0, 0, 0, 0.8); }
+.raid-fx-num.is-crit b { font-size: clamp(30px, calc(4vmin + 5px), 56px); color: #fde047; text-shadow: 0 3px 0 #b45309, 0 0 16px #f59e0b; }
 .raid-fx-num.is-crit small { border-color: #fde047; color: #fde047; }
 .raid-fx-num.is-strong b { color: #86efac; }
-.raid-fx-num.is-weak b { color: #cbd5e1; font-size: 20px; }
-.raid-fx-num.is-hurt b { color: #fca5a5; font-size: 22px; text-shadow: 0 3px 0 #7f1d1d, 0 0 10px #dc2626; }
-@keyframes raid-num { 0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; } 14% { transform: translate(-50%, -75%) scale(1.3); opacity: 1; } 28% { transform: translate(-50%, -70%) scale(1); } 75% { transform: translate(-50%, -110%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -150%) scale(0.95); opacity: 0; } }
-.raid-fx.is-shake { animation: raid-shake 0.3s linear; }
-@keyframes raid-shake { 20% { transform: translate(-7px, 4px); } 40% { transform: translate(6px, -5px); } 60% { transform: translate(-5px, -3px); } 80% { transform: translate(4px, 3px); } }
-.raid-fx-banner { position: absolute; z-index: 6; left: 0; right: 0; top: 42%; margin: 0; text-align: center; font-size: 44px; font-weight: 900; letter-spacing: 0.05em; opacity: 0; pointer-events: none; text-shadow: 0 4px 0 #000, 0 0 30px var(--boss); }
+.raid-fx-num.is-weak b { color: #cbd5e1; font-size: clamp(18px, calc(2vmin + 4px), 30px); }
+.raid-fx-num.is-mine { z-index: 2; }
+.raid-fx-num.is-mine small { border-color: #fbbf24; background: rgba(69, 26, 3, 0.9); color: #fde68a; }
+.raid-fx-num.is-hurt b { color: #fca5a5; font-size: clamp(20px, calc(2.2vmin + 4px), 32px); text-shadow: 0 3px 0 #7f1d1d, 0 0 10px #dc2626; }
+.raid-fx-num.is-big b { font-size: clamp(28px, calc(3.4vmin + 6px), 48px); }
+.raid-fx-num.is-ult b { font-size: clamp(44px, 12vw, 76px); -webkit-text-stroke-width: 3px; }
+.raid-fx-num.is-guard, .raid-fx-num.is-guard b { color: #93c5fd; }
+.raid-fx-num.is-heal b { color: #4ade80; text-shadow: 0 2px 0 #064e3b, 0 0 12px rgba(74, 222, 128, 0.7); }
+@keyframes raid-num { 0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; } 12% { transform: translate(-50%, -72%) scale(1.38); opacity: 1; } 26% { transform: translate(-50%, -68%) scale(1); } 72% { transform: translate(-50%, -105%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -145%) scale(0.95); opacity: 0; } }
+/* 이어 맞히기 */
+.raid-fx-combo { position: absolute; z-index: 5; left: 0.9rem; top: calc(3.4rem + env(safe-area-inset-top, 0px)); margin: 0; font-size: 15px; font-weight: 900; letter-spacing: 0.06em; color: #fde047; opacity: 0; transform: translateX(-14px) rotate(-6deg); transition: opacity 0.2s, transform 0.2s; text-shadow: 0 2px 0 #7c2d12, 0 0 10px #f97316; pointer-events: none; }
+.raid-fx-combo.is-on { opacity: 1; transform: rotate(-6deg); }
+.raid-fx-combo b { display: inline-block; font-size: 34px; line-height: 1; color: #fff; -webkit-text-stroke: 2px #b45309; paint-order: stroke fill; }
+.raid-fx-combo b.is-up { animation: raid-up 0.2s ease-out; }
+.raid-fx-banner { position: absolute; z-index: 6; left: 0; right: 0; top: 42%; margin: 0; text-align: center; font-size: 44px; font-weight: 900; letter-spacing: 0.05em; opacity: 0; pointer-events: none; text-shadow: 0 4px 0 #000, 0 0 30px var(--boss); word-break: keep-all; }
 .raid-fx-banner.is-on { animation: raid-banner 0.45s cubic-bezier(.2, 1.6, .4, 1) forwards; }
-.raid-fx-banner.is-win { font-size: 64px; color: #fde047; text-shadow: 0 5px 0 #b45309, 0 0 40px #f59e0b; }
+.raid-fx-banner.is-win { font-size: clamp(42px, 13vw, 64px); color: #fde047; text-shadow: 0 5px 0 #b45309, 0 0 40px #f59e0b; }
 .raid-fx-banner.is-lose { color: #cbd5e1; }
+.raid-fx-banner.is-lose.is-boss { font-size: clamp(28px, 8vw, 46px); color: #fecaca; text-shadow: 0 4px 0 #7f1d1d, 0 0 34px #ef4444; }
 @keyframes raid-banner { from { transform: scale(2.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .raid-fx.is-lose { filter: saturate(0.5); }
 .raid-fx-confetti { position: absolute; top: -12px; width: 9px; height: 15px; background: hsl(calc(var(--h) * 1deg) 90% 60%); animation: raid-confetti 1.6s var(--d) ease-in forwards; }
 @keyframes raid-confetti { to { transform: translateY(105vh) rotate(720deg); } }
-@media (prefers-reduced-motion: reduce) {
-    /* 움직임 줄이기: 전투는 그대로 보여 주고 화면 전체 흔들림만 꺼요. */
-    .raid-fx.is-shake { animation: none !important; }
-}
 #challengePane-pet .raid-admin-table .pet-set-input { padding: 0.25rem 0.3rem; font-size: 12px; min-height: 0; }
 
-/* 보스가 맞는 모션 / 보스가 공격하는 모션 / 우리가 맞을 때 빨간 섬광 */
-.raid-fx-boss.is-hit { animation: raid-recoil 0.26s ease-out; }
-.raid-fx-boss.is-hit-crit { animation: raid-recoil-crit 0.42s ease-out; }
-.raid-fx-boss.is-hit img, .raid-fx-boss.is-hit-crit img { animation: raid-white 0.22s linear; }
-@keyframes raid-recoil { 0% { transform: translateY(-10px) scale(0.94, 1.05); } 45% { transform: translateY(-16px) rotate(-3deg) scale(0.97); } 100% { transform: none; } }
-@keyframes raid-recoil-crit { 0% { transform: translateY(-14px) scale(0.86, 1.12); } 30% { transform: translate(10px, -26px) rotate(7deg) scale(0.92); } 60% { transform: translate(-8px, -12px) rotate(-5deg); } 100% { transform: none; } }
-@keyframes raid-white { 0%, 60% { filter: brightness(4) saturate(0) drop-shadow(0 0 18px #fff); } 100% { filter: none; } }
-.raid-fx-boss.is-windup { animation: raid-windup 0.38s ease-in forwards; }
-@keyframes raid-windup { to { transform: translateY(-22px) scale(0.86); filter: brightness(0.55) drop-shadow(0 0 26px #ef4444); } }
-.raid-fx-boss.is-strike { animation: raid-strike 0.52s cubic-bezier(.2, .9, .3, 1); z-index: 5; }
-@keyframes raid-strike { 0% { transform: translateY(-22px) scale(0.86); } 30% { transform: translateY(38%) scale(1.45); filter: drop-shadow(0 0 30px #ef4444) brightness(1.2); } 55% { transform: translateY(30%) scale(1.38); } 100% { transform: none; } }
-.raid-fx-cut { position: absolute; width: 150px; height: 6px; margin: -3px -75px; border-radius: 50%; background: linear-gradient(90deg, transparent, #fff 30% 70%, transparent); box-shadow: 0 0 10px #fff; transform: rotate(var(--r)) scaleX(0); animation: raid-cut 0.28s ease-out forwards; }
-.raid-fx-cut.is-crit { width: 240px; height: 10px; margin: -5px -120px; box-shadow: 0 0 18px #fde047; }
-@keyframes raid-cut { 45% { transform: rotate(var(--r)) scaleX(1); opacity: 1; } 100% { transform: rotate(var(--r)) scaleX(1.15); opacity: 0; } }
-.raid-fx-red { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(239, 68, 68, 0.25) 0%, rgba(220, 38, 38, 0.75) 100%); box-shadow: inset 0 0 90px 30px #dc2626; animation: raid-red 0.6s ease-out forwards; }
+/* 우리가 맞을 때 빨간 섬광과 흔들림 */
+.raid-fx-red { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(239, 68, 68, 0.12) 0%, rgba(220, 38, 38, 0.62) 100%); box-shadow: inset 0 0 90px 30px #dc2626; animation: raid-red 0.6s ease-out forwards; }
+.raid-fx-red.is-single { background: radial-gradient(ellipse at 50% 60%, transparent 45%, rgba(220, 38, 38, 0.4) 100%); box-shadow: inset 0 0 50px 10px #dc2626; }
 @keyframes raid-red { 0% { opacity: 0; } 15% { opacity: 0.9; } 100% { opacity: 0; } }
-.raid-fx-claw { position: absolute; left: 4%; right: 4%; height: 90px; margin-top: -45px; pointer-events: none; background: repeating-linear-gradient(100deg, transparent 0 14%, rgba(254, 202, 202, 0.95) 14% 16.5%, transparent 16.5% 30%); filter: drop-shadow(0 0 8px #ef4444); clip-path: inset(0 100% 0 0); animation: raid-claw 0.45s ease-out forwards; }
-@keyframes raid-claw { 40% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
 .raid-fx.is-quake { animation: raid-quake 0.42s linear; }
 @keyframes raid-quake { 12% { transform: translate(-7px, 5px); } 30% { transform: translate(7px, -5px); } 48% { transform: translate(-5px, -4px); } 66% { transform: translate(4px, 3px); } 84% { transform: translate(-2px, 1px); } }
-.raid-fx-pet.is-hurt { animation: raid-knock 0.46s ease-out; }
-@keyframes raid-knock { 25% { transform: translateY(12px) scale(0.9); } 60% { transform: translateY(-4px); } }
-.raid-fx-pet em { min-height: 12px; font-style: normal; font-size: 10px; font-weight: 900; color: #fde68a; text-shadow: 0 1px 2px #000; }
-.raid-fx-pet em.is-up { animation: raid-up 0.3s ease-out; }
 @keyframes raid-up { 40% { transform: scale(1.5); color: #fff; } }
-.raid-fx-pet.is-attack::after { content: ''; position: absolute; left: 50%; top: 1.6rem; width: 3.6rem; height: 3.6rem; margin: -1.8rem; border-radius: 50%; border: 3px solid var(--c); animation: raid-ring 0.32s ease-out forwards; pointer-events: none; }
-@keyframes raid-ring { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    /* 움직임 줄이기: 전투는 그대로 보여 주고 화면 전체 흔들림만 꺼요. */
+    .raid-fx.is-quake { animation: none !important; }
+}
 .raid-fx-phase { position: absolute; z-index: 5; left: 0.8rem; top: calc(0.8rem + env(safe-area-inset-top, 0px)); margin: 0; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 12px; font-weight: 900; background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.3); }
 .raid-fx-phase:empty { display: none; }
 .raid-fx-phase.is-team { color: #bbf7d0; border-color: #4ade80; }
 .raid-fx-phase.is-boss { color: #fecaca; border-color: #ef4444; background: rgba(127, 29, 29, 0.8); }
+.raid-fx-phase.is-buff { color: #5eead4; }
 .raid-fx-feed { position: absolute; z-index: 5; right: 0.6rem; top: calc(7.6rem + env(safe-area-inset-top, 0px)); width: 9.2rem; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 .raid-fx-feed-row { margin: 0; display: flex; justify-content: space-between; gap: 6px; padding: 2px 7px; border-radius: 6px; background: rgba(2, 6, 23, 0.72); font-size: 11px; animation: raid-feed 0.25s ease-out; }
 .raid-fx-feed-row:nth-child(n+2) { opacity: 0.65; }
@@ -191,27 +156,31 @@
 .raid-fx-feed-row.is-crit i { color: #fde047; }
 .raid-fx-feed-row.is-strong i { color: #86efac; }
 .raid-fx-feed-row.is-hurt i { color: #fca5a5; }
+.raid-fx-feed-row.is-guard i { color: #93c5fd; }
+.raid-fx-feed-row.is-heal i { color: #4ade80; }
+.raid-fx-feed-row.is-buff i { color: #5eead4; }
 @keyframes raid-feed { from { transform: translateX(20px); opacity: 0; } }
-
-/* 전투 화면: 참가자 체력을 화면 왼쪽 가장자리에 나열 */
-.raid-fx-hpside { position: absolute; z-index: 5; left: 4px; top: calc(7.6rem + env(safe-area-inset-top, 0px)); display: grid; grid-auto-flow: column; grid-template-rows: repeat(13, auto); gap: 2px 4px; pointer-events: none; }
-.raid-fx-hprow { margin: 0; width: 6.6rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 4px; padding: 1px 5px 2px; border-radius: 5px; background: rgba(2, 6, 23, 0.72); border-left: 3px solid #4ade80; font-size: 10px; line-height: 1.2; }
-.raid-fx-hprow b { font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.raid-fx-hprow em { font-style: normal; font-weight: 900; color: #bbf7d0; }
-.raid-fx-hprow span { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
-.raid-fx-hprow span i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 0.3s ease-out; }
-.raid-fx-hprow.is-me { border-left-color: #fbbf24; background: rgba(69, 26, 3, 0.8); }
-.raid-fx-hprow.is-low { border-left-color: #ef4444; }
-.raid-fx-hprow.is-low span i { background: linear-gradient(90deg, #dc2626, #f87171); }
-.raid-fx-hprow.is-low em { color: #fca5a5; }
-.raid-fx-hprow.is-out { opacity: 0.55; border-left-color: #64748b; }
-.raid-fx-hprow.is-out em { color: #94a3b8; }
 @media (orientation: landscape) and (max-height: 520px) {
-    .raid-fx-hpside { grid-template-rows: repeat(7, auto); top: calc(3rem + env(safe-area-inset-top, 0px)); }
     .raid-fx-top { margin-top: calc(0.4rem + env(safe-area-inset-top, 0px)); }
+    .raid-fx-feed-row:nth-child(n+3) { display: none; }
     .raid-fx-feed { top: calc(3rem + env(safe-area-inset-top, 0px)); }
 }
-@media (min-width: 700px) { .raid-fx-hprow { width: 8.4rem; font-size: 12px; } .raid-fx-hprow span { height: 6px; } }
+
+/* 기술 보기(펫 연습장) */
+.pet-show { position: fixed; z-index: 9000; animation: raid-in 0.25s ease-out; }
+.pet-show-top { position: relative; z-index: 4; order: 1; display: flex; align-items: flex-start; justify-content: space-between; width: 100%; padding: calc(0.8rem + env(safe-area-inset-top, 0px)) 0.9rem 0; }
+.pet-show-top p { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.pet-show-top b { font-size: 22px; font-weight: 900; line-height: 1.2; text-shadow: 0 2px 8px #000; }
+.pet-show-top i { font-style: normal; font-size: 13px; font-weight: 800; color: #e2e8f0; text-shadow: 0 1px 4px #000; }
+.pet-show-close { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.55); background: rgba(2, 6, 23, 0.65); color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; }
+.pet-show-btns { position: relative; z-index: 4; order: 6; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; width: min(100%, 44rem); padding: 0.6rem 0.7rem calc(0.8rem + env(safe-area-inset-bottom, 0px)); }
+.pet-show-btns button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 0.3rem 0.35rem; border-radius: 0.9rem; border: 2px solid color-mix(in srgb, var(--boss) 75%, #fff); background: rgba(15, 23, 42, 0.86); color: #fff; font-size: 14px; font-weight: 900; line-height: 1.25; word-break: keep-all; cursor: pointer; }
+.pet-show-btns button small { font-size: 11px; font-weight: 800; color: #fcd34d; }
+.pet-show-btns button.is-guard { border-color: #93c5fd; }
+.pet-show-btns button.is-role { border-color: #5eead4; }
+.pet-show-btns button.is-win { border-color: #fde047; }
+.pet-show-btns button:disabled { opacity: 0.55; cursor: default; }
+@media (orientation: landscape) and (max-height: 520px) { .pet-show-btns { grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; } .pet-show-btns button { min-height: 44px; font-size: 12.5px; } }
 
 /* 속성 상성표 */
 .raid-chart summary { font-size: 13px; font-weight: 900; color: #fde68a; cursor: pointer; }
@@ -223,22 +192,6 @@
 .raid-chart table.raid-plan-help { margin-bottom: 0.4rem; }
 .raid-chart .raid-plan-help th, .raid-chart .raid-plan-help td { font-size: 12px; color: #e2e8f0; }
 .raid-chart .raid-plan-help thead th { font-size: 10px; color: #94a3b8; }
-
-/* 기술별 연출: 1번은 빛구슬, 2번은 빛줄기, 3번은 굵은 빛줄기 + 큰 폭발 */
-.raid-fx-shot.is-s1 { width: 18px; height: 18px; }
-.raid-fx-shot.is-s2 { width: 28px; height: 28px; box-shadow: 0 0 26px 12px var(--c), 0 0 6px 3px #fff; }
-.raid-fx-beam { position: absolute; height: 5px; margin-top: -2.5px; transform-origin: 0 50%; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--c) 20%, #fff 60%, var(--c)); box-shadow: 0 0 10px var(--c); animation: raid-beam 0.34s ease-out forwards; pointer-events: none; }
-.raid-fx-beam.is-s2 { height: 12px; margin-top: -6px; box-shadow: 0 0 22px 4px var(--c); }
-@keyframes raid-beam { 0% { clip-path: inset(0 100% 0 0); opacity: 1; } 55% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
-/* 보스 단일 공격: 과녁 표시와 큰 충격 */
-.raid-fx-target { position: absolute; width: 64px; height: 64px; margin: -32px; border-radius: 50%; border: 4px solid #ef4444; box-shadow: 0 0 14px #ef4444, inset 0 0 10px #ef4444; animation: raid-target 0.9s ease-in forwards; pointer-events: none; }
-.raid-fx-target::before, .raid-fx-target::after { content: ''; position: absolute; left: 50%; top: 50%; background: #ef4444; }
-.raid-fx-target::before { width: 80px; height: 3px; margin: -1.5px -40px; }
-.raid-fx-target::after { width: 3px; height: 80px; margin: -40px -1.5px; }
-@keyframes raid-target { 0% { transform: scale(2.4) rotate(90deg); opacity: 0; } 45% { transform: scale(1) rotate(0); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
-.raid-fx-smash { position: absolute; width: 150px; height: 150px; margin: -75px; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, #fca5a5 30%, rgba(239, 68, 68, 0.75) 48%, transparent 70%); animation: raid-burst 0.45s ease-out forwards; pointer-events: none; }
-.raid-fx-red.is-single { background: radial-gradient(ellipse at 50% 80%, transparent 30%, rgba(220, 38, 38, 0.55) 100%); box-shadow: inset 0 0 60px 14px #dc2626; }
-.raid-fx-num.is-big b { font-size: 34px; }
 
 /* 준비 표시·데려갈 펫 고르기 */
 .raid-ready { font-style: normal; font-size: 13px; flex: 0 0 auto; }
@@ -257,7 +210,8 @@
 
 /* ---------- 아래 미터기: 체력은 막대, 입힌·막은 데미지는 숫자 ---------- */
 .raid-fx-meter { position: relative; z-index: 4; order: 6; width: min(98vw, 64rem); display: grid; grid-template-columns: repeat(auto-fill, minmax(10.6rem, 1fr)); gap: 3px 6px;
-    padding: 0.35rem 0.45rem calc(0.45rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgba(2, 6, 23, 0.2), rgba(2, 6, 23, 0.85) 30%); pointer-events: none; }
+    padding: 0.35rem 0.45rem calc(0.45rem + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.raid-fx-meter::before { content: ''; position: absolute; z-index: -1; inset: 0 -50vw; background: linear-gradient(180deg, rgba(2, 6, 23, 0.35), rgba(2, 6, 23, 0.85) 30%); }
 .raid-fx-mrow { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "n d b e" "h h h h"; align-items: center; column-gap: 6px; row-gap: 2px;
     padding: 3px 7px 4px; border-radius: 7px; background: rgba(15, 23, 42, 0.85); border-left: 3px solid #4ade80; font-size: 11px; }
 .raid-fx-mrow b { grid-area: n; font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -274,34 +228,6 @@
 .raid-fx-mrow.is-low { border-left-color: #ef4444; }
 .raid-fx-mrow.is-low .raid-fx-mbar i { background: linear-gradient(90deg, #dc2626, #f87171); }
 .raid-fx-mrow.is-out { opacity: 0.55; border-left-color: #64748b; }
-.raid-fx-boss { order: 2; }
-.raid-fx-top { order: 1; }
-/* 막기 기술 */
-.raid-fx-pet.is-guard { animation: raid-guard 0.5s ease-out; }
-@keyframes raid-guard { 0% { filter: drop-shadow(0 0 0 #93c5fd); } 30% { filter: drop-shadow(0 0 14px #60a5fa) brightness(1.4); transform: scale(1.08); } 100% { filter: none; transform: none; } }
-.raid-fx-num.is-guard, .raid-fx-num.is-guard b { color: #93c5fd; }
-.raid-fx-feed-row.is-guard i { color: #93c5fd; }
-/* 회복 기술(Lv.40) */
-.raid-fx-num.is-heal b { color: #4ade80; text-shadow: 0 2px 0 #064e3b, 0 0 12px rgba(74, 222, 128, 0.7); }
-.raid-fx-pet.is-heal { animation: raid-heal 0.6s ease-out; }
-@keyframes raid-heal { 0% { filter: brightness(1); } 40% { filter: brightness(1.6) drop-shadow(0 0 12px #4ade80); } 100% { filter: brightness(1); } }
-.raid-fx-feed-row.is-heal i { color: #4ade80; }
-@media (prefers-reduced-motion: reduce) { .raid-fx-pet.is-heal { animation: none; } }
-/* 역할(규칙 판 6): 서포트 응원·가드, 탱커 대신 맞기 */
-.raid-fx-role { font-style: normal; margin-right: 1px; }
-.raid-fx-pet.is-buff { animation: raid-buff 0.6s ease-out; }
-@keyframes raid-buff { 0% { transform: none; } 35% { transform: translateY(-8px) scale(1.12); filter: drop-shadow(0 0 14px #5eead4) brightness(1.4); } 100% { transform: none; filter: none; } }
-.raid-fx-pet.is-buffed { animation: raid-buffed 0.65s ease-out; }
-@keyframes raid-buffed { 0% { filter: none; } 40% { filter: drop-shadow(0 0 10px #f97316) brightness(1.25); } 100% { filter: none; } }
-.raid-fx-pet.is-shielded { animation: raid-shielded 0.65s ease-out; }
-@keyframes raid-shielded { 0% { filter: none; } 40% { filter: drop-shadow(0 0 10px #facc15) brightness(1.2); } 100% { filter: none; } }
-.raid-fx-pet.is-taunt { animation: raid-taunt 0.7s ease-out; }
-@keyframes raid-taunt { 0% { transform: none; } 30% { transform: scale(1.18); filter: drop-shadow(0 0 16px #94a3b8) brightness(1.3); } 100% { transform: none; filter: none; } }
-.raid-fx-pet.is-covered { animation: raid-covered 0.7s ease-out; }
-@keyframes raid-covered { 0% { opacity: 1; } 40% { opacity: 0.55; } 100% { opacity: 1; } }
-.raid-fx-feed-row.is-buff i { color: #5eead4; }
-.raid-fx-phase.is-buff { color: #5eead4; }
-@media (prefers-reduced-motion: reduce) { .raid-fx-pet.is-buff, .raid-fx-pet.is-buffed, .raid-fx-pet.is-shielded, .raid-fx-pet.is-taunt, .raid-fx-pet.is-covered { animation: none; } }
 @media (orientation: landscape) and (max-height: 520px) {
     .raid-fx-meter { grid-template-columns: repeat(auto-fill, minmax(9.4rem, 1fr)); }
     .raid-fx-mbar { height: 10px; } .raid-fx-mbar em { line-height: 10px; font-size: 9px; }
@@ -333,10 +259,6 @@
 .raid-fx-quiz-time { display: block; height: 8px; margin: 0.7rem 0 0.4rem; border-radius: 4px; background: rgba(148, 163, 184, 0.3); overflow: hidden; }
 .raid-fx-quiz-time i { display: block; height: 100%; width: 100%; background: #fde047; transition: width 0.25s linear; }
 .raid-fx-quiz-state { margin: 0; font-size: 13px; font-weight: 800; color: #cbd5e1; min-height: 1.3em; }
-/* 합동 필살기: 보스 자리에서 터지는 큰 빛 */
-.raid-fx-ult { position: absolute; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fde047 35%, rgba(249, 115, 22, 0.7) 60%, transparent 72%); animation: raid-ult 0.9s ease-out forwards; pointer-events: none; }
-@keyframes raid-ult { 0% { transform: scale(0.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(16); opacity: 0; } }
-
 /* ---------- 규칙 7: 보스 예고 · 작전 · 이길 가능성 · 돌아보기 ---------- */
 .raid-study { color: #a5f3fc; font-weight: 800; }
 .raid-omen { display: flex; flex-direction: column; gap: 0.3rem; }
@@ -410,12 +332,8 @@
 .raid-fx-quiz .is-locked .raid-plan { cursor: default; }
 @media (max-height: 700px) { .raid-fx-quiz-btns button { min-height: 60px; font-size: 34px; } .raid-plan { min-height: 64px; } }
 
-/* 펫이 아홉 마리부터(휴대폰): 이름과 체력을 한 줄에 겹쳐서 보스 자리를 넓혀요. 입힌 데미지는 펫 아래 숫자로 봐요. */
-@media (max-width: 640px) {
-    .raid-fx.is-crowd .raid-fx-team { gap: 0.15rem 0.2rem; padding: 0.2rem 0.2rem 0.25rem; }
-    .raid-fx.is-crowd .raid-fx-pet { width: 3rem; }
-    .raid-fx.is-crowd .raid-fx-pet .pet-art { width: 2.5rem; height: 2.5rem; }
-    .raid-fx.is-crowd .raid-fx-pet em { min-height: 11px; font-size: 9.5px; }
+/* 펫이 아홉 마리부터(휴대폰): 이름과 체력을 한 줄에 겹쳐서 무대를 넓혀요. 입힌 데미지는 펫 아래 숫자로 봐요. */
+@media (max-width: 640px), (orientation: landscape) and (max-height: 520px) {
     .raid-fx.is-crowd .raid-fx-meter { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 5px; }
     .raid-fx.is-crowd .raid-fx-mrow { display: block; position: relative; height: 21px; padding: 0; overflow: hidden; }
     .raid-fx.is-crowd .raid-fx-mrow b { position: absolute; z-index: 1; left: 5px; top: 0; max-width: calc(100% - 3.4rem); line-height: 21px; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
@@ -423,6 +341,7 @@
     .raid-fx.is-crowd .raid-fx-mbar { position: absolute; inset: 0; height: auto; border-radius: 0; }
     .raid-fx.is-crowd .raid-fx-mbar em { padding-right: 6px; text-align: right; font-size: 10.5px; line-height: 21px; }
 }
+@media (orientation: landscape) and (max-height: 520px) { .raid-fx.is-crowd .raid-fx-meter { width: 98vw; grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .raid-rooms.has-rooms { border-color: #facc15; box-shadow: 0 0 0 2px #0b1220, 0 0 18px rgba(250, 204, 21, 0.45); }
 .raid-rooms.has-rooms .pet-sub { font-size: 15px; }
 /* 예고 줄이 있으면 오른쪽 기록을 그 아래로 내려요. */

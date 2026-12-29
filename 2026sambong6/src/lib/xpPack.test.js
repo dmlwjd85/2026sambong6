@@ -77,7 +77,7 @@ describe('경험치 팩 상점·저장 연결', () => {
         assert.match(src, /item_mystery_dice: SHOP_DAILY_PURCHASE_LIMIT/);
         assert.match(src, /CUSTOM_SHOP_XP_DAILY_LIMIT/);
         assert.equal(src.includes('오늘 경험치 팩은 1인당'), false);
-        assert.match(src, /APP_VERSION = 'v2\.28'/);
+        assert.match(src, /APP_VERSION = 'v2\.(2[89]|[3-9]\d)'/);
         const season2Src = readFileSync(join(root, 'src/lib/season2.js'), 'utf8');
         assert.match(season2Src, /isXpPackPurchaseLog/);
         const saveStart = src.indexOf('async function saveDataToCloud');

@@ -1491,7 +1491,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.28';
+        const APP_VERSION = 'v2.29';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -10732,6 +10732,8 @@ ${subjectLine}
             level: () => calculateExactLevel(Number(window.playerState && window.playerState.xp) || 0),
             // 마스터가 고치는 펫 설정(칸 늘리기 조건·산책 보상). settings/global 의 petSettings 에 둬요.
             settings: () => (window.globalSettings && window.globalSettings.petSettings) || null,
+            // 방학 날짜(세계 설정): 그동안에는 펫이 가출하지 않아요.
+            restDays: () => { const ws = getWorldSettings(); return ws.vacationEnabled ? [{ start: ws.vacationStartDate, end: ws.vacationEndDate }] : []; },
             isAdmin: () => !!(window.playerState && window.playerState.isAdmin),
             selfName: () => { const id = String(localStorage.getItem('sambong_student_id') || ''); return id === 'gm' ? '선생님' : id === 'gm_a' ? '선생님(A)' : displayStudentName(id, id); },
             // 탐험(보스 레이드): 방 하나가 문서 하나예요(petRaids/{방장 학번}).

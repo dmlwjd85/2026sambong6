@@ -119,8 +119,8 @@ describe('역할 기술 · 규칙 6 전투', () => {
             });
         }
     });
-    it('같은 기록은 몇 번을 다시 봐도 같고, 새 기록은 규칙 6이에요', () => {
-        assert.equal(R.RAID_RULES, 6);
+    it('같은 기록은 몇 번을 다시 봐도 같고, 새 기록은 규칙 7이에요', () => {
+        assert.equal(R.RAID_RULES, 7);
         const run = { rules: 6, members: party, boss: { ...R.RAID_DEFAULT_STAGES[5] }, seed: 77, teamBonus: 6, quizEvery: 5, teamUlt: 300, bossUlt: 120, results: [true, false, true, true], log: [] };
         assert.deepEqual(R.replayRaidRun(run), R.replayRaidRun(JSON.parse(JSON.stringify(run))));
     });

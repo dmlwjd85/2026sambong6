@@ -1,16 +1,18 @@
 /**
- * 메이트 펫 탐험(보스 레이드): 반 친구들의 대표 펫이 모여 보스를 잡는 방치형 전투(순수 모듈, DOM·Firestore 없음).
+ * 메이트 펫 탐험(보스 레이드): 반 친구들의 펫이 모여 보스를 잡는 전투(순수 모듈, DOM·Firestore 없음).
  *
  * - 2명부터, 많게는 학급 인원(최대 13명)까지 한 팀이 돼요. 스테이지는 22개(12~22는 색다른 보스), 보스마다 속성이 달라요.
- * - 전투는 자동이에요. 같은 팀·같은 보스·같은 씨앗(seed)이면 어느 기기에서 돌려도 결과가 똑같아요.
+ * - 때리고 맞는 일은 자동이고, 사람은 작전을 골라요: 보스가 다음 5턴에 할 공격(예고)을 보고 총공격·균형·버티기 가운데 하나.
+ *   같은 팀·같은 보스·같은 씨앗(seed)·같은 작전이면 어느 기기에서 돌려도 결과가 똑같아요.
  *   그래서 방장이 '출발'을 누르면 모두의 화면에서 같은 전투가 펼쳐져요.
  * - 사람이 많을수록 유리해요: 공격이 늘고, 한 명 늘 때마다 팀 전체 공격력이 조금씩(기본 6%) 더 세져요.
  * - 속성 상성: 유리하면 피해 1.5배, 불리하면 0.75배.
  * - 도전은 무제한이에요. 보상은 스테이지 첫 클리어 보상(한 번)과 반복 보상(하루 정해진 횟수까지)이에요.
  * - 스테이지·보상·하루 보상 횟수는 마스터가 고칠 수 있어요(settings/global 의 petSettings.raid).
  * - 펫 더 데려가기: 한 사람이 자기 펫을 더(기본 2마리까지) 데려갈 수 있어요. 출발할 때 한 마리에 2봉씩 내요(보상 받을 때 같이 계산해요).
- * - 혼자 있는 방은 1분 뒤 없애고, 모두 준비했는데 한 명만 10초 넘게 준비하지 않으면 내보내요(화면 쪽에서 시간을 재요).
- * - 5턴마다 OX 퀴즈: 참가자의 반 이상이 맞히면 합동 필살기, 아니면 보스 필살기를 맞아요.
+ * - 혼자 있는 방은 1분 뒤 없애고, 모두 준비했는데 한 명만 20초 넘게 준비하지 않으면 내보내요(화면 쪽에서 시간을 재요).
+ * - 5턴마다 OX 퀴즈: 참가자의 반 이상이 맞히면 합동 필살기, 아니면 보스 필살기를 맞아요. 답할 때 다음 5턴의 작전도 같이 골라요.
+ * - 보스 연구: 져도 보스 체력을 20% 넘게 깎았으면 그 보스를 배워서, 다음에는 더 세게 때리고 덜 아프게 맞아요(보스마다 5단계까지).
  */
 import { PET_GUARD_LEVEL, PET_GUARD_SKILLS, PET_HEAL_LEVEL, PET_HEAL_LOW_PCT, PET_HEAL_SKILLS, PET_MAX_LEVEL, PET_MAX_POWER, PET_ROLE_SKILLS, PET_ROLE_STATS, PET_SKILL_MULTS, PET_SPECIES, PET_TYPES, petPower, petSkillCount, petView, sanitizeRaidProgress } from './petGame.js';
 
@@ -19,7 +21,30 @@ import { PET_GUARD_LEVEL, PET_GUARD_SKILLS, PET_HEAL_LEVEL, PET_HEAL_LOW_PCT, PE
 /** 4부터 회복 기술(Lv.40)이 들어가요. 예전 전투는 예전 규칙으로 다시 돌려요. */
 /** 5부터 전투가 최대 20턴이에요(4까지는 18턴). 예전 전투는 예전 턴 수로 다시 돌려요. */
 /** 6부터 역할(힐러 돌봄·탱커 대신 맞기·서포트 응원/가드)과 역할 체력·공격 비율이 들어가요. 5까지의 전투는 예전 그대로 다시 돌려요. */
-export const RAID_RULES = 6;
+/** 7부터 작전(총공격·균형·버티기)·보스 예고·보스 연구가 들어가요. 팀원 모두의 화면이 7을 알 때만 쓰고, 옛 화면이 섞이면 6으로 싸워요. */
+export const RAID_RULES = 7;
+/** 옛 화면이 섞였을 때 쓰는 규칙 판 */
+export const RAID_OLD_RULES = 6;
+
+/**
+ * 작전: out 은 주는 데미지(%), in 은 받는 데미지(%), cover 는 보스의 단일 공격을 친구 대신 맞아 줄 확률(%).
+ * 한 사람이 데려간 펫은 모두 같은 작전을 써요.
+ */
+export const RAID_PLANS = Object.freeze({
+    atk: Object.freeze({ id: 'atk', name: '총공격', emoji: '⚔️', out: 140, in: 140, cover: 0, text: '1.4배로 때리고 1.4배로 맞아요' }),
+    bal: Object.freeze({ id: 'bal', name: '균형', emoji: '⚖️', out: 100, in: 100, cover: 0, text: '보통으로 때리고 맞아요' }),
+    def: Object.freeze({ id: 'def', name: '버티기', emoji: '🛡️', out: 60, in: 50, cover: 50, text: '0.6배로 때리고 반만 맞아요 · 친구를 막아 줘요' }),
+});
+/** 예고와 작전이 한 묶음으로 움직이는 턴 수(퀴즈 간격 기본값과 같아요) */
+export const RAID_SEGMENT = 5;
+const cleanPlan = (v) => (Object.prototype.hasOwnProperty.call(RAID_PLANS, String(v)) ? String(v) : 'bal');
+
+/** 보스 연구: 보스마다 이 단계까지, 한 단계마다 주는 데미지 +5%·받는 데미지 −3% */
+export const RAID_STUDY_MAX = 5;
+export const RAID_STUDY_OUT = 5;
+export const RAID_STUDY_IN = 3;
+/** 져도 보스 체력을 이만큼(%) 넘게 깎아야 연구가 돼요(혼자 일부러 지는 일로는 안 돼요). */
+export const RAID_STUDY_MIN_CUT = 20;
 
 export const RAID_MIN_PARTY = 2;
 export const RAID_MAX_PARTY = 13;
@@ -108,18 +133,20 @@ export const RAID_DEFAULT_SETTINGS = Object.freeze({
     extraFee: 2,
     /** 아무도 오지 않은 방을 없애는 시간(초, 0이면 끔) */
     soloSec: 60,
-    /** 모두 준비했는데 한 명만 준비하지 않을 때 내보내는 시간(초, 0이면 끔) */
-    idleSec: 10,
+    /** 모두 준비했는데 한 명만 준비하지 않을 때 내보내는 시간(초, 0이면 끔). 작전을 고를 시간을 줘요. */
+    idleSec: 20,
     /** 몇 턴마다 OX 퀴즈를 낼지(0이면 끔) */
     quizEvery: 5,
-    /** 퀴즈 푸는 시간(초) */
-    quizSec: 10,
+    /** 퀴즈를 풀고 다음 작전을 고르는 시간(초) */
+    quizSec: 15,
     /** 합동 필살기: 살아 있는 펫마다 공격력의 이만큼(%) */
     teamUlt: 300,
     /** 보스 필살기: 살아 있는 모두에게 보스 공격력의 이만큼(%) */
     bossUlt: 120,
     /** 첫 클리어 보상 시즌. 1 올리면 모두 첫 보상을 다시 받을 수 있어요. */
     rewardSeason: 1,
+    /** 모든 보스의 체력을 이만큼(%)으로. 표의 숫자는 그대로 두고 한 번에 쉽게·어렵게 해요. */
+    hpScale: 100,
 });
 
 /** 한 사람이 더 데려갈 수 있는 펫의 최대(설정으로 더 줄일 수 있어요) */
@@ -182,7 +209,15 @@ export function sanitizeRaidSettings(raw) {
         teamUlt: num(src.teamUlt, d.teamUlt, 0, 1000),
         bossUlt: num(src.bossUlt, d.bossUlt, 0, 500),
         rewardSeason: num(src.rewardSeason, d.rewardSeason, 1, 999),
+        hpScale: num(src.hpScale, d.hpScale, 20, 300),
     };
+}
+
+/** 그 스테이지에서 실제로 만나는 보스(전체 체력 조절을 적용한 값) */
+export function raidBossOf(settings, stage) {
+    const cfg = sanitizeRaidSettings(settings);
+    const b = cfg.stages[int(stage, 1, RAID_STAGE_COUNT) - 1];
+    return { ...b, hp: Math.max(100, Math.round((b.hp * cfg.hpScale) / 100)) };
 }
 
 /** 한 팀 최대 인원: 설정값이 없으면 학급 인원(2~13) */
@@ -259,7 +294,7 @@ export function raidMaxedStages(progressRaw, settings = null, today = '') {
 /* ---------- 팀원 ---------- */
 
 /** 대표 펫으로 팀원 정보를 만들어요. 펫이 없거나 가출했으면 null */
-export function raidMemberFromPet(pet, { id, name, now = Date.now(), today = '' } = {}) {
+export function raidMemberFromPet(pet, { id, name, now = Date.now(), today = '', study = null } = {}) {
     const v = petView(pet, now, today);
     const sid = cleanId(id);
     if (!sid || v.phase !== 'pet' || v.away) return null;
@@ -275,8 +310,21 @@ export function raidMemberFromPet(pet, { id, name, now = Date.now(), today = '' 
         enhance: v.enhance,
         type: PET_SPECIES[v.species].type,
         power: petPower(v),
+        rv: RAID_RULES, // 이 화면이 아는 규칙 판
+        ...studyField(study),
     };
 }
+
+/** 보스 연구 단계만 골라 담아요: { study: { '13': 2 } } 또는 빈 객체 */
+function studyField(raw) {
+    const out = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        for (let s = 1; s <= RAID_STAGE_COUNT; s += 1) { const n = int(raw[String(s)], 0, RAID_STUDY_MAX); if (n > 0) out[String(s)] = n; }
+    }
+    return Object.keys(out).length ? { study: out } : {};
+}
+/** 이 펫(주인)이 그 스테이지 보스를 연구한 단계 */
+export const raidStudyOf = (m, stage) => int(m && m.study && m.study[String(int(stage, 1, RAID_STAGE_COUNT))], 0, RAID_STUDY_MAX);
 
 function sanitizeMember(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -298,8 +346,14 @@ function sanitizeMember(raw) {
         type: sp.type,
         power: int(raw.power, 0, PET_MAX_POWER),
         ...(raw.ready === true ? { ready: true } : {}), // 방에서 '준비'를 눌렀는지
+        ...(int(raw.rv, 0, 99) > RAID_OLD_RULES ? { rv: int(raw.rv, 0, 99) } : {}), // 이 사람 화면이 아는 규칙 판(없으면 6)
+        ...(cleanPlan(raw.plan) !== 'bal' ? { plan: cleanPlan(raw.plan) } : {}), // 고른 작전(균형이면 안 적어요)
+        ...studyField(raw.study),
     };
 }
+
+/** 이 팀이 쓸 규칙 판: 모두의 화면이 새 규칙을 알면 7, 아니면 6 */
+export const raidPartyRules = (members) => ((Array.isArray(members) ? members : []).every((m) => int(m && m.rv) >= RAID_RULES) ? RAID_RULES : RAID_OLD_RULES);
 
 /** 이 펫의 주인(더 데려온 펫은 owner, 아니면 자기 id) */
 export const raidOwner = (m) => (m && (m.owner || m.id)) || '';
@@ -322,6 +376,55 @@ function makeRng(seed) {
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+}
+
+/* ---------- 보스 예고(규칙 7) ---------- */
+
+/** 오늘 그 스테이지 보스의 움직임을 정하는 씨앗. 같은 날 같은 보스는 누구에게나 똑같이 움직여요. */
+export function raidOmenSeed(today, stage) {
+    let h = 2166136261;
+    const text = `${String(today || '')}#${int(stage, 1, RAID_STAGE_COUNT)}`;
+    for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+    return (h % 2147483646) + 1;
+}
+
+/**
+ * 턴마다 보스가 쓸 공격: ['all' 전체 | 'single' 단일, …](20턴).
+ * 전체 공격의 수는 aoe(%)만큼이고, 5턴 묶음마다 몰아치는 때(전체가 많음)와 잠잠한 때(전체가 적음)가 뚜렷하게 섞여요.
+ * 그래서 예고를 보고 작전을 바꾸는 쪽이, 한 작전만 쓰는 쪽보다 유리해요.
+ * 몰아치는 때(많)와 잠잠한 때(적)의 순서는 네 가지뿐이에요. 가운데에 몰리거나(적많많적) 양 끝에 몰리면(많적적많)
+ * 그날만 너무 어렵거나 쉬워져서 뺐어요(반 펫으로 돌려 본 결과).
+ */
+export function raidOmen(seed, aoe) {
+    const rnd = makeRng(int(seed) ^ 0x5bd1e995);
+    const pct = int(aoe, 0, 100) / 100;
+    const total = Math.round(RAID_MAX_ROUNDS * pct);
+    const shuffle = (list) => { for (let i = list.length - 1; i > 0; i -= 1) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+    // 묶음마다 평균보다 많이·적게(45%·25%씩) 몰아 주고, 합계를 total 에 맞춰요.
+    const high = shuffle([0.45, 0.25]);
+    const low = shuffle([-0.45, -0.25]);
+    const order = [[1, 1, 0, 0], [1, 0, 1, 0], [0, 1, 0, 1], [0, 0, 1, 1]][Math.floor(rnd() * 4)];
+    const counts = order.map((up) => (up ? high : low).shift()).map((d) => Math.max(0, Math.min(RAID_SEGMENT, Math.round(RAID_SEGMENT * (pct + d)))));
+    for (let guard = 0; guard < 60; guard += 1) {
+        const diff = total - counts.reduce((a, b) => a + b, 0);
+        if (!diff) break;
+        const i = Math.floor(rnd() * counts.length);
+        const next = counts[i] + Math.sign(diff);
+        if (next >= 0 && next <= RAID_SEGMENT) counts[i] = next;
+    }
+    return counts.flatMap((all) => shuffle(Array.from({ length: RAID_SEGMENT }, (_, i) => (i < all ? 'all' : 'single'))));
+}
+
+/**
+ * 다음 moves 를 다 맞았을 때 이 펫이 잃을 체력(어림, 막기·회복·가드는 빼고).
+ * all: 전체 공격으로 확실히 잃는 체력, single: 단일 공격에 한 번 맞을 때 잃는 체력
+ */
+export function raidExpectedLoss(member, boss, moves, plan = 'bal', stage = 1) {
+    const m = sanitizeMember(member);
+    if (!m || !boss) return { all: 0, single: 0 };
+    const cut = (raidTypeMult(boss.type, m.type) * RAID_PLANS[cleanPlan(plan)].in * (100 - RAID_STUDY_IN * raidStudyOf(m, stage))) / 10000;
+    const list = Array.isArray(moves) ? moves : [];
+    return { all: Math.round(list.filter((x) => x === 'all').length * int(boss.atk) * RAID_BOSS_ALL_MULT * cut), single: Math.round(int(boss.atk) * RAID_BOSS_SINGLE_MULT * cut) };
 }
 
 /** 펫의 체력·공격력 */
@@ -366,8 +469,12 @@ export const RAID_BOSS_ALL_MULT = 0.5;
  *   · 서포트 방울 가드: 턴 시작에 확률로 그 턴 받는 데미지 −def% → rounds[i].shield = { by, def }
  *   · 탱커 대신 맞기: 보스 단일 공격 때 확률로 탱커가 대신 맞아요 → boss[k] 에 taunt: true, cover: 원래 맞을 친구
  *   · 힐러 돌봄 하트: 보스 공격 뒤 확률로 가장 다친 친구를 회복 → heals 에 role: true
+ * - tactics(규칙 7): { stage, omen, plans }. 보스 공격은 예고(raidOmen)대로 나오고, 작전(RAID_PLANS)과 보스 연구가 데미지를 바꿔요.
+ *   처음 5턴은 팀원에 적힌 plan, k번째 퀴즈 뒤에는 plans[k][주인] 을 써요(안 고른 사람은 쓰던 작전 그대로).
+ *   버티기 작전인 펫 가운데 체력이 가장 많은 한 마리가 확률로 친구 대신 단일 공격을 맞아요(taunt·cover).
+ *   hp: 펫마다 남은 체력, plans: 사람마다 지금 작전(규칙 7에서만 돌려줘요)
  */
-export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAULT_SETTINGS.teamBonus, guard = false, quiz = null, heal = false, maxRounds = RAID_MAX_ROUNDS, roles = false } = {}) {
+export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAULT_SETTINGS.teamBonus, guard = false, quiz = null, heal = false, maxRounds = RAID_MAX_ROUNDS, roles = false, tactics = null } = {}) {
     const limit = Math.max(1, Math.min(RAID_MAX_ROUNDS, Math.floor(Number(maxRounds)) || RAID_MAX_ROUNDS));
     const members = (Array.isArray(membersRaw) ? membersRaw : []).map(sanitizeMember).filter(Boolean).slice(0, RAID_MAX_PARTY);
     const boss = { type: PET_TYPES[bossRaw && bossRaw.type] ? bossRaw.type : 'grass', hp: int(bossRaw && bossRaw.hp, 1), atk: int(bossRaw && bossRaw.atk), aoe: int(bossRaw && bossRaw.aoe, 0, 100) };
@@ -385,6 +492,15 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
     const results = quiz && Array.isArray(quiz.results) ? quiz.results : [];
     let pending = false;
     let turns = 0;
+    // 규칙 7: 작전·보스 예고·보스 연구
+    const tac = tactics && typeof tactics === 'object' ? tactics : null;
+    const moves = tac ? raidOmen(tac.omen, boss.aoe) : null;
+    const planLog = tac && Array.isArray(tac.plans) ? tac.plans : [];
+    const planNow = {};
+    if (tac) members.forEach((m) => { if (!m.owner) planNow[m.id] = cleanPlan(m.plan); });
+    const planOf = (m) => RAID_PLANS[planNow[raidOwner(m)] || 'bal'];
+    const outOf = (m) => (tac ? (planOf(m).out * (100 + RAID_STUDY_OUT * raidStudyOf(m, tac.stage))) / 10000 : 1);
+    const inOf = (m) => (tac ? (planOf(m).in * (100 - RAID_STUDY_IN * raidStudyOf(m, tac.stage))) / 10000 : 1);
     for (let r = 0; r < limit && bossHp > 0; r += 1) {
         const alive = state.filter((m) => m.hp > 0);
         if (!alive.length) break;
@@ -404,7 +520,7 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
         for (const m of alive) {
             const skill = Math.min(m.skills - 1, Math.floor(rnd() * m.skills));
             const crit = rnd() < 0.12;
-            const dmg = Math.max(1, Math.round(m.atk * PET_SKILL_MULTS[skill] * m.mult * teamMult * (0.85 + rnd() * 0.3) * (crit ? 1.8 : 1) * atkUp));
+            const dmg = Math.max(1, Math.round(m.atk * PET_SKILL_MULTS[skill] * m.mult * teamMult * (0.85 + rnd() * 0.3) * (crit ? 1.8 : 1) * atkUp * outOf(m)));
             bossHp = Math.max(0, bossHp - dmg);
             dealt[m.id] += dmg;
             hits.push({ by: m.id, dmg, crit, mult: m.mult, skill });
@@ -413,7 +529,7 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
         const bossHits = [];
         let bossMove = '';
         if (bossHp > 0) {
-            bossMove = rnd() * 100 < boss.aoe ? 'all' : 'single';
+            bossMove = moves ? moves[r] : rnd() * 100 < boss.aoe ? 'all' : 'single';
             let targets = bossMove === 'all' ? alive : [alive[Math.floor(rnd() * alive.length)]];
             // 규칙 6: 단일 공격이면 살아 있는 탱커(대신 맞기를 배운 펫, 맨 앞 한 마리)가 확률로 대신 맞아요.
             let cover = '';
@@ -421,10 +537,15 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
                 const tank = alive.find((x) => x.id !== targets[0].id && roleSkill(x, 'taunt'));
                 if (tank && rnd() * 100 < roleSkill(tank, 'taunt').chance) { cover = targets[0].id; targets = [tank]; }
             }
+            // 규칙 7: 버티기 작전인 친구가 앞에 나서요(노려진 펫도 버티는 중이면 그대로 맞아요).
+            if (tac && bossMove === 'single' && !cover && !planOf(targets[0]).cover) {
+                const guardian = alive.filter((x) => x.id !== targets[0].id && planOf(x).cover > 0).reduce((hi, x) => (!hi || x.hp > hi.hp ? x : hi), null);
+                if (guardian && rnd() * 100 < planOf(guardian).cover) { cover = targets[0].id; targets = [guardian]; }
+            }
             const power = bossMove === 'all' ? RAID_BOSS_ALL_MULT : RAID_BOSS_SINGLE_MULT;
             const cut = shield ? 1 - shield.def / 100 : 1;
             for (const t of targets) {
-                const raw = Math.max(1, Math.round(boss.atk * power * t.def * (0.85 + rnd() * 0.3) * cut));
+                const raw = Math.max(1, Math.round(boss.atk * power * t.def * (0.85 + rnd() * 0.3) * cut * inOf(t)));
                 let dmg = raw;
                 let save = 0;
                 let counter = 0;
@@ -492,11 +613,13 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
             if (!left.length) break;
             const k = (r + 1) / every - 1;
             if (results[k] !== true && results[k] !== false) { pending = true; break; }
+            // 규칙 7: 퀴즈에 답하며 고른 다음 작전으로 바꿔요(필살기부터 바로 적용돼요).
+            if (tac && planLog[k] && typeof planLog[k] === 'object') Object.keys(planNow).forEach((o) => { if (planLog[k][o]) planNow[o] = cleanPlan(planLog[k][o]); });
             if (results[k]) {
                 // 합동 필살기: 살아 있는 펫이 모두 함께 크게 때려요.
                 const ult = [];
                 for (const m of left) {
-                    const dmg = Math.max(1, Math.round((m.atk * int(quiz.teamUlt, 0, 1000) * m.mult * teamMult) / 100));
+                    const dmg = Math.max(1, Math.round((m.atk * int(quiz.teamUlt, 0, 1000) * m.mult * teamMult * outOf(m)) / 100));
                     bossHp = Math.max(0, bossHp - dmg);
                     dealt[m.id] += dmg;
                     ult.push({ by: m.id, dmg, crit: false, mult: m.mult, skill: 2, ult: true });
@@ -507,7 +630,7 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
                 // 보스 필살기: 살아 있는 모두가 크게 맞아요(막기 기술도 안 통해요).
                 const smash = [];
                 for (const t of left) {
-                    const dmg = Math.max(1, Math.round((boss.atk * int(quiz.bossUlt, 0, 500) * t.def) / 100));
+                    const dmg = Math.max(1, Math.round((boss.atk * int(quiz.bossUlt, 0, 500) * t.def * inOf(t)) / 100));
                     t.hp = Math.max(0, t.hp - dmg);
                     smash.push({ target: t.id, dmg, faint: t.hp <= 0 });
                 }
@@ -527,6 +650,8 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
         healed,
         alive: state.filter((m) => m.hp > 0).map((m) => m.id),
         teamMult,
+        // 규칙 7에서만 붙여요(옛 전투의 다시보기는 한 글자도 바뀌지 않게).
+        ...(tac ? { hp: Object.fromEntries(state.map((m) => [m.id, m.hp])), plans: { ...planNow } } : {}),
     };
 }
 
@@ -535,7 +660,8 @@ export function simulateRaid(membersRaw, bossRaw, seed, { teamBonus = RAID_DEFAU
  * { id(방 문서 이름 = 처음 방장 학번), leaderId, leaderName, stage, status: 'open'|'fight', members: [...], createdAt, updatedAt,
  *   soloAt(혼자 남은 때, 아니면 0), waitId·waitAt(한 명만 준비하지 않았을 때 그 사람과 그때),
  *   run: { id, seed, rules, stage, boss, win, startedAt, members, extraFee, quizEvery, teamUlt, bossUlt,
- *          results: [퀴즈마다 성공 여부], log: [{ r: 맞힌 사람, t: 참가자, a: 정답 }], pending(퀴즈를 기다리는 중), quiz: { n, q, a, answers: { 학번: 'O'|'X' } } } }
+ *          results: [퀴즈마다 성공 여부], log: [{ r: 맞힌 사람, t: 참가자, a: 정답 }], pending(퀴즈를 기다리는 중), quiz: { n, q, a, answers: { 학번: 'O'|'X' }, plans: { 학번: 작전 } },
+ *          omen: 보스 예고 씨앗, plans: [{ 학번: 작전 }](k번째 퀴즈 뒤의 작전) } }  — omen·plans 는 규칙 7부터
  */
 
 const cleanQuiz = (raw) => {
@@ -543,6 +669,16 @@ const cleanQuiz = (raw) => {
     const a = raw && (raw.a === 'O' || raw.a === 'X') ? raw.a : '';
     return q && a ? { q, a } : null;
 };
+
+/** { 학번: 작전 } 을 참가자 것만 골라 담아요. */
+function cleanPlans(raw, owners) {
+    const out = {};
+    Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).forEach(([k, v]) => {
+        const id = cleanId(k);
+        if (owners.includes(id) && Object.prototype.hasOwnProperty.call(RAID_PLANS, String(v))) out[id] = String(v);
+    });
+    return out;
+}
 
 function sanitizeRun(r) {
     if (!r || typeof r !== 'object' || !r.id) return null;
@@ -565,12 +701,15 @@ function sanitizeRun(r) {
             const id = cleanId(k);
             if (owners.includes(id) && (v === 'O' || v === 'X')) answers[id] = v;
         });
-        quiz = { n: results.length, q: qa.q, a: qa.a, answers };
+        quiz = { n: results.length, q: qa.q, a: qa.a, answers, plans: cleanPlans(src.plans, owners) };
     }
+    const rules = int(r.rules, 0, 99);
+    const tac = rules >= 7 ? { omen: int(r.omen), plans: (Array.isArray(r.plans) ? r.plans : []).slice(0, results.length).map((x) => cleanPlans(x, raidOwners(members))) } : {};
     return {
         id: String(r.id).slice(0, 60),
         seed: int(r.seed),
-        rules: int(r.rules, 0, 99),
+        rules,
+        ...tac,
         stage: int(r.stage, 1, RAID_STAGE_COUNT),
         boss: { name: cleanText(boss.name, 16), type: PET_TYPES[boss.type] ? boss.type : 'grass', art: String(boss.art || '').replace(/[^a-z0-9_]/g, '').slice(0, 20), hp: int(boss.hp, 1), atk: int(boss.atk), hits: int(boss.hits, 1, RAID_MAX_PARTY), aoe: int(boss.aoe, 0, 100), first: int(boss.first), repeat: int(boss.repeat) },
         teamBonus: int(r.teamBonus, 0, 50),
@@ -704,6 +843,9 @@ export function leaveRaidParty(partyRaw, { id, now = 0 } = {}) {
     return { ok: true, error: '', party: stamp({ ...party, members: party.members.filter((x) => raidOwner(x) !== me), updatedAt: int(now) }, party, now) };
 }
 
+/** 준비와 작전을 처음으로(스테이지가 바뀌거나 다시 모을 때) */
+const unreadied = (m) => { const x = { ...m }; delete x.ready; delete x.plan; return x; };
+
 /** 방장이 스테이지를 바꿔요. */
 export function setRaidStage(partyRaw, { id, stage, unlocked = 1, maxed = [], now = 0 } = {}) {
     const party = sanitizeRaidParty(partyRaw);
@@ -714,7 +856,7 @@ export function setRaidStage(partyRaw, { id, stage, unlocked = 1, maxed = [], no
     if (st > int(unlocked, 1, RAID_STAGE_COUNT)) return bad('locked_stage', party);
     if (st !== party.stage && Array.isArray(maxed) && maxed.includes(st)) return bad('max_clears', party);
     // 스테이지가 바뀌면 모두 다시 준비해야 해요.
-    const members = st === party.stage ? party.members : party.members.map((m) => { const x = { ...m }; delete x.ready; return x; });
+    const members = st === party.stage ? party.members : party.members.map(unreadied);
     return { ok: true, error: '', party: stamp({ ...party, stage: st, members, updatedAt: int(now) }, party, now) };
 }
 
@@ -723,15 +865,30 @@ export function isRaidAllReady(party) {
     return !!party && party.members.length > 0 && raidUnready(party).length === 0;
 }
 
-/** 준비 / 준비 취소 */
-export function readyRaidParty(partyRaw, { id, ready = true, maxed = [], now = 0 } = {}) {
+/**
+ * 준비 / 준비 취소.
+ * - plan: 처음 5턴의 작전(준비할 때 같이 적어요. 준비한 뒤에 바꿔도 준비는 그대로예요)
+ * - fresh: 내 펫들의 지금 모습(팀원 정보). 방에 들어온 뒤 오른 레벨·강화·보스 연구를 같은 종의 내 펫에 반영해요
+ *   (같은 팀으로 다시 모으면 방에는 지난 전투 때의 모습이 남아 있어요).
+ */
+export function readyRaidParty(partyRaw, { id, ready = true, plan = '', fresh = null, maxed = [], now = 0 } = {}) {
     const party = sanitizeRaidParty(partyRaw);
     if (!party) return bad('no_party');
     if (party.status !== 'open') return bad('fighting', party);
     const me = cleanId(id);
     if (!party.members.some((m) => m.id === me)) return bad('not_member', party);
     if (ready && Array.isArray(maxed) && maxed.includes(party.stage)) return bad('max_clears', party);
-    const members = party.members.map((m) => { if (m.id !== me) return m; const x = { ...m }; if (ready) x.ready = true; else delete x.ready; return x; });
+    const latest = (Array.isArray(fresh) ? fresh : []).map(sanitizeMember).filter(Boolean);
+    const members = party.members.map((m) => {
+        if (raidOwner(m) !== me) return m;
+        const f = latest.find((y) => y.species === m.species);
+        const x = f ? { ...f, id: m.id, name: m.name, ...(m.plan ? { plan: m.plan } : {}) } : { ...m };
+        if (m.owner) { x.owner = m.owner; delete x.plan; delete x.ready; return x; }
+        delete x.owner;
+        if (ready) x.ready = true; else delete x.ready;
+        if (plan) { if (cleanPlan(plan) === 'bal') delete x.plan; else x.plan = cleanPlan(plan); }
+        return x;
+    });
     const next = stamp({ ...party, members, updatedAt: int(now) }, party, now);
     return { ok: true, error: '', party: next, allReady: isRaidAllReady(next) };
 }
@@ -764,14 +921,15 @@ export function replayRaidRun(run) {
     if (!run) return null;
     const rules = int(run.rules);
     const quiz = rules >= 3 && int(run.quizEvery) > 0 ? { every: run.quizEvery, results: run.results || [], teamUlt: run.teamUlt, bossUlt: run.bossUlt } : null;
-    return simulateRaid(run.members, run.boss, run.seed, { teamBonus: run.teamBonus, guard: rules >= 2, quiz, heal: rules >= 4, maxRounds: raidMaxRounds(rules), roles: rules >= 6 });
+    return simulateRaid(run.members, run.boss, run.seed, { teamBonus: run.teamBonus, guard: rules >= 2, quiz, heal: rules >= 4, maxRounds: raidMaxRounds(rules), roles: rules >= 6, tactics: rules >= 7 ? { stage: run.stage, omen: run.omen, plans: run.plans || [] } : null });
 }
 
 /**
  * 출발: 팀원 모두가 '준비'를 누르면 시작해요(마지막으로 준비한 사람의 화면이 출발을 걸어요).
  * 퀴즈가 없으면 전투를 끝까지 계산해 결과를 적고, 있으면 첫 퀴즈 앞까지 계산해 문제(question: { q, a })를 적어요.
+ * today: 보스 예고는 날마다 달라요(방에서 미리 본 예고와 같게 같은 날짜를 넘겨요).
  */
-export function startRaid(partyRaw, { id, settings = null, seed = 1, now = 0, question = null } = {}) {
+export function startRaid(partyRaw, { id, settings = null, seed = 1, now = 0, today = '', question = null } = {}) {
     const party = sanitizeRaidParty(partyRaw);
     if (!party) return bad('no_party');
     if (!party.members.some((m) => m.id === cleanId(id))) return bad('not_member', party);
@@ -779,15 +937,16 @@ export function startRaid(partyRaw, { id, settings = null, seed = 1, now = 0, qu
     if (!isRaidAllReady(party)) return bad('not_ready', party);
     const cfg = sanitizeRaidSettings(settings);
     if (raidOwners(party.members).length < cfg.minParty) return bad('need_party', party);
-    const boss = { ...cfg.stages[party.stage - 1] };
+    const boss = raidBossOf(cfg, party.stage);
     const s = int(seed) || 1;
+    const rules = raidPartyRules(party.members);
     const run = {
-        id: `${party.leaderId}_${int(now)}`, seed: s, rules: RAID_RULES, stage: party.stage, boss, teamBonus: cfg.teamBonus, win: false, startedAt: int(now),
+        id: `${party.leaderId}_${int(now)}`, seed: s, rules, ...(rules >= 7 ? { omen: raidOmenSeed(today, party.stage), plans: [] } : {}), stage: party.stage, boss, teamBonus: cfg.teamBonus, win: false, startedAt: int(now),
         members: party.members.map((m) => { const x = { ...m }; delete x.ready; return x; }),
         extraFee: cfg.extraFee, quizEvery: cfg.quizEvery, teamUlt: cfg.teamUlt, bossUlt: cfg.bossUlt, results: [], log: [], pending: false, quiz: null,
     };
     const sim = replayRaidRun(run);
-    if (sim.pending) { run.pending = true; run.quiz = { n: 0, ...pickQuiz(question, s, 0), answers: {} }; } else run.win = sim.win;
+    if (sim.pending) { run.pending = true; run.quiz = { n: 0, ...pickQuiz(question, s, 0), answers: {}, plans: {} }; } else run.win = sim.win;
     return { ok: true, error: '', party: stamp({ ...party, status: 'fight', run, updatedAt: int(now) }, party, now), sim };
 }
 
@@ -797,19 +956,19 @@ function settleQuiz(party, question, now) {
     const owners = raidOwners(run.members);
     const right = owners.filter((o) => run.quiz.answers[o] === run.quiz.a).length;
     const okQuiz = right * 2 >= owners.length;
-    const next = { ...run, results: run.results.concat(okQuiz), log: run.log.concat({ r: right, t: owners.length, a: run.quiz.a }), pending: false, quiz: null };
+    const next = { ...run, results: run.results.concat(okQuiz), log: run.log.concat({ r: right, t: owners.length, a: run.quiz.a }), ...(run.rules >= 7 ? { plans: (run.plans || []).concat(cleanPlans(run.quiz.plans, owners)) } : {}), pending: false, quiz: null };
     const sim = replayRaidRun(next);
-    if (sim.pending) { next.pending = true; next.quiz = { n: next.results.length, ...pickQuiz(question, run.seed, next.results.length), answers: {} }; } else next.win = sim.win;
+    if (sim.pending) { next.pending = true; next.quiz = { n: next.results.length, ...pickQuiz(question, run.seed, next.results.length), answers: {}, plans: {} }; } else next.win = sim.win;
     return { ok: true, error: '', party: { ...party, run: next, updatedAt: int(now) }, settled: true, quizOk: okQuiz, sim };
 }
 
 const openQuiz = (party, runId, n) => !!(party && party.run && party.run.id === String(runId) && party.run.pending && party.run.quiz && party.run.quiz.n === int(n));
 
 /**
- * 퀴즈에 답해요(한 사람 한 번). 참가자가 모두 답하면 바로 마감해요.
+ * 퀴즈에 답해요(한 사람 한 번). 참가자가 모두 답하면 바로 마감해요. plan: 다음 5턴의 작전(답과 함께 한 번에 적어요).
  * next: 다음 퀴즈로 쓸 문제({ q, a }) — 내가 마지막으로 답해 마감할 때만 쓰여요.
  */
-export function answerRaidQuiz(partyRaw, { id, runId, n, answer, next = null, now = 0 } = {}) {
+export function answerRaidQuiz(partyRaw, { id, runId, n, answer, plan = '', next = null, now = 0 } = {}) {
     const party = sanitizeRaidParty(partyRaw);
     if (!party) return bad('no_party');
     if (!openQuiz(party, runId, n)) return bad('quiz_closed', party);
@@ -819,7 +978,8 @@ export function answerRaidQuiz(partyRaw, { id, runId, n, answer, next = null, no
     if (answer !== 'O' && answer !== 'X') return bad('bad_answer', party);
     if (party.run.quiz.answers[me]) return bad('answered', party);
     const answers = { ...party.run.quiz.answers, [me]: answer };
-    const withAnswer = { ...party, run: { ...party.run, quiz: { ...party.run.quiz, answers } }, updatedAt: int(now) };
+    const plans = plan && party.run.rules >= 7 ? { ...party.run.quiz.plans, [me]: cleanPlan(plan) } : party.run.quiz.plans;
+    const withAnswer = { ...party, run: { ...party.run, quiz: { ...party.run.quiz, answers, plans } }, updatedAt: int(now) };
     if (owners.every((o) => answers[o])) return settleQuiz(withAnswer, next, now);
     return { ok: true, error: '', party: withAnswer, settled: false };
 }
@@ -843,7 +1003,101 @@ export function reopenRaidParty(partyRaw, { id, now = 0 } = {}) {
     if (party.leaderId !== cleanId(id)) return bad('leader_only', party);
     if (party.status === 'fight' && party.run && party.run.pending && int(now) - party.run.startedAt < RAID_STUCK_MS) return bad('fighting', party);
     // 다시 모으면 준비도 처음부터
-    return { ok: true, error: '', party: stamp({ ...party, status: 'open', members: party.members.map((m) => { const x = { ...m }; delete x.ready; return x; }), updatedAt: int(now) }, party, now) };
+    return { ok: true, error: '', party: stamp({ ...party, status: 'open', members: party.members.map(unreadied), updatedAt: int(now) }, party, now) };
+}
+
+/* ---------- 이길 가능성·돌아보기(규칙 7) ---------- */
+
+const countAll = (moves) => (Array.isArray(moves) ? moves : []).filter((x) => x === 'all').length;
+/** k번째 묶음(0부터)의 예고 5턴 */
+export const raidSegment = (omen, aoe, k) => raidOmen(omen, aoe).slice(k * RAID_SEGMENT, (k + 1) * RAID_SEGMENT);
+/** 묶음의 이름표: 전체 공격이 많으면 'storm'(몰아치기), 적으면 'calm'(잠잠), 그 사이는 'mixed' */
+export const raidMoodOf = (moves) => { const n = countAll(moves); return n >= 4 ? 'storm' : n <= 1 ? 'calm' : 'mixed'; };
+/** 예고를 읽은 작전: 전체 공격이 3번 이상이면 버티기, 아니면 총공격. 마지막 묶음은 체력을 아낄 까닭이 없어서 총공격이에요. */
+const readPlan = (moves, last) => (!last && countAll(moves) >= 3 ? 'def' : 'atk');
+
+/**
+ * 이 팀으로 여러 번(tries) 싸워 보면 몇 %나 이기는지(0~100). 화면에서만 쓰는 어림값이에요.
+ * - results: 퀴즈 결과(없으면 모두 맞힌 것으로), plans: k번째 퀴즈 뒤의 작전(없으면 예고를 읽고 고른 것으로)
+ * - 처음 5턴의 작전은 팀원에 적힌 plan 을 써요. read 가 true 면 처음부터 예고를 읽고 고른 것으로 계산해요.
+ */
+export function raidWinRate(members, boss, { stage = 1, omen = 1, rules = RAID_RULES, teamBonus = RAID_DEFAULT_SETTINGS.teamBonus, quizEvery = RAID_DEFAULT_SETTINGS.quizEvery, teamUlt = RAID_DEFAULT_SETTINGS.teamUlt, bossUlt = RAID_DEFAULT_SETTINGS.bossUlt, results = null, plans = null, read = false, tries = 60 } = {}) {
+    const list = Array.isArray(members) ? members : [];
+    const n = int(tries, 1, 500);
+    if (!list.length || !boss) return 0;
+    const moves = raidOmen(omen, boss.aoe);
+    const segs = Math.ceil(RAID_MAX_ROUNDS / RAID_SEGMENT);
+    const owners = raidOwners(list);
+    const all = (plan) => Object.fromEntries(owners.map((o) => [o, plan]));
+    const seg = (k) => readPlan(moves.slice(k * RAID_SEGMENT, (k + 1) * RAID_SEGMENT), k >= segs - 1);
+    const team = read ? list.map((m) => ({ ...m, plan: seg(0) })) : list;
+    const later = plans || Array.from({ length: segs - 1 }, (_, k) => all(seg(k + 1)));
+    const run = { rules, stage, omen, boss, members: team, teamBonus, quizEvery, teamUlt, bossUlt, plans: later, results: results || Array.from({ length: RAID_MAX_ROUNDS }, () => true) };
+    let win = 0;
+    for (let i = 1; i <= n; i += 1) if (replayRaidRun({ ...run, seed: i * 7919 }).win) win += 1;
+    return Math.round((win / n) * 100);
+}
+
+/**
+ * 진 전투를 돌아봐요.
+ * - mine: 내가 대신 데려갈 수 있는 내 펫들(팀원 정보, 이미 나간 펫은 빼고)
+ * - learned: 이 전투로 모두의 보스 연구가 한 단계 올랐으면 true(다시 싸울 때의 가능성에 넣어요)
+ * @returns {{ now, reasons: string[], steps: [{ kind, rate, member?, count? }], turns, timeUp }}
+ *   now: 그대로 다시 싸울 때 이길 가능성, reasons: 진 까닭('time' 시간 끝 | 'wiped' 모두 쓰러짐 | 'storm' 몰아칠 때 안 버팀 | 'quiz' 퀴즈 놓침 | 'type' 불리한 속성),
+ *   steps: 하나씩 '더해' 갈 때의 이길 가능성(kind: 'plan' 예고대로 작전, 'quiz' 퀴즈 모두 맞히기, 'pet' 내 펫 바꾸기, 'more' 펫 더 데려가기).
+ *     그때그때 가장 많이 오르는 것부터 쌓아요. 하나만으로는 안 되고 같이 해야 이기는 때가 많아서예요.
+ */
+export function raidAdvice(runRaw, { id = '', mine = [], learned = false, tries = 40 } = {}) {
+    const me = cleanId(id);
+    const run = { ...runRaw, members: runRaw.members.map(sanitizeMember).filter(Boolean) };
+    const sim = replayRaidRun(run);
+    const stageKey = String(run.stage);
+    const study = (list) => (learned ? list.map((m) => ({ ...m, study: { ...(m.study || {}), [stageKey]: Math.min(RAID_STUDY_MAX, raidStudyOf(m, run.stage) + 1) } })) : list);
+    const team = study(run.members);
+    const base = { stage: run.stage, omen: run.omen, rules: run.rules, teamBonus: run.teamBonus, quizEvery: run.quizEvery, teamUlt: run.teamUlt, bossUlt: run.bossUlt, tries };
+    const segs = Math.ceil(RAID_MAX_ROUNDS / RAID_SEGMENT);
+    const moves = raidOmen(run.omen, run.boss.aoe);
+    const results = run.results || [];
+    // 실제 퀴즈 결과 뒤에는 모두 맞힌 것으로, 작전은 마지막에 쓰던 것으로 이어 붙여요.
+    const asPlayed = Array.from({ length: segs }, (_, k) => (results.length > k ? results[k] : true));
+    const plans = Array.from({ length: segs }, (_, k) => (run.plans && run.plans[k]) || {});
+    const owners = raidOwners(run.members);
+    const planAt = (o, k) => { let p = cleanPlan((run.members.find((m) => m.id === o) || {}).plan); for (let i = 0; i < k; i += 1) if (plans[i] && plans[i][o]) p = plans[i][o]; return p; };
+    const rate = (list, opt = {}) => raidWinRate(list, run.boss, { ...base, results: asPlayed, plans, ...opt });
+    const now = rate(team);
+
+    const reasons = [sim.alive.length ? 'time' : 'wiped'];
+    const reached = Math.max(1, Math.ceil(sim.turns / RAID_SEGMENT));
+    const soft = Array.from({ length: reached }, (_, k) => k).some((k) => countAll(moves.slice(k * RAID_SEGMENT, (k + 1) * RAID_SEGMENT)) >= 3 && owners.filter((o) => planAt(o, k) === 'def').length * 2 < owners.length);
+    if (soft && !sim.alive.length) reasons.push('storm');
+    if (results.includes(false)) reasons.push('quiz');
+    if (run.members.filter((m) => raidTypeMult(m.type, run.boss.type) < 1).length * 3 >= run.members.length) reasons.push('type');
+
+    // 바꿔 볼 것들: 팀이나 계산 조건을 바꾸는 함수
+    const changes = [{ kind: 'plan', on: (x) => ({ ...x, opt: { ...x.opt, read: true, plans: null } }) }];
+    if (results.includes(false)) changes.push({ kind: 'quiz', on: (x) => ({ ...x, opt: { ...x.opt, results: null } }) });
+    const worth = (m) => m.power * raidTypeMult(m.type, run.boss.type);
+    const cur = team.find((m) => m.id === me);
+    const pick = (Array.isArray(mine) ? mine : []).map(sanitizeMember).filter(Boolean).sort((a, b) => worth(b) - worth(a))[0] || null;
+    if (cur && pick && worth(pick) > worth(cur) * 1.05) changes.push({ kind: 'pet', member: pick, on: (x) => ({ ...x, team: x.team.map((m) => (m.id === me ? { ...pick, id: me, name: m.name, plan: m.plan, study: m.study } : m)) }) });
+    // 우리 팀 가운데쯤 되는 펫이 몇 마리(4마리까지) 더 오면
+    const mid = team.slice().sort((a, b) => a.power - b.power)[Math.floor(team.length / 2)];
+    const count = Math.min(4, RAID_MAX_PARTY - team.length);
+    if (count > 0) changes.push({ kind: 'more', count, on: (x) => ({ ...x, team: x.team.concat(Array.from({ length: count }, (_, i) => ({ ...mid, id: `+${i}`, owner: owners[0] }))) }) });
+    const steps = [];
+    let at = { team, opt: {} };
+    while (changes.length) {
+        const tried = changes.map((c) => { const next = c.on(at); return { c, next, value: rate(next.team, next.opt) }; });
+        const top = tried.reduce((a, b) => (b.value > a.value ? b : a)); // 같으면 앞의 것(작전 → 퀴즈 → 펫 → 더 데려가기)
+        at = top.next;
+        const { on, ...info } = top.c;
+        steps.push({ ...info, rate: top.value });
+        changes.splice(changes.indexOf(top.c), 1);
+        if (top.value >= 95) break;
+    }
+    // 끝에 붙은, 거의 안 오르는 것은 빼요.
+    while (steps.length && steps[steps.length - 1].rate < (steps.length > 1 ? steps[steps.length - 2].rate : now) + 3) steps.pop();
+    return { now, reasons, steps, turns: sim.turns, timeUp: sim.alive.length > 0 };
 }
 
 /* ---------- 보상 ---------- */
@@ -855,7 +1109,9 @@ export function reopenRaidParty(partyRaw, { id, now = 0 } = {}) {
  * - fee: 더 데려간 내 펫 값(한 마리에 run.extraFee 봉). 이기든 지든 출발했으면 내요.
  *   단, 이 전투로 나에게 봉 보상이 나올 수 없을 때(하루 보상 횟수를 다 씀, 같은 보스 보상 끝)는 받지 않아요.
  * - 퀴즈를 기다리는 전투(pending)는 아직 받을 수 없어요.
- * @returns {{ ok, error, bong, exp, first, limited, fee, feeWaive, progress }} — feeWaive: 값을 안 받은 까닭('boss' 보스 보상 끝, 'day' 하루 횟수 끝, 없으면 '')
+ * - 보스 연구(규칙 7): 져도 보스 체력을 RAID_STUDY_MIN_CUT% 넘게 깎았으면 그 보스의 연구가 한 단계 올라요(하루 보상 횟수와 상관없어요).
+ * @returns {{ ok, error, bong, exp, first, limited, fee, feeWaive, study, studied, cut, progress }} — feeWaive: 값을 안 받은 까닭('boss' 보스 보상 끝, 'day' 하루 횟수 끝, 없으면 '')
+ *   study: 지금 연구 단계, studied: 이번에 올랐는지, cut: 깎은 보스 체력(%)
  */
 export function claimRaidReward(progressRaw, run, { id, today = '', settings = null } = {}) {
     const progress = sanitizeRaidProgress(progressRaw);
@@ -879,7 +1135,20 @@ export function claimRaidReward(progressRaw, run, { id, today = '', settings = n
     const before = raidClearCount(progress, cfg, run.stage, day);
     const bossMaxed = !!(cfg.maxClears && before >= cfg.maxClears);
     // 봉이 나올 수 없는 패배(하루 횟수 끝, 보스 보상 끝)는 더 데려간 펫 값도 받지 않아요.
-    if (!run.win) return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee: (used || bossMaxed) ? 0 : fee, feeWaive: bossMaxed ? 'boss' : used ? 'day' : '', progress: next };
+    const known = int(progress.study[String(run.stage)], 0, RAID_STUDY_MAX);
+    if (!run.win) {
+        const learn = { study: known, studied: false, cut: 0 };
+        if (int(run.rules) >= 7) {
+            const sim = replayRaidRun(run);
+            learn.cut = Math.floor((1 - sim.bossHp / sim.bossMaxHp) * 100);
+            if (learn.cut >= RAID_STUDY_MIN_CUT && known < RAID_STUDY_MAX) {
+                learn.study = known + 1;
+                learn.studied = true;
+                next.study = { ...progress.study, [String(run.stage)]: known + 1 };
+            }
+        }
+        return { ok: true, error: '', bong: 0, exp: used ? 0 : run.stage, first: false, limited: used, fee: (used || bossMaxed) ? 0 : fee, feeWaive: bossMaxed ? 'boss' : used ? 'day' : '', ...learn, progress: next };
+    }
     // 같은 보스는 maxClears 번까지만 이길 수 있어요. 그 뒤에 이긴 전투는 보상이 없어요(방·준비에서 먼저 막아요).
     if (bossMaxed) return { ok: true, error: '', bong: 0, exp: 0, first: false, limited: false, maxed: true, fee: 0, feeWaive: 'boss', progress: next };
     next.wins = { ...winsNow, [String(run.stage)]: before + 1 };

@@ -206,6 +206,7 @@ export function createPetMode(deps) {
         isRaidTab: () => tab === 'raid' && isOpen(),
         feedback: () => feedback,
         flush: () => flush(),
+        isFoldOpen: (id) => opened.has(id),
         render: () => {
             if (tab !== 'raid') return;
             // 마스터가 탐험 설정 칸에 적는 중이면 다시 그리지 않아요.
@@ -868,7 +869,7 @@ export function createPetMode(deps) {
         return `<div class="pet-herd">
             <p class="pet-herd-head"><b>🐾 함께 지내는 펫</b><span>배가 고파져요 · 잘 먹고 빨리 커요</span></p>
             <div class="pet-slots" role="group" aria-label="펫 칸">${cells.join('')}</div>
-            <p class="pet-herd-head"><b>🏠 케이지 ${box.cage.length}/${cap}</b><span>배고프지 않아요 · 케이지에서도 돌볼 수 있어요</span></p>
+            <p class="pet-herd-head"><b>🏠 케이지 ${box.cage.length}/${cap}</b><span>배고프지 않아요 · 돌보기와 탐험은 케이지에서도 돼요</span></p>
             ${rest ? `<div class="pet-cage">${rest}</div>` : '<p class="pet-note">아직 쉬는 펫이 없어요.</p>'}
             ${items ? `<p class="pet-keep-items">${items}</p>` : ''}${eggHint}
         </div>`;
@@ -1207,8 +1208,12 @@ export function createPetMode(deps) {
             el.innerHTML = '<div class="pet-body" data-ox-body></div>';
             body = el.querySelector('[data-ox-body]');
         }
+        // 옆으로 넘겨 둔 줄(data-scroll)은 다시 그려도 그 자리를 지켜요.
+        const kept = {};
+        body.querySelectorAll('[data-scroll]').forEach((x) => { kept[x.getAttribute('data-scroll')] = x.scrollLeft; });
         body.className = `pet-body is-tab-${tab}`;
         body.innerHTML = `${tabsHtml()}${tab === 'class' ? classHtml() : tab === 'dex' ? dexHtml() : tab === 'raid' ? raid.html() : tab === 'shop' ? shopHtml() : mineHtml()}`;
+        body.querySelectorAll('[data-scroll]').forEach((x) => { const at = kept[x.getAttribute('data-scroll')]; if (at) x.scrollLeft = at; });
     }
 
     /** 펫 화면을 열 때 불러요. 보는 동안 1분마다 배고픔을 다시 계산해요. */

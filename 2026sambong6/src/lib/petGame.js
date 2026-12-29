@@ -810,6 +810,13 @@ export function sanitizeRaidProgress(raw) {
         const c = int(w[k], 0, 999);
         if (s >= 1 && c > 0) wins[String(s)] = c;
     });
+    const study = {};
+    const st = src.study && typeof src.study === 'object' && !Array.isArray(src.study) ? src.study : {};
+    Object.keys(st).forEach((k) => {
+        const s = int(k, 0, 99);
+        const c = int(st[k], 0, 9);
+        if (s >= 1 && c > 0) study[String(s)] = c;
+    });
     return {
         firsts: firsts.sort((a, b) => a - b).slice(0, 40),
         wins,
@@ -822,6 +829,8 @@ export function sanitizeRaidProgress(raw) {
         paid: paid.sort((a, b) => a - b).slice(0, 40),
         /** paid 가 어느 보상 시즌 것인지(0 = 시즌 기능 전) */
         season: int(src.season, 0, 999),
+        /** 보스 연구 단계 { '13': 2 }(져도 그 보스를 배워요) */
+        study,
     };
 }
 
@@ -865,7 +874,7 @@ function sanitizeKeep(src, slots) {
 /** 저장용(일반 객체) */
 export function petBoxToDoc(box) {
     const b = sanitizePetBox(box);
-    return { v: 2, slots: b.slots, main: b.main, list: b.list.map(petToDoc), dex: { ...b.dex }, raid: { ...b.raid, wins: { ...b.raid.wins }, firsts: b.raid.firsts.slice(), claimed: b.raid.claimed.slice(), paid: b.raid.paid.slice() }, cage: b.cage.map(petToDoc), eggs: b.eggs, mats: { ...b.mats }, giftSeen: b.giftSeen, fireEggs: b.fireEggs, fireGiftSeen: b.fireGiftSeen, gone: b.gone ? { pet: petToDoc(b.gone.pet), at: b.gone.at } : null, stones: b.stones };
+    return { v: 2, slots: b.slots, main: b.main, list: b.list.map(petToDoc), dex: { ...b.dex }, raid: { ...b.raid, wins: { ...b.raid.wins }, study: { ...b.raid.study }, firsts: b.raid.firsts.slice(), claimed: b.raid.claimed.slice(), paid: b.raid.paid.slice() }, cage: b.cage.map(petToDoc), eggs: b.eggs, mats: { ...b.mats }, giftSeen: b.giftSeen, fireEggs: b.fireEggs, fireGiftSeen: b.fireGiftSeen, gone: b.gone ? { pet: petToDoc(b.gone.pet), at: b.gone.at } : null, stones: b.stones };
 }
 
 /** i번째 칸의 펫(규칙 함수에 그대로 넘길 수 있게 도감을 붙여요). 없는 칸이면 null */

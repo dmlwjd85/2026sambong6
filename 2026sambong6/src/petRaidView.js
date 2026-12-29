@@ -6,12 +6,28 @@
  * 팀원 화면마다 같은 씨앗으로 같은 전투를 다시 돌려 연출을 보여 준 뒤, 각자 자기 보상을 받아요.
  */
 import './petRaid.css';
-import { PET_GUARD_SKILLS, PET_HEAL_SKILLS, PET_MAX_POWER, PET_ROLES, PET_ROLE_SKILLS, PET_SKILL_NAMES, PET_SPECIES, PET_TYPES, grantPetExp, petBoxMainIndex, petBoxToDoc, petBoxWith, petPower, petView, sanitizePetBox } from './lib/petGame.js';
+import { PET_GUARD_SKILLS, PET_HEAL_SKILLS, PET_MAX_POWER, PET_ROLES, PET_ROLE_SKILLS, PET_SKILL_NAMES, PET_SPECIES, PET_TYPES, grantPetExp, petAt, petBoxMainIndex, petBoxPut, petBoxRefs, petBoxToDoc, sanitizePetBox } from './lib/petGame.js';
 import { petArtHtml, petImageUrl } from './lib/petArt.js';
 import {
     RAID_MAX_PARTY,
     RAID_MIN_PARTY,
+    RAID_PLANS,
+    RAID_RULES,
+    RAID_SEGMENT,
     RAID_STAGE_COUNT,
+    RAID_STUDY_IN,
+    RAID_STUDY_MAX,
+    RAID_STUDY_MIN_CUT,
+    RAID_STUDY_OUT,
+    raidAdvice,
+    raidBossOf,
+    raidExpectedLoss,
+    raidMoodOf,
+    raidOmen,
+    raidOmenSeed,
+    raidPartyRules,
+    raidStudyOf,
+    raidWinRate,
     raidStrongList,
     answerRaidQuiz,
     claimRaidReward,
@@ -45,16 +61,26 @@ import {
 } from './lib/petRaid.js';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const PET_SPECIES_TYPE = (species) => (PET_SPECIES[species] ? PET_SPECIES[species].type : 'fire');
 const TYPE_COLOR = Object.freeze({ fire: '#fb923c', water: '#38bdf8', grass: '#4ade80', electric: '#facc15', ice: '#a5f3fc', rock: '#d6b98c', star: '#c4b5fd', fight: '#f87171', heal: '#f9a8d4', steel: '#94a3b8', wind: '#5eead4' });
 /** 규칙 판 6부터는 역할 펫의 체력이 달라요(예전 전투는 예전 체력으로 보여 줘요). */
 const fxMaxHp = (run, m) => (Math.floor(Number(run.rules) || 0) >= 6 ? raidRoleStats(m.species, m.power).hp : raidPetStats(m.power).hp);
+/** 보스가 쓰는 공격의 그림과 말 */
+const MOVE = Object.freeze({ all: Object.freeze({ icon: '💥', name: '전체 공격' }), single: Object.freeze({ icon: '🎯', name: '단일 공격' }) });
+/** 5턴 묶음의 느낌 */
+const MOOD = Object.freeze({ storm: Object.freeze({ icon: '🌪️', name: '몰아쳐요' }), mixed: Object.freeze({ icon: '🌊', name: '섞어 쳐요' }), calm: Object.freeze({ icon: '🍃', name: '잠잠해요' }) });
+/** 받침이 있으면 yes, 없으면 no. '으로'는 ㄹ 받침일 때도 '로'예요. 한글이 아니면 둘 다 적어요. */
+function josa(word, yes, no) {
+    const c = String(word || '').trim().slice(-1).charCodeAt(0);
+    if (!(c >= 0xac00 && c <= 0xd7a3)) return `${yes}(${no})`;
+    const tail = (c - 0xac00) % 28;
+    return tail > 0 && !(yes === '으로' && tail === 8) ? yes : no;
+}
 /** 역할 기술 이름(없으면 기본 말) */
 const roleSkillName = (species, kind, fallback) => ((PET_ROLE_SKILLS[species] || []).find((k) => k.kind === kind) || {}).name || fallback;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * ctx: { root(), deps, now(), today(), free(), render(), show(text, kind), feedback() }
+ * ctx: { root(), deps, now(), today(), free(), render(), show(text, kind), feedback(), isFoldOpen(id) → 접는 칸(data-d)이 펼쳐져 있는지 }
  * deps 에는 petMode 의 deps 에 더해 raidWatch(cb) → 끄기 함수, raidTx(partyId, mutator) → Promise, classSize(),
  * oxQuestions() → Promise<[{ prompt, answer }]>(OX 퀴즈 은행) 가 있어요.
  */
@@ -80,20 +106,32 @@ export function createPetRaidView(ctx) {
     const box = () => sanitizePetBox(deps.state() && deps.state().pet);
     const raidCfg = () => sanitizeRaidSettings((deps.settings && deps.settings() && deps.settings().raid) || null);
     const maxParty = () => raidMaxParty(raidCfg(), deps.classSize ? deps.classSize() : RAID_MAX_PARTY);
-    let pickSlot = -1; // 탐험에 데려갈 펫 칸(-1이면 대표 펫)
-    /** 데려갈 펫 칸: 고른 칸이 없거나 못 가는 펫이면 대표 펫 */
-    const raidSlot = () => {
-        const b = box();
-        const ok = (i) => i >= 0 && i < b.slots && b.list[i] && b.list[i].phase === 'pet' && !petView(b.list[i], ctx.now(), ctx.today()).away;
-        return ok(pickSlot) ? pickSlot : petBoxMainIndex(b);
-    };
-    const memberAt = (i) => { const b = box(); return raidMemberFromPet(i >= 0 && i < b.slots ? b.list[i] : null, { id: me(), name: deps.selfName ? deps.selfName() : me(), now: ctx.now(), today: ctx.today() }); };
-    const myMember = () => memberAt(raidSlot());
-    /** 더 데려갈 수 있는 내 펫들(데려가는 펫 말고, 열린 칸에 있는 펫) */
-    const spareSlots = () => { const b = box(); const main = raidSlot(); const out = []; for (let i = 0; i < b.slots; i += 1) { if (i !== main && memberAt(i)) out.push(i); } return out; };
+    let pickRef = null; // 탐험에 데려갈 펫의 자리(칸 번호나 'cage:종', null 이면 대표 펫)
+    let myPlan = 'bal'; // 내가 고른 작전(준비를 누를 때, 퀴즈에 답할 때 같이 적어요)
+    const odds = { key: '', value: null, timer: 0 }; // 이길 가능성(팀이 그대로면 다시 계산하지 않아요)
+    /** 그 자리의 펫으로 팀원 정보를 만들어요. 케이지에서 쉬는 펫도 갈 수 있어요(가출한 펫만 못 가요). */
+    const memberAt = (ref) => { const b = box(); const p = ref === null || ref === undefined ? null : petAt(b, ref, ctx.now()); return p ? raidMemberFromPet(p, { id: me(), name: deps.selfName ? deps.selfName() : me(), now: ctx.now(), today: ctx.today(), study: b.raid.study }) : null; };
+    /** 탐험에 갈 수 있는 내 펫 모두: [{ ref, m, mult }]. 그 보스에게 센 순서(전투력 × 상성) */
+    const goPets = (bossType = '') => petBoxRefs(box()).map((ref) => ({ ref, m: memberAt(ref) })).filter((x) => x.m)
+        .map((x) => ({ ...x, mult: bossType ? raidTypeMult(x.m.type, bossType) : 1 }))
+        .sort((a, b) => b.m.power * b.mult - a.m.power * a.mult);
+    /** 데려갈 펫: 방에 있으면 방에 적힌 펫, 아니면 고른 펫, 없으면 대표 펫 */
+    function myRef() {
+        const p = myParty();
+        const inRoom = p && p.members.find((m) => m.id === me());
+        if (inRoom) { const x = goPets().find((g) => g.m.species === inRoom.species); if (x) return x.ref; }
+        if (pickRef !== null && memberAt(pickRef)) return pickRef;
+        const main = petBoxMainIndex(box());
+        if (main >= 0 && memberAt(main)) return main;
+        const list = goPets();
+        return list.length ? list[0].ref : null;
+    }
+    const myMember = () => memberAt(myRef());
+    /** 내 펫들의 지금 모습(레벨·강화·보스 연구). 준비할 때 방에 새로 적어요. */
+    const myLatest = () => goPets().map((x) => x.m);
     const myExtras = (p) => (p ? p.members.filter((m) => m.owner === me()) : []);
     /** 종 이름들로 더 데려갈 펫 정보를 만들어요(지금 데려가는 펫과 같은 종은 빼요). */
-    const extraMembers = (speciesList, mainSpecies) => spareSlots().map(memberAt).filter((m) => m && m.species !== mainSpecies && speciesList.includes(m.species));
+    const extraMembers = (speciesList, mainSpecies) => goPets().map((x) => x.m).filter((m) => m.species !== mainSpecies && speciesList.includes(m.species));
     const myBong = () => Number(deps.state() && deps.state().bong) || 0;
     const randQuiz = () => (quizBank && quizBank.length ? quizBank[Math.floor(Math.random() * quizBank.length)] : null);
     function loadBank() {
@@ -210,7 +248,7 @@ export function createPetRaidView(ctx) {
         void deps.raidTx(p.id, (cur) => {
             const k = kickRaidIdle(cur, { id: me(), waitId, waitAt, now: ctx.now() });
             if (!k.ok || !k.allReady || raidOwners(k.party.members).length < raidCfg().minParty) return k;
-            const started = startRaid(k.party, { id: me(), settings: raidCfg(), seed, now: ctx.now(), question });
+            const started = startRaid(k.party, { id: me(), settings: raidCfg(), seed, now: ctx.now(), today: ctx.today(), question });
             return started.ok ? started : k;
         }).then((r) => { if (r && r.ok) autoAt = 0; }).catch((e) => { console.warn('petRaid kick', e); });
     }
@@ -244,6 +282,7 @@ export function createPetRaidView(ctx) {
         if (!m) { deps.toast(raidErrorText('no_pet')); return; }
         const stage = Math.min(pickedStage || unlocked(), unlocked());
         lastResult = null;
+        myPlan = 'bal';
         await tx(me(), (cur) => {
             const old = sanitizeRaidParty(cur);
             const made = createRaidParty({ member: m, stage, unlocked: unlocked(), now: ctx.now() });
@@ -257,6 +296,7 @@ export function createPetRaidView(ctx) {
         const m = myMember();
         if (!m) { deps.toast(raidErrorText('no_pet')); return; }
         lastResult = null;
+        myPlan = 'bal';
         await tx(partyId, (cur) => joinRaidParty(cur, { member: m, max: maxParty(), now: ctx.now() }));
     }
 
@@ -291,18 +331,28 @@ export function createPetRaidView(ctx) {
         const seed = Math.floor(Math.random() * 2147483646) + 1;
         const question = randQuiz();
         await tx(p.id, (cur) => {
-            const rd = readyRaidParty(cur, { id: me(), ready: want, now: ctx.now() });
+            const rd = readyRaidParty(cur, { id: me(), ready: want, plan: myPlan, fresh: myLatest(), now: ctx.now() });
             if (!rd.ok || !rd.allReady || raidOwners(rd.party.members).length < raidCfg().minParty) return rd;
-            const started = startRaid(rd.party, { id: me(), settings: raidCfg(), seed, now: ctx.now(), question });
+            const started = startRaid(rd.party, { id: me(), settings: raidCfg(), seed, now: ctx.now(), today: ctx.today(), question });
             return started.ok ? started : rd;
         });
     }
 
-    /** 데려갈 펫 바꾸기(방 안에서도 돼요. 바꾸면 내 준비가 풀려요) */
-    async function swapPet(slotIndex) {
-        pickSlot = slotIndex;
+    /** 작전 고르기. 준비한 뒤에 바꾸면 방에도 바로 적어요(준비는 그대로예요). */
+    async function setPlan(plan) {
+        if (!RAID_PLANS[plan] || plan === myPlan) return;
+        myPlan = plan;
         const p = myParty();
-        const m = myMember();
+        const mine = p && p.status === 'open' ? p.members.find((m) => m.id === me()) : null;
+        ctx.render();
+        if (mine && mine.ready) await tx(p.id, (cur) => readyRaidParty(cur, { id: me(), ready: true, plan, fresh: myLatest(), now: ctx.now() }));
+    }
+
+    /** 데려갈 펫 바꾸기(방 안에서도 돼요. 바꾸면 내 준비가 풀려요) */
+    async function swapPet(ref) {
+        const p = myParty();
+        const m = memberAt(ref);
+        pickRef = ref;
         if (!p || p.status !== 'open' || !m) { ctx.render(); return; }
         // 더 데려가던 펫은 그대로 데려가요(새로 고른 펫과 같은 펫만 빼요).
         const extras = extraMembers(myExtras(p).map((x) => x.species), m.species);
@@ -320,7 +370,7 @@ export function createPetRaidView(ctx) {
         const has = cur.includes(species);
         const want = has ? cur.filter((x) => x !== species) : cur.concat(species);
         if (!has) {
-            if (want.length > cfg.extraMax) { deps.toast(`펫은 ${cfg.extraMax}마리까지 더 데려갈 수 있어요.`); return; }
+            if (want.length > cfg.extraMax) { deps.toast(`펫은 ${cfg.extraMax}마리까지 더 데려갈 수 있어요. 빼고 싶은 펫을 먼저 눌러요.`); return; }
             const perPet = feePerPet(p.stage);
             if (!ctx.free() && perPet > 0 && myBong() < perPet * want.length) { deps.toast(`봉이 모자라요. (${deps.bong(perPet * want.length)} 필요)`); return; }
         }
@@ -332,6 +382,7 @@ export function createPetRaidView(ctx) {
     async function again() {
         const p = myParty();
         lastResult = null;
+        myPlan = 'bal';
         if (!p) { ctx.render(); return; }
         if (p.leaderId === me()) await tx(p.id, (cur) => reopenRaidParty(cur, { id: me(), now: ctx.now() }));
         ctx.render();
@@ -342,18 +393,22 @@ export function createPetRaidView(ctx) {
         const res = claimRaidReward(b.raid, run, { id: me(), today: ctx.today(), settings: raidCfg() });
         if (!res.ok) return { ok: false, error: res.error || 'claimed' };
         let next = { ...b, raid: res.progress };
-        // 경험치는 전투에 나간 펫이 받아요(그 펫을 못 찾으면 대표 펫).
+        // 경험치는 전투에 나간 펫이 받아요. 케이지에서 쉬던 펫이 나갔으면 그 펫이 받아요(못 찾으면 대표 펫).
         const fought = run.members.find((m) => m.id === me());
-        const foughtIdx = fought ? next.list.findIndex((pp, i) => i < next.slots && pp.phase === 'pet' && pp.species === fought.species && pp.level === fought.level && pp.enhance === fought.enhance) : -1;
-        const idx = foughtIdx >= 0 ? foughtIdx : petBoxMainIndex(next);
+        const same = fought ? petBoxRefs(next).filter((ref) => petAt(next, ref).species === fought.species) : [];
+        const exact = same.find((ref) => { const pp = petAt(next, ref); return pp.level === fought.level && pp.enhance === fought.enhance; });
+        const main = petBoxMainIndex(next);
+        const at = exact !== undefined ? exact : same.length ? same[0] : main >= 0 ? main : null;
         let levelUps = 0;
-        if (idx >= 0 && res.exp > 0) {
-            const grown = grantPetExp({ ...next.list[idx], dex: next.dex }, res.exp);
+        let grew = '';
+        if (at !== null && res.exp > 0) {
+            const grown = grantPetExp(petAt(next, at, ctx.now()), res.exp);
             levelUps = grown.levelUps;
-            next = petBoxWith(next, idx, grown.pet);
+            grew = grown.pet.name || '';
+            next = petBoxPut(next, at, grown.pet);
             next.raid = res.progress;
         }
-        return { ok: true, box: next, res, levelUps, gain: ctx.free() ? 0 : res.bong };
+        return { ok: true, box: next, res, levelUps, grew, gain: ctx.free() ? 0 : res.bong };
     }
 
     async function claim(run) {
@@ -394,7 +449,7 @@ export function createPetRaidView(ctx) {
             blockedUntil.set(run.id, Date.now() + 60000);
             return null;
         }
-        return { ...first.res, bong: first.gain, fee, levelUps: first.levelUps };
+        return { ...first.res, bong: first.gain, fee, levelUps: first.levelUps, grew: first.grew };
     }
 
     /** 새로 출발한(아직 못 본) 내 전투가 있으면 연출을 틀고 보상을 받아요. */
@@ -424,9 +479,24 @@ export function createPetRaidView(ctx) {
         const reward = await claim(run);
         lastResult = { run, sim, reward };
         playing = '';
+        reviewLoss(lastResult);
         const fb = ctx.feedback();
         if (fb) fb.play(run.win ? 'ok' : 'no');
         ctx.render();
+    }
+
+    /** 졌으면 왜 졌는지, 무엇을 바꾸면 이길 수 있는지 계산해요(결과 카드를 먼저 보여 주고 조금 뒤에). */
+    function reviewLoss(result) {
+        if (!result || result.run.win || (Number(result.run.rules) || 0) < 7) return;
+        setTimeout(() => {
+            if (lastResult !== result) return;
+            const used = result.run.members.filter((m) => raidOwner(m) === me()).map((m) => m.species);
+            try {
+                // 보스 체력을 충분히 깎았으면 모두의 연구가 한 단계 올라서, 오른 단계로 계산해요.
+                result.advice = raidAdvice(result.run, { id: me(), learned: !!result.reward && result.reward.cut >= RAID_STUDY_MIN_CUT, mine: goPets(result.run.boss.type).map((x) => x.m).filter((m) => !used.includes(m.species)) });
+            } catch (e) { console.warn('petRaid advice', e); return; }
+            if (ctx.isRaidTab()) ctx.render();
+        }, 60);
     }
 
     /* ---------- 전투 연출 ---------- */
@@ -447,7 +517,8 @@ export function createPetRaidView(ctx) {
         const reduce = false;
         const color = TYPE_COLOR[run.boss.type] || '#fff';
         const el = document.createElement('div');
-        el.className = `raid-fx type-${run.boss.type}`;
+        // 펫이 많으면(9마리부터) 체력 줄을 얇게 해서 보스가 가려지지 않게 해요.
+        el.className = `raid-fx type-${run.boss.type}${run.members.length > 8 ? ' is-crowd' : ''}${(Number(run.rules) || 0) >= 7 ? ' has-omen' : ''}`;
         el.style.setProperty('--boss', color);
         el.innerHTML = `
             <div class="raid-fx-bg" aria-hidden="true"><i></i><i></i></div>
@@ -456,6 +527,7 @@ export function createPetRaidView(ctx) {
                 <p class="raid-fx-stage">STAGE ${run.stage}</p>
                 <p class="raid-fx-name">${PET_TYPES[run.boss.type].emoji} ${esc(run.boss.name)}</p>
                 <div class="raid-fx-hp"><i style="width:100%"></i><span>${run.boss.hp.toLocaleString()}</span></div>
+                <p class="raid-fx-omen" aria-hidden="true"></p>
             </div>
             <div class="raid-fx-boss"><img src="${bossArtUrl(run.boss.art)}" alt="" draggable="false"></div>
             <div class="raid-fx-layer" aria-hidden="true"></div>
@@ -466,7 +538,7 @@ export function createPetRaidView(ctx) {
                     <em data-dmg></em>
                 </span>`).join('')}</div>
             <div class="raid-fx-meter" aria-label="체력과 데미지">${run.members.map((m) => `
-                <p class="raid-fx-mrow${raidOwner(m) === me() ? ' is-me' : ''}" data-hp-id="${esc(m.id)}"><b>${esc(m.owner ? `${m.name}·${m.petName}` : m.name)}</b><span class="raid-fx-mbar"><i style="width:100%"></i><em>${fxMaxHp(run, m)}</em></span><small title="입힌 데미지">⚔️<u data-dealt>0</u></small><small title="막은 데미지">🛡️<u data-blocked>0</u></small><small title="채운 체력">💚<u data-healed>0</u></small></p>`).join('')}</div>
+                <p class="raid-fx-mrow${raidOwner(m) === me() ? ' is-me' : ''}" data-hp-id="${esc(m.id)}"><b><i class="raid-fx-plan" data-plan></i>${esc(m.owner ? `${m.name}·${m.petName}` : m.name)}</b><span class="raid-fx-mbar"><i style="width:100%"></i><em>${fxMaxHp(run, m)}</em></span><small title="입힌 데미지">⚔️<u data-dealt>0</u></small><small title="막은 데미지" hidden>🛡️<u data-blocked>0</u></small><small title="채운 체력" hidden>💚<u data-healed>0</u></small></p>`).join('')}</div>
             <p class="raid-fx-phase"></p>
             <div class="raid-fx-feed" aria-hidden="true"></div>
             <p class="raid-fx-banner" aria-live="polite"></p>`;
@@ -489,6 +561,30 @@ export function createPetRaidView(ctx) {
             row.querySelector('em').textContent = hpOf[id] > 0 ? hpOf[id].toLocaleString() : '쓰러짐';
             row.classList.toggle('is-low', ratio > 0 && ratio <= 0.35);
             row.classList.toggle('is-out', hpOf[id] <= 0);
+        };
+        // 규칙 7: 보스 예고 줄과 사람마다 고른 작전
+        const tactics = (Number(run.rules) || 0) >= 7;
+        const moves = tactics ? raidOmen(run.omen, run.boss.aoe) : [];
+        const omenEl = el.querySelector('.raid-fx-omen');
+        const showOmen = (turnNo) => {
+            if (!tactics) return;
+            const k = Math.floor((turnNo - 1) / RAID_SEGMENT);
+            omenEl.innerHTML = `<small>보스 예고</small>${moves.slice(k * RAID_SEGMENT, (k + 1) * RAID_SEGMENT).map((x, i) => { const n = k * RAID_SEGMENT + i + 1; return `<i class="is-${x}${n === turnNo ? ' is-now' : n < turnNo ? ' is-past' : ''}">${MOVE[x].icon}</i>`; }).join('')}`;
+        };
+        const planNow = {};
+        run.members.forEach((m) => { if (!m.owner) planNow[m.id] = m.plan || 'bal'; });
+        /** 작전 그림을 체력 줄에 보여 주고, 몇 명이 무슨 작전인지 돌려줘요. */
+        const showPlans = (next = null) => {
+            if (!tactics) return '';
+            if (next) Object.keys(planNow).forEach((o) => { if (next[o]) planNow[o] = next[o]; });
+            const count = {};
+            run.members.forEach((m) => {
+                const pl = RAID_PLANS[planNow[raidOwner(m)] || 'bal'];
+                const row = el.querySelector(`[data-hp-id="${CSS.escape(m.id)}"] [data-plan]`);
+                if (row) row.textContent = pl.emoji;
+                if (!m.owner) count[pl.id] = (count[pl.id] || 0) + 1;
+            });
+            return Object.values(RAID_PLANS).filter((pl) => count[pl.id]).map((pl) => `${pl.emoji} ${pl.name} ${count[pl.id]}명`).join(' · ');
         };
         let skipped = false;
         el.querySelector('.raid-fx-skip').addEventListener('click', () => { skipped = true; });
@@ -542,8 +638,10 @@ export function createPetRaidView(ctx) {
             const d = row.querySelector('[data-dealt]');
             const b = row.querySelector('[data-blocked]');
             if (d && d.textContent !== (total[id] || 0).toLocaleString()) { d.textContent = (total[id] || 0).toLocaleString(); pop(d, 'is-up', 300); }
+            if (b && saved[id] > 0) b.parentElement.hidden = false; // 0일 때는 숨겨서 줄을 짧게 해요
             if (b && b.textContent !== (saved[id] || 0).toLocaleString()) { b.textContent = (saved[id] || 0).toLocaleString(); pop(b, 'is-up', 300); }
             const hl = row.querySelector('[data-healed]');
+            if (hl && healedOf[id] > 0) hl.parentElement.hidden = false;
             if (hl && hl.textContent !== (healedOf[id] || 0).toLocaleString()) { hl.textContent = (healedOf[id] || 0).toLocaleString(); pop(hl, 'is-up', 300); }
         };
         const skillOf = {};
@@ -588,6 +686,8 @@ export function createPetRaidView(ctx) {
             const tally = (run.log && run.log[round.quiz]) || null;
             const info = tally ? `정답은 ${tally.a === 'X' ? '❌' : '⭕'} · ${tally.t}명 중 ${tally.r}명 정답` : '';
             const bc = center(bossEl);
+            const teamPlan = showPlans(run.plans && run.plans[round.quiz]);
+            if (teamPlan) log('작전', teamPlan.replace(/ (총공격|균형|버티기)/g, ''), 'is-buff');
             if (round.ok) {
                 phase.textContent = `퀴즈 성공! ${info}`;
                 phase.className = 'raid-fx-phase is-team';
@@ -657,7 +757,16 @@ export function createPetRaidView(ctx) {
             const total0 = Math.max(1000, deadline - Date.now());
             const panel = document.createElement('div');
             panel.className = 'raid-fx-quiz';
-            panel.innerHTML = `<p class="raid-fx-quiz-tag">OX 퀴즈 · ${owners.length}명 중 ${Math.ceil(owners.length / 2)}명 이상 맞히면 합동 필살기!</p>
+            // 규칙 7: 다음 5턴의 예고를 보고 작전을 골라요(답을 누를 때 같이 보내요).
+            const mineNow = run.members.find((m) => m.id === me());
+            const nextMoves = moves.slice((k + 1) * RAID_SEGMENT, (k + 2) * RAID_SEGMENT);
+            const standing = !!mineNow && hpOf[mineNow.id] > 0;
+            let plan = planNow[me()] || 'bal';
+            const planHtml = () => (!tactics || !nextMoves.length ? '' : `<p class="raid-fx-quiz-tag is-omen">① 다음 5턴 ${movesHtml(nextMoves)} ${MOOD[raidMoodOf(nextMoves)].icon} ${MOOD[raidMoodOf(nextMoves)].name}</p>
+                ${standing ? plansHtml({ member: mineNow, boss: run.boss, moves: nextMoves, stage: run.stage, hpNow: hpOf[mineNow.id], picked: plan, attr: 'data-quiz-plan' })
+                    : '<p class="raid-fx-quiz-state">내 펫은 쉬고 있어요. 퀴즈를 맞혀서 친구들을 도와요!</p>'}`);
+            panel.innerHTML = `<div data-quiz-plans>${planHtml()}</div>
+                <p class="raid-fx-quiz-tag">${tactics && nextMoves.length ? '② ' : ''}OX 퀴즈 · ${owners.length}명 중 ${Math.ceil(owners.length / 2)}명 이상 맞히면 합동 필살기!</p>
                 <p class="raid-fx-quiz-q"></p>
                 <div class="raid-fx-quiz-btns"><button type="button" class="is-o" data-a="O" aria-label="O">⭕</button><button type="button" class="is-x" data-a="X" aria-label="X">❌</button></div>
                 <span class="raid-fx-quiz-time" aria-hidden="true"><i></i></span>
@@ -666,9 +775,17 @@ export function createPetRaidView(ctx) {
             const qEl = panel.querySelector('.raid-fx-quiz-q');
             const stEl = panel.querySelector('.raid-fx-quiz-state');
             const bar = panel.querySelector('.raid-fx-quiz-time i');
-            const btns = Array.from(panel.querySelectorAll('button'));
+            const btns = Array.from(panel.querySelectorAll('.raid-fx-quiz-btns button'));
             let mine = '';
             let sending = false;
+            const plansEl = panel.querySelector('[data-quiz-plans]');
+            plansEl.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-quiz-plan]');
+                if (!b || mine || sending) return;
+                plan = b.getAttribute('data-quiz-plan');
+                myPlan = plan;
+                plansEl.innerHTML = planHtml();
+            });
             let failed = false;
             let closedAt = 0;
             let goneAt = 0;
@@ -681,7 +798,7 @@ export function createPetRaidView(ctx) {
                 failed = false;
                 b.classList.add('is-on');
                 const next = randQuiz();
-                deps.raidTx(pr.id, (cur) => answerRaidQuiz(cur, { id: me(), runId: run.id, n: k, answer, next, now: ctx.now() }))
+                deps.raidTx(pr.id, (cur) => answerRaidQuiz(cur, { id: me(), runId: run.id, n: k, answer, plan: tactics ? plan : '', next, now: ctx.now() }))
                     .then((r) => { if (r && (r.ok || r.error === 'answered')) mine = answer; else b.classList.remove('is-on'); })
                     .catch((e) => { console.warn('petRaid quiz', e); failed = true; b.classList.remove('is-on'); })
                     .finally(() => { sending = false; });
@@ -704,6 +821,7 @@ export function createPetRaidView(ctx) {
                             const n = Object.keys(cur.quiz.answers).length;
                             const late = t > deadline;
                             btns.forEach((b) => { b.disabled = !!mine || sending || late; b.classList.toggle('is-on', b.getAttribute('data-a') === mine || (sending && b.classList.contains('is-on'))); });
+                            plansEl.classList.toggle('is-locked', !!mine || sending || late);
                             stEl.textContent = failed ? '답을 보내지 못했어요. 다시 눌러 봐요.' : mine ? `답했어요! 친구들을 기다려요 (${n}/${owners.length}명)` : late ? '시간이 다 됐어요!' : `${Math.max(0, Math.ceil((deadline - t) / 1000))}초 안에 골라요 (${n}/${owners.length}명 답함)`;
                             bar.style.width = `${Math.max(0, Math.min(100, ((deadline - t) / total0) * 100))}%`;
                         }
@@ -723,6 +841,9 @@ export function createPetRaidView(ctx) {
 
         try {
             await pause(250);
+            showOmen(1);
+            const opening = showPlans();
+            if (opening) { phase.textContent = opening; phase.className = 'raid-fx-phase is-team'; }
             await say(`${run.members.length}마리 출격!`, '', 900);
             let hp = sim.bossMaxHp;
             let slot = 0;
@@ -741,6 +862,7 @@ export function createPetRaidView(ctx) {
                     continue;
                 }
                 turn += 1;
+                showOmen(turn);
                 // 규칙 6: 서포트의 응원 함성(공격 ↑)·방울 가드(받는 데미지 ↓)를 먼저 보여 줘요.
                 if ((round.buff || round.shield) && !skipped) {
                     const parts = [];
@@ -992,25 +1114,104 @@ export function createPetRaidView(ctx) {
         const mult = raidTypeMult(m.type, bossType);
         return `<div class="raid-member type-${m.type}${raidOwner(m) === me() ? ' is-me' : ''}${m.owner ? ' is-extra' : ''}">
             <span class="raid-member-art">${petArtHtml({ species: m.species, stage: m.stage, shiny: m.shiny, normalLook: m.normalLook })}</span>
-            <span class="raid-member-text"><b>${m.id === leaderId ? '👑 ' : ''}${m.owner ? '＋ ' : ''}${esc(m.name)}</b><i>${esc(m.petName)} · ${m.power}</i></span>
+            <span class="raid-member-text"><b>${m.id === leaderId ? '👑 ' : ''}${m.owner ? '＋ ' : ''}${esc(m.name)}</b><i>${m.power} · ${esc(m.petName)}</i></span>
             ${mult > 1 ? '<em class="raid-eff is-good">유리 ▲</em>' : mult < 1 ? '<em class="raid-eff is-bad">불리 ▼</em>' : ''}
-            ${showReady && !m.owner ? `<em class="raid-ready${m.ready ? ' is-on' : ''}">${m.ready ? '✅' : '⏳'}</em>` : ''}
+            ${showReady && !m.owner ? `<em class="raid-ready${m.ready ? ' is-on' : ''}">${m.ready ? `${Number(m.rv) >= RAID_RULES ? RAID_PLANS[m.plan || 'bal'].emoji : ''}✅` : '⏳'}</em>` : ''}
         </div>`;
     }
 
     function bossCard(stage, cfg, { small = false } = {}) {
-        const s = cfg.stages[stage - 1];
+        const s = raidBossOf(cfg, stage);
         const firsts = box().raid.firsts;
         const paid = raidPaidFirsts(box().raid, raidCfg());
+        const study = raidStudyOf({ study: box().raid.study }, stage);
         return `<div class="raid-boss type-${s.type}${small ? ' is-small' : ''}" style="--boss:${TYPE_COLOR[s.type]}">
             <span class="raid-boss-art"><img src="${bossArtUrl(s.art)}" alt="" loading="lazy" draggable="false"></span>
             <span class="raid-boss-text">
                 <i>STAGE ${stage}${firsts.includes(stage) ? ` · 깼어요 ✓${paid.includes(stage) ? ' · 첫 보상 받음' : ''}` : ''}</i>
                 <b>${esc(s.name)}</b>
-                <span>${typeBadge(s.type)} <em>체력 ${s.hp.toLocaleString()}</em></span>
+                <span>${typeBadge(s.type)} <em>체력 ${s.hp.toLocaleString()}</em>${study ? ` <em class="raid-study">📚 연구 ${study}/${RAID_STUDY_MAX}</em>` : ''}</span>
                 <span class="raid-boss-reward">첫 보상 ${esc(deps.bong(s.first))} · 반복 ${esc(deps.bong(s.repeat))}${cfg.maxClears && !ctx.free() ? ` · 이긴 횟수 ${Math.min(clears(stage), cfg.maxClears)}/${cfg.maxClears}` : ''}</span>
             </span>
         </div>`;
+    }
+
+    /* ---------- 보스 예고·작전·이길 가능성 ---------- */
+
+    const movesHtml = (moves) => moves.map((x) => `<i class="is-${x}" title="${MOVE[x].name}">${MOVE[x].icon}</i>`).join('');
+
+    /** 오늘 이 보스의 움직임(5턴씩 네 묶음). 같은 날에는 누구에게나 똑같아요. */
+    function omenHtml(stage, cfg) {
+        const boss = raidBossOf(cfg, stage);
+        const moves = raidOmen(raidOmenSeed(ctx.today(), stage), boss.aoe);
+        const cells = [];
+        for (let k = 0; k * RAID_SEGMENT < RAID_MAX_ROUNDS; k += 1) {
+            const seg = moves.slice(k * RAID_SEGMENT, (k + 1) * RAID_SEGMENT);
+            const mood = MOOD[raidMoodOf(seg)];
+            cells.push(`<span class="raid-omen-cell is-${raidMoodOf(seg)}"><small>${k * RAID_SEGMENT + 1}~${(k + 1) * RAID_SEGMENT}턴</small><span class="raid-omen-row">${movesHtml(seg)}</span><b>${mood.icon} ${mood.name}</b></span>`);
+        }
+        return `<div class="raid-omen">
+            <p class="pet-sub">오늘의 보스 움직임 <em>💥 모두를 때려요 · 🎯 한 마리만 세게 때려요</em></p>
+            <div class="raid-omen-grid">${cells.join('')}</div>
+        </div>`;
+    }
+
+    /** 다음 moves 를 이 작전으로 맞았을 때 내 펫에게 남는 체력(전체 공격만 세요) */
+    function planLeft(member, boss, moves, stage, plan, hpNow) {
+        const l = raidExpectedLoss(member, boss, moves, plan, stage);
+        return { left: Math.max(0, hpNow - l.all), single: l.single };
+    }
+
+    /** 작전 단추 세 개. hpNow 가 있으면 5턴 뒤 남는 체력 어림을 같이 보여 줘요. */
+    function plansHtml({ member, boss, moves, stage, hpNow, picked, attr }) {
+        const singles = moves.filter((x) => x === 'single').length;
+        return `<div class="raid-plans" role="group" aria-label="작전 고르기">${Object.values(RAID_PLANS).map((pl) => {
+            const r = member ? planLeft(member, boss, moves, stage, pl.id, hpNow) : null;
+            const tone = !r ? '' : r.left <= 0 ? ' is-dead' : r.left < hpNow * 0.35 ? ' is-risky' : '';
+            return `<button type="button" class="raid-plan is-${pl.id}${picked === pl.id ? ' is-on' : ''}" ${attr}="${pl.id}" aria-pressed="${picked === pl.id}">
+                <b>${pl.emoji} ${pl.name}</b><i>공격 ${pl.out}% · 받는 데미지 ${pl.in}%</i>
+                ${r ? `<em class="raid-plan-hp${tone}">${r.left <= 0 ? '💥에 쓰러져요' : `남는 체력 약 ${r.left.toLocaleString()}`}</em>${singles ? `<small>🎯 맞으면 −${r.single.toLocaleString()}</small>` : ''}` : ''}
+            </button>`;
+        }).join('')}</div>`;
+    }
+
+    /** 이길 가능성: 지금 팀·작전으로 여러 번 싸워 본 어림값. 계산은 화면을 그린 뒤에 하고, 팀이 그대로면 다시 안 해요. */
+    function oddsHtml(p, cfg) {
+        const boss = raidBossOf(cfg, p.stage);
+        const rules = raidPartyRules(p.members);
+        // 내 펫은 지금 모습(방금 오른 연구·레벨)과 지금 고른 작전으로 계산해요.
+        const latest = myLatest();
+        const members = p.members.map((m) => {
+            if (raidOwner(m) !== me()) return m;
+            const f = latest.find((y) => y.species === m.species);
+            return { ...m, ...(f ? { level: f.level, stage: f.stage, enhance: f.enhance, power: f.power, study: f.study } : {}), plan: m.owner ? undefined : myPlan };
+        });
+        const key = JSON.stringify([ctx.today(), p.stage, boss.hp, boss.atk, boss.aoe, boss.type, cfg.teamBonus, cfg.quizEvery, cfg.teamUlt, cfg.bossUlt, rules, members.map((m) => [m.id, m.species, m.power, m.level, m.owner ? '' : m.plan || 'bal', raidStudyOf(m, p.stage)])]);
+        if (odds.key !== key) {
+            odds.key = key;
+            odds.value = null;
+            clearTimeout(odds.timer);
+            odds.timer = setTimeout(() => {
+                const base = { stage: p.stage, omen: raidOmenSeed(ctx.today(), p.stage), rules, teamBonus: cfg.teamBonus, quizEvery: cfg.quizEvery, teamUlt: cfg.teamUlt, bossUlt: cfg.bossUlt };
+                const right = raidWinRate(members, boss, { ...base, tries: 60 });
+                const wrong = cfg.quizEvery && right > 0 ? raidWinRate(members, boss, { ...base, tries: 30, results: Array.from({ length: RAID_MAX_ROUNDS }, () => false) }) : right;
+                if (odds.key !== key) return;
+                odds.value = { right, wrong, tactics: rules >= 7 };
+                const el = ctx.root() && ctx.root().querySelector('[data-raid-odds]');
+                if (el) el.innerHTML = oddsInner(cfg, members.length);
+            }, 40);
+        }
+        return `<div class="raid-odds" data-raid-odds>${oddsInner(cfg, members.length)}</div>`;
+    }
+    function oddsInner(cfg, count) {
+        const pips = (n, cls) => `<span class="raid-odds-pips ${cls}" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? 'is-win' : ''}"></i>`).join('')}</span>`;
+        const v = odds.value;
+        if (!v) return `<p class="raid-odds-line"><b>이길 가능성</b><span>계산하고 있어요…</span></p>${pips(0, '')}`;
+        const n = v.right >= 95 ? 10 : v.right > 0 ? Math.max(1, Math.min(9, Math.round(v.right / 10))) : 0;
+        const say = n === 10 ? '거의 매번 이겨요' : n === 0 ? '아직은 힘들어요' : `10판 싸우면 ${n}판쯤 이겨요`;
+        const cls = v.right >= 65 ? 'is-good' : v.right >= 35 ? 'is-even' : 'is-bad';
+        const hint = v.right < 35 ? (count >= RAID_MAX_PARTY ? '작전을 바꾸거나, 보스에게 유리한 펫이나 더 키운 펫으로 바꿔 봐요.' : '친구나 펫을 더 모으거나, 작전과 펫의 속성을 바꿔 봐요.') : !cfg.quizEvery ? '' : v.wrong >= v.right - 3 ? '퀴즈를 틀려도 이길 수 있는 팀이에요!' : `${v.tactics ? '예고대로 작전을 고르고 ' : ''}퀴즈를 모두 맞힐 때예요. 퀴즈를 모두 틀리면 ${v.wrong}%로 떨어져요.`;
+        return `<p class="raid-odds-line"><b>이길 가능성 ${v.right}%</b><span>${say}</span></p>${pips(n, cls)}${hint ? `<p class="pet-note">${hint}</p>` : ''}`;
     }
 
     /** 더 데려간 펫 값 안내 문장: 면제면 까닭을 알려 주고, 낸 게 있으면 얼마인지 말해요. */
@@ -1021,18 +1222,51 @@ export function createPetRaidView(ctx) {
         return '이번에는 펫 값을 내지 않았어요.';
     }
 
+    /** 진 까닭과 다음에 해 볼 것. 가능성은 바꿔서 여러 번 싸워 본 어림값이에요. */
+    function reviewHtml(run, reward) {
+        if ((Number(run.rules) || 0) < 7) return '';
+        const stage = run.stage;
+        const study = reward && reward.studied
+            ? `<p class="raid-learn">📚 이 보스를 배웠어요! <b>연구 ${reward.study}/${RAID_STUDY_MAX}단계</b><br>다음부터 이 보스에게 공격 +${reward.study * RAID_STUDY_OUT}% · 받는 데미지 −${reward.study * RAID_STUDY_IN}%</p>`
+            : reward && reward.study >= RAID_STUDY_MAX ? '<p class="raid-learn">📚 이 보스는 끝까지 연구했어요. 이제 이길 차례예요!</p>'
+                : reward ? `<p class="raid-learn is-none">보스 체력을 ${RAID_STUDY_MIN_CUT}% 넘게 깎으면 보스를 배워서 다음에 더 세져요. (이번에는 ${reward.cut}%)</p>` : '';
+        const a = lastResult && lastResult.advice;
+        if (!a) return `${study}<div class="raid-review"><p class="pet-note">어떻게 하면 이길 수 있는지 찾고 있어요…</p></div>`;
+        const WHY = {
+            time: `${RAID_MAX_ROUNDS}턴 안에 보스를 다 못 쓰러뜨렸어요.`,
+            wiped: `${a.turns}턴에 우리 팀이 모두 쓰러졌어요.`,
+            storm: '보스가 몰아치는 턴에 버티는 친구가 적었어요.',
+            quiz: '퀴즈를 놓쳐서 보스 필살기를 맞았어요.',
+            type: '이 보스에게 불리한 속성의 펫이 많았어요.',
+        };
+        const tipText = (t) => (t.kind === 'plan' ? '모두 보스 예고대로 작전 고르기 <small>🌪️ 몰아치면 버티기, 🍃 잠잠하면 총공격</small>'
+            : t.kind === 'quiz' ? '퀴즈 모두 맞히기'
+                : t.kind === 'pet' ? `내 펫을 ${esc(t.member.petName)}${josa(t.member.petName, '으로', '로')} 바꾸기 <small>${PET_TYPES[t.member.type].emoji} ${esc(PET_TYPES[t.member.type].name)} · 전투력 ${t.member.power}</small>`
+                    : `펫 ${t.count}마리 더 데려가기 <small>친구를 부르거나 내 펫을 더 데려가요</small>`);
+        const top = a.steps.length ? a.steps[a.steps.length - 1].rate : a.now;
+        const row = (text, rate, cls = '') => `<li class="${cls}"><span>${text}</span><em>${rate}%</em><i style="width:${Math.max(2, rate)}%"></i></li>`;
+        return `${study}<div class="raid-review">
+            <p class="pet-sub">왜 졌을까요?</p>
+            <ul class="raid-why">${a.reasons.map((k) => `<li>${WHY[k]}</li>`).join('')}</ul>
+            <p class="pet-sub">다음에는 이렇게 해 봐요 <em>하나씩 더할 때 이길 가능성</em></p>
+            <ol class="raid-tips">${row('지금 그대로 다시 싸우기', a.now, 'is-now')}${a.steps.map((t, i) => row(`${i ? '＋ ' : ''}${tipText(t)}`, t.rate, i === a.steps.length - 1 && t.rate >= 50 ? 'is-all' : '')).join('')}</ol>
+            ${top < 20 ? `<p class="pet-note">STAGE ${stage} 보스는 아직 많이 세요. 펫을 더 키우거나 앞 스테이지에 먼저 도전해 봐요.</p>` : ''}
+        </div>`;
+    }
+
     function resultHtml() {
         const { run, sim, reward } = lastResult;
         const top = Object.entries(sim.dealt).sort((a, b) => b[1] - a[1]).slice(0, 3);
         const nameOf = (id) => { const m = run.members.find((x) => x.id === id); return m ? (m.owner ? `${m.name}·${m.petName}` : m.name) : id; };
         let line = '';
+        const who = reward && reward.grew ? esc(reward.grew) : '대표 펫';
         if (!reward) line = '보상은 이미 받았어요.';
-        else if (!run.win) line = reward.exp > 0 ? `다음엔 친구를 더 모아 봐요! 대표 펫 경험치 +${reward.exp}` : '다음엔 친구를 더 모아 봐요!';
+        else if (!run.win) line = reward.exp > 0 ? `끝까지 잘 싸웠어요! ${who} 경험치 +${reward.exp}` : '끝까지 잘 싸웠어요!';
         else if (reward.maxed) line = `이 보스는 ${raidCfg().maxClears}번을 다 이겨서 봉 보상이 없어요. 친구들을 도와줘서 고마워요!`;
         else if (reward.limited) line = `오늘 반복 보상 ${raidCfg().dailyRewards}번을 다 받았어요. 내일 또 받을 수 있어요.`;
-        else if (ctx.free()) line = `대표 펫 경험치 +${reward.exp} (선생님은 봉을 받지 않아요)`;
-        else if (reward.first) line = `첫 클리어 보상 ${deps.bong(reward.bong)} · 대표 펫 경험치 +${reward.exp}`;
-        else line = `보상 ${deps.bong(reward.bong)} · 대표 펫 경험치 +${reward.exp}`;
+        else if (ctx.free()) line = `${who} 경험치 +${reward.exp} (선생님은 봉을 받지 않아요)`;
+        else if (reward.first) line = `첫 클리어 보상 ${deps.bong(reward.bong)} · ${who} 경험치 +${reward.exp}`;
+        else line = `보상 ${deps.bong(reward.bong)} · ${who} 경험치 +${reward.exp}`;
         const p = myParty();
         const leader = p && p.leaderId === me();
         const quizzes = run.results || [];
@@ -1040,83 +1274,84 @@ export function createPetRaidView(ctx) {
         return `<div class="pet-card raid-result ${run.win ? 'is-win' : 'is-lose'}">
             <p class="raid-result-title">${run.win ? '🏆 탐험 성공!' : '💦 탐험 실패'}</p>
             <p class="pet-lead">STAGE ${run.stage} · ${esc(run.boss.name)} · ${sim.turns || sim.rounds.length}턴${run.win ? '' : ` · 보스 체력 ${sim.bossHp.toLocaleString()} 남음`}</p>
-            <p class="raid-result-reward">${esc(line)}${reward && reward.levelUps ? ' · 레벨 업!' : ''}</p>
+            <p class="raid-result-reward">${line}${reward && reward.levelUps ? ' · 레벨 업!' : ''}</p>
             ${quizzes.length ? `<p class="pet-note">OX 퀴즈 ${quizzes.length}번 중 ${quizzes.filter(Boolean).length}번 성공 ${quizzes.map((ok) => (ok ? '⭕' : '❌')).join('')}</p>` : ''}
             ${reward && mineExtra && !ctx.free() ? `<p class="pet-note">${esc(feeLine(reward, mineExtra))}</p>` : ''}
+            ${run.win ? '' : reviewHtml(run, reward)}
             <div class="raid-mvp">${top.map(([id, dmg], i) => `<span>${['🥇', '🥈', '🥉'][i]} ${esc(nameOf(id))} <b>${dmg.toLocaleString()}</b></span>`).join('')}</div>
             <button type="button" class="pet-btn is-main" data-p="raid-again">${leader ? '같은 팀으로 다시 모으기' : '확인'}</button>
         </div>`;
     }
 
-    /** 데려갈 펫 고르기: 내 펫이 두 마리 이상일 때만 보여요. */
-    function petPickHtml(bossType) {
-        const b = box();
-        const cur = raidSlot();
-        const list = [];
-        for (let i = 0; i < b.slots; i += 1) {
-            const pp = b.list[i];
-            if (!pp || pp.phase !== 'pet') continue;
-            const v = petView(pp, ctx.now(), ctx.today());
-            if (v.away) continue;
-            list.push({ i, v });
-        }
+    /** 펫 고르기 줄(옆으로 넘겨요). 이 보스에게 센 펫부터 나와요. */
+    const petRow = (list, on, act) => `<div class="raid-petpick" data-scroll="${act}">${list.map(({ ref, m, mult }) => {
+        const sel = on(m);
+        return `<button type="button" class="raid-petpick-item type-${m.type}${sel ? ' is-on' : ''}" data-p="${act}" data-ref="${ref}" data-species="${esc(m.species)}" aria-pressed="${sel}">
+            <span class="raid-member-art">${petArtHtml({ species: m.species, stage: m.stage, shiny: m.shiny, normalLook: m.normalLook })}</span>
+            <b>${esc(m.petName)}</b><i>${m.power}</i>${mult > 1 ? '<em class="raid-eff is-good">유리 ▲</em>' : mult < 1 ? '<em class="raid-eff is-bad">불리 ▼</em>' : '<em class="raid-eff">보통</em>'}
+        </button>`;
+    }).join('')}</div>`;
+
+    /** 데려갈 펫 고르기: 내 펫이 두 마리 이상일 때만 보여요(케이지에서 쉬는 펫도 갈 수 있어요). */
+    function petPickHtml(bossType, species) {
+        const list = goPets(bossType);
         if (list.length < 2) return '';
-        return `<p class="pet-sub">데려갈 펫 바꾸기 <em>(바꾸면 다시 준비해야 해요)</em></p>
-            <div class="raid-petpick">${list.map(({ i, v }) => {
-                const type = PET_SPECIES_TYPE(v.species);
-                const mult = bossType ? raidTypeMult(type, bossType) : 1;
-                return `<button type="button" class="raid-petpick-item type-${type}${i === cur ? ' is-on' : ''}" data-p="raid-pet" data-slot="${i}" aria-pressed="${i === cur}">
-                    <span class="raid-member-art">${petArtHtml({ species: v.species, stage: v.stage, shiny: v.shiny, normalLook: v.normalLook })}</span>
-                    <b>${esc(v.name)}</b><i>전투력 ${petPower(v)}${mult > 1 ? ' · 유리 ▲' : mult < 1 ? ' · 불리 ▼' : ''}</i>
-                </button>`;
-            }).join('')}</div>`;
+        return `<p class="pet-sub">데려갈 펫 <em>케이지에서 쉬는 펫도 갈 수 있어요</em></p>${petRow(list, (m) => m.species === species, 'raid-pet')}`;
     }
 
     /** 내 펫 더 데려가기: 한 마리에 extraFee 봉(출발할 때 내요), extraMax 마리까지 */
-    function extraHtml(p, cfg) {
+    function extraHtml(p, cfg, species) {
         if (cfg.extraMax < 1) return '';
         const mine = myExtras(p).map((x) => x.species);
-        const list = spareSlots().map(memberAt).filter(Boolean);
-        if (!list.length && !mine.length) return '';
-        const bossType = cfg.stages[p.stage - 1].type;
+        const list = goPets(cfg.stages[p.stage - 1].type).filter((x) => x.m.species !== species);
+        if (!list.length) return '';
         const perPet = feePerPet(p.stage);
-        const fee = ctx.free() ? '' : perPet > 0 ? ` · 한 마리에 ${deps.bong(perPet)}` : ' · 이 보스는 값을 안 내요';
-        return `<p class="pet-sub">내 펫 더 데려가기 <em>(${cfg.extraMax}마리까지${fee})</em></p>
-            <div class="raid-petpick">${list.map((m) => {
-                const on = mine.includes(m.species);
-                const mult = raidTypeMult(m.type, bossType);
-                return `<button type="button" class="raid-petpick-item type-${m.type}${on ? ' is-on' : ''}" data-p="raid-extra" data-species="${esc(m.species)}" aria-pressed="${on}">
-                    <span class="raid-member-art">${petArtHtml({ species: m.species, stage: m.stage, shiny: m.shiny, normalLook: m.normalLook })}</span>
-                    <b>${on ? '✓ ' : '＋ '}${esc(m.petName)}</b><i>전투력 ${m.power}${mult > 1 ? ' · 유리 ▲' : mult < 1 ? ' · 불리 ▼' : ''}</i>
-                </button>`;
-            }).join('')}</div>
-            ${ctx.free() ? '' : perPet > 0 ? `<p class="pet-note">봉은 출발할 때 내요${mine.length ? ` (지금 ${deps.bong(perPet * mine.length)})` : ''}. 출발하지 않으면 내지 않아요. 더 데려간 펫은 경험치를 받지 않아요.</p>` : '<p class="pet-note">보상을 다 받은 보스라 더 데려가도 펫 값은 내지 않아요. 더 데려간 펫은 경험치를 받지 않아요.</p>'}`;
+        const fee = ctx.free() ? '' : perPet > 0 ? ` · 한 마리에 ${deps.bong(perPet)}(출발할 때 내요)` : ' · 이 보스는 값을 안 내요';
+        return `<p class="pet-sub">더 데려가기 <em>${mine.length}/${cfg.extraMax}마리${fee}</em></p>${petRow(list, (m) => mine.includes(m.species), 'raid-extra')}`;
     }
 
     function partyHtml(p, cfg) {
         const readyCount = p.members.filter((m) => m.ready).length;
         const people = raidOwners(p.members).length;
-        const iAmReady = p.members.some((m) => m.id === me() && m.ready);
+        const mine = p.members.find((m) => m.id === me());
+        const iAmReady = !!(mine && mine.ready);
         const leader = p.leaderId === me();
         const max = maxParty();
-        const total = p.members.reduce((s, m) => s + m.power, 0);
+        const boss = raidBossOf(cfg, p.stage);
         const maxedNow = maxed();
         const stageOpts = Array.from({ length: unlocked() }, (_, i) => `<option value="${i + 1}"${p.stage === i + 1 ? ' selected' : ''}>STAGE ${i + 1} · ${esc(cfg.stages[i].name)}${maxedNow.includes(i + 1) ? ' (내 보상 끝)' : ''}</option>`).join('');
         const waiting = p.status === 'fight';
+        const team = `<p class="pet-sub">우리 팀 ${people}/${max}명 · 펫 ${p.members.length}마리 <em>펫이 한 마리 늘 때마다 모두의 공격이 ${cfg.teamBonus}%씩 세져요</em></p>
+            <div class="raid-members">${p.members.map((m) => memberChip(m, boss.type, p.leaderId, !waiting)).join('')}</div>`;
+        if (waiting) {
+            return `<div class="pet-card raid-party">
+                ${bossCard(p.stage, cfg)}
+                <p class="pet-lead">${p.run && p.run.pending ? '전투 중이에요.' : '전투가 끝났어요. 방장이 다시 모으면 또 갈 수 있어요.'}</p>
+                ${leader && !(p.run && p.run.pending) ? '<button type="button" class="pet-btn is-main" data-p="raid-again">같은 팀으로 다시 모으기</button>' : ''}
+                ${team}
+                <button type="button" class="pet-link" data-p="raid-leave">${leader ? '방 없애기' : '팀에서 나가기'}</button>
+            </div>`;
+        }
+        // 옛 화면인 친구가 있으면 작전 없이 예전 방식으로 싸워요.
+        const old = p.members.filter((m) => !m.owner && !(Number(m.rv) >= RAID_RULES));
+        const tactics = !old.length;
+        const first = raidOmen(raidOmenSeed(ctx.today(), p.stage), boss.aoe).slice(0, RAID_SEGMENT);
+        const species = mine ? mine.species : '';
         return `<div class="pet-card raid-party">
             ${bossCard(p.stage, cfg)}
-            ${leader && !waiting ? `<label class="raid-stage-pick">스테이지 <select data-raid-stage>${stageOpts}</select></label>` : ''}
-            <p class="pet-sub">우리 팀 ${people} / ${max}명${p.members.length > people ? ` · 펫 ${p.members.length}마리` : ''} · 전투력 합 ${total.toLocaleString()}</p>
-            <div class="raid-members">${p.members.map((m) => memberChip(m, cfg.stages[p.stage - 1].type, p.leaderId, !waiting)).join('')}</div>
-            ${waiting ? '' : petPickHtml(cfg.stages[p.stage - 1].type)}
-            ${waiting ? '' : extraHtml(p, cfg)}
-            <p class="pet-note">펫이 많을수록 유리해요. 한 마리 늘 때마다 팀 공격력이 ${cfg.teamBonus}%씩 세져요.${cfg.quizEvery ? ` ${cfg.quizEvery}턴마다 OX 퀴즈가 나와요. 반 이상이 맞히면 합동 필살기, 아니면 보스 필살기를 맞아요!` : ' 전투는 자동이에요.'}</p>
-            ${waiting ? `<p class="pet-lead">${p.run && p.run.pending ? '전투 중이에요.' : '전투가 끝났어요. 방장이 다시 모으면 또 갈 수 있어요.'}</p>`
-                : `<p class="pet-lead">${people >= cfg.minParty ? `모두 「준비」를 누르면 바로 출발해요! (${readyCount}/${people}명 준비)` : `${cfg.minParty}명이 모여야 출발할 수 있어요. 친구를 기다려요! (${readyCount}/${people}명 준비)`}</p>
-                    <p class="raid-clock" data-raid-clock hidden></p>
-                    ${maxed().includes(p.stage) ? `<p class="pet-note is-warn">이 보스는 ${cfg.maxClears}번을 다 이겨서 봉 보상이 없어요. 더 데려가는 펫 값도 안 내요. 친구들을 도와 함께 싸울 수 있어요!</p>` : ''}
-                    <button type="button" class="pet-btn ${iAmReady ? '' : 'is-main'}" data-p="raid-ready">${iAmReady ? '준비 취소' : '⚔️ 준비!'}</button>`}
-            ${leader && waiting && !(p.run && p.run.pending) ? '<button type="button" class="pet-btn is-main" data-p="raid-again">같은 팀으로 다시 모으기</button>' : ''}
+            ${leader ? `<label class="raid-stage-pick">스테이지 <select data-raid-stage>${stageOpts}</select></label>` : ''}
+            ${tactics ? omenHtml(p.stage, cfg) : `<p class="pet-note is-warn">${old.map((m) => esc(m.name)).join(', ')} 화면이 옛 버전이라 이번에는 작전 없이 싸워요. 그 친구가 화면을 새로 고치고 다시 들어오면 작전을 쓸 수 있어요.</p>`}
+            ${oddsHtml(p, cfg)}
+            ${iAmReady ? '' : `${petPickHtml(boss.type, species)}${extraHtml(p, cfg, species)}`}
+            ${tactics && mine ? `<p class="pet-sub">내 작전 <em>처음 5턴 ${movesHtml(first)} · 5턴마다 다시 골라요</em></p>
+            ${plansHtml({ member: mine, boss, moves: first, stage: p.stage, hpNow: raidRoleStats(mine.species, mine.power).hp, picked: myPlan, attr: 'data-p="raid-plan" data-plan' })}` : ''}
+            ${maxedNow.includes(p.stage) ? `<p class="pet-note is-warn">이 보스는 ${cfg.maxClears}번을 다 이겨서 봉 보상이 없어요. 더 데려가는 펫 값도 안 내요. 친구들을 도와 함께 싸울 수 있어요!</p>` : ''}
+            <p class="pet-lead">${people >= cfg.minParty ? `모두 「준비」를 누르면 바로 출발해요! (${readyCount}/${people}명 준비)` : `${cfg.minParty}명이 모여야 출발할 수 있어요. 친구를 기다려요! (${readyCount}/${people}명 준비)`}</p>
+            <div class="raid-go">
+                <p class="raid-clock" data-raid-clock hidden></p>
+                <button type="button" class="pet-btn ${iAmReady ? '' : 'is-main'}" data-p="raid-ready"><b>${iAmReady ? '준비 취소' : '⚔️ 준비!'}</b><i>${iAmReady ? '펫을 바꾸려면 준비를 취소해요' : tactics ? `${RAID_PLANS[myPlan].emoji} ${RAID_PLANS[myPlan].name} 작전으로 · ${readyCount}/${people}명 준비` : `${readyCount}/${people}명 준비`}</i></button>
+            </div>
+            ${team}
             <button type="button" class="pet-link" data-p="raid-leave">${leader ? '방 없애기' : '팀에서 나가기'}</button>
         </div>`;
     }
@@ -1143,27 +1378,29 @@ export function createPetRaidView(ctx) {
         const shinyStages = cfg.stages.slice(11).map((s, i) => stageBtn(s, i + 11)).join('');
         const paidCount = raidPaidFirsts(box().raid, cfg).length;
         const day = box().raid.day === ctx.today() ? box().raid.dayRewards : 0;
-        return `<div class="pet-card raid-lobby">
-            <h3 class="pet-title">⚔️ 보스 탐험</h3>
-            <p class="pet-lead">친구들의 대표 펫과 팀을 만들어 보스를 잡아요. ${cfg.minParty}명부터 ${maxParty()}명까지${cfg.maxClears ? `, 같은 보스의 보상은 일주일에 ${cfg.maxClears}번 이길 때까지 받아요(그 뒤엔 보상 없이 함께 도전해요. 월요일마다 새로 세요).` : ', 도전은 몇 번이든 할 수 있어요.'}</p>
-            <p class="pet-sub">보스 1~11</p>
-            <div class="raid-stages">${stages}</div>
-            <p class="pet-sub">✨ 색다른 보스 12~22</p>
-            <div class="raid-stages is-shiny">${shinyStages}</div>
-            ${bossCard(sel, cfg)}
-            <p class="pet-note">오늘 반복 보상 ${Math.min(day, cfg.dailyRewards)} / ${cfg.dailyRewards}번 받음 · 첫 클리어 보상(이번 시즌 ${paidCount}/${RAID_STAGE_COUNT}개 받음)은 따로 받아요. 방은 내가 깬 다음 스테이지까지 만들 수 있고, 친구 방에는 어느 스테이지든 참가할 수 있어요.</p>
-            ${petPickHtml(cfg.stages[sel - 1].type)}
-            ${m && maxedList.includes(sel) ? `<p class="pet-note is-warn">STAGE ${sel} 보스는 ${cfg.maxClears}번을 다 이겨서 이제 봉 보상이 없어요. 친구들과 함께 도전은 계속할 수 있어요!</p>` : ''}
-            ${m ? `<button type="button" class="pet-btn is-main" data-p="raid-create">🚩 STAGE ${sel} 탐험 방 만들기</button>`
-                : `<p class="pet-lead is-warn">${esc(raidErrorText('no_pet'))}</p>`}
-        </div>
-        <div class="pet-card">
-            <p class="pet-sub">모이는 중인 탐험 방</p>
+        const rooms = `<div class="pet-card raid-rooms${open.length ? ' has-rooms' : ''}">
+            <p class="pet-sub">${open.length ? '🚩 친구들이 모이고 있어요!' : '모이는 중인 탐험 방'}</p>
             ${open.length ? open.map((p) => `<div class="raid-room type-${cfg.stages[p.stage - 1].type}">
                 <span class="raid-room-text"><b>${esc(p.leaderName)}의 탐험대</b><i>STAGE ${p.stage} · ${esc(cfg.stages[p.stage - 1].name)} · ${raidOwners(p.members).length}/${maxParty()}명</i></span>
                 <button type="button" class="pet-btn is-food" data-p="raid-join" data-party="${esc(p.id)}"${m && raidOwners(p.members).length < maxParty() ? '' : ' disabled'}>${maxedList.includes(p.stage) ? '함께 가기(보상 없음)' : '함께 가기'}</button>
             </div>`).join('') : '<p class="pet-note">아직 모이는 방이 없어요. 방을 만들고 친구를 불러 봐요!</p>'}
         </div>`;
+        return `${open.length ? rooms : ''}<div class="pet-card raid-lobby">
+            <h3 class="pet-title">⚔️ 보스 탐험</h3>
+            <p class="pet-lead">친구들과 팀을 만들어 보스를 잡아요(${cfg.minParty}~${maxParty()}명). 보스의 움직임을 보고 작전을 골라요!</p>
+            <p class="pet-sub">보스 1~11</p>
+            <div class="raid-stages">${stages}</div>
+            <p class="pet-sub">✨ 색다른 보스 12~22</p>
+            <div class="raid-stages is-shiny">${shinyStages}</div>
+            ${bossCard(sel, cfg)}
+            ${omenHtml(sel, cfg)}
+            ${petPickHtml(cfg.stages[sel - 1].type, m ? m.species : '')}
+            ${m && maxedList.includes(sel) ? `<p class="pet-note is-warn">STAGE ${sel} 보스는 ${cfg.maxClears}번을 다 이겨서 이제 봉 보상이 없어요. 친구들과 함께 도전은 계속할 수 있어요!</p>` : ''}
+            ${m ? `<div class="raid-go"><button type="button" class="pet-btn is-main" data-p="raid-create">🚩 STAGE ${sel} 탐험 방 만들기</button></div>`
+                : `<p class="pet-lead is-warn">${esc(raidErrorText('no_pet'))}</p>`}
+            <p class="pet-note">오늘 반복 보상 ${Math.min(day, cfg.dailyRewards)} / ${cfg.dailyRewards}번 받음 · 첫 클리어 보상(이번 시즌 ${paidCount}/${RAID_STAGE_COUNT}개 받음)은 따로 받아요.${cfg.maxClears ? ` 같은 보스의 보상은 일주일에 ${cfg.maxClears}번 이길 때까지예요(월요일마다 새로 세요).` : ''} 방은 내가 깬 다음 스테이지까지 만들 수 있고, 친구 방에는 어느 스테이지든 참가할 수 있어요.</p>
+        </div>
+        ${open.length ? '' : rooms}`;
     }
 
     /** 속성 상성표: 누가 누구에게 강하고 약한지 */
@@ -1175,8 +1412,13 @@ export function createPetRaidView(ctx) {
             const chips = (list) => (list.length ? list.map((x) => typeBadge(x)).join(' ') : '<i class="raid-chart-none">없음</i>');
             return `<tr><th>${typeBadge(t)}</th><td>${chips(strong)}</td><td>${chips(weak)}</td></tr>`;
         }).join('');
-        return `<details class="pet-card raid-chart">
-            <summary>📊 속성 상성표 보기</summary>
+        return `<details class="pet-card raid-chart" data-d="raid-chart"${ctx.isFoldOpen('raid-chart') ? ' open' : ''}>
+            <summary>📊 작전과 속성 상성표 보기</summary>
+            <table class="raid-plan-help">
+                <thead><tr><th>작전</th><th>주는 데미지</th><th>받는 데미지</th></tr></thead>
+                <tbody>${Object.values(RAID_PLANS).map((pl) => `<tr><th>${pl.emoji} ${pl.name}</th><td>${pl.out}%</td><td>${pl.in}%${pl.cover ? ' · 🎯을 친구 대신 맞아 주기도 해요' : ''}</td></tr>`).join('')}</tbody>
+            </table>
+            <p class="pet-note">보스 예고에서 💥가 많으면 모두가 계속 아프고, 🎯가 많으면 한 마리만 아파요. 언제 세게 때리고 언제 버틸지 친구들과 이야기해 봐요!</p>
             <table>
                 <thead><tr><th>내 펫</th><th>강해요 (데미지 1.5배)</th><th>약해요 (데미지 0.75배)</th></tr></thead>
                 <tbody>${rows}</tbody>
@@ -1199,9 +1441,10 @@ export function createPetRaidView(ctx) {
             <td>${n(`first-${i}`, s.first, 0, 1000, 'is-narrow')}</td>
             <td>${n(`repeat-${i}`, s.repeat, 0, 1000, 'is-narrow')}</td>
         </tr>`).join('');
-        return `<details class="pet-admin raid-admin">
+        return `<details class="pet-admin raid-admin" data-d="raid-admin"${ctx.isFoldOpen('raid-admin') ? ' open' : ''}>
             <summary>⚙️ 탐험 마스터 설정 (선생님만 보여요)</summary>
             <div class="pet-admin-body">
+                <label class="pet-set-row"><span>전체 난이도</span>모든 보스의 체력을 ${n('hpScale', cfg.hpScale, 20, 300)} % 로 (100 = 아래 표 그대로, 낮추면 쉬워요)</label>
                 <label class="pet-set-row"><span>하루 보상 횟수</span>${n('dailyRewards', cfg.dailyRewards, 0, 99)} 번 (도전은 무제한)</label>
                 <label class="pet-set-row"><span>같은 보스 보상</span>한 사람이 일주일에 ${n('maxClears', cfg.maxClears, 0, 99)} 번 이길 때까지 (첫 클리어 포함, 그 뒤엔 보상 없이 도전만, 매주 월요일에 새로 세요 · 0 = 제한 없음)</label>
                 <label class="pet-set-row"><span>출발 최소</span>${n('minParty', cfg.minParty, 1, RAID_MAX_PARTY)} 명</label>
@@ -1210,7 +1453,7 @@ export function createPetRaidView(ctx) {
                 <label class="pet-set-row"><span>펫 더 데려가기</span>한 사람 ${n('extraMax', cfg.extraMax, 0, 2)} 마리까지 (0 = 끔), 한 마리에 ${n('extraFee', cfg.extraFee, 0, 100)} 봉</label>
                 <label class="pet-set-row"><span>빈 방 닫기</span>아무도 오지 않으면 ${n('soloSec', cfg.soloSec, 0, 600)} 초 뒤 (0 = 끔)</label>
                 <label class="pet-set-row"><span>늦은 친구</span>혼자 준비하지 않으면 ${n('idleSec', cfg.idleSec, 0, 120)} 초 뒤 내보내기 (0 = 끔)</label>
-                <label class="pet-set-row"><span>OX 퀴즈</span>${n('quizEvery', cfg.quizEvery, 0, 9)} 턴마다 (0 = 끔), 푸는 시간 ${n('quizSec', cfg.quizSec, 5, 60)} 초</label>
+                <label class="pet-set-row"><span>OX 퀴즈</span>${n('quizEvery', cfg.quizEvery, 0, 9)} 턴마다 (0 = 끔), 풀고 작전을 고르는 시간 ${n('quizSec', cfg.quizSec, 5, 60)} 초</label>
                 <label class="pet-set-row"><span>필살기</span>합동 필살기 공격력의 ${n('teamUlt', cfg.teamUlt, 0, 1000)} %, 보스 필살기 공격력의 ${n('bossUlt', cfg.bossUlt, 0, 500)} %</label>
                 <div class="raid-admin-table"><table>
                     <thead><tr><th>#</th><th>보스 이름</th><th>속성</th><th>체력</th><th>공격력</th><th>전체 공격 %</th><th>첫 보상</th><th>반복 보상</th></tr></thead>
@@ -1218,7 +1461,8 @@ export function createPetRaidView(ctx) {
                 </table></div>
                 <p class="pet-note">펫 한 마리: 체력 200 + 전투력×2, 공격력 20 + 전투력×0.5 (전투력은 최대 ${PET_MAX_POWER}). 전투는 최대 ${RAID_MAX_ROUNDS}턴이에요.</p>
                 <p class="pet-note">OX 퀴즈 문제는 「OX 퀴즈」에 올려 둔 문제에서 무작위로 나와요. 참가자의 반 이상이 맞히면 살아 있는 펫이 모두 합동 필살기를 쓰고, 아니면 모두가 보스 필살기를 맞아요(막기 기술이 안 통해요).</p>
-                <p class="pet-note">보스는 턴마다 「전체 공격 %」 확률로 모두에게 공격력의 절반을, 아니면 한 마리에게 공격력의 1.5배를 줘요. 펫은 배운 기술(Lv.1·10·20, 1배·1.3배·1.7배) 중 하나를 무작위로 써요.</p>
+                <p class="pet-note">보스는 20턴 가운데 「전체 공격 %」만큼 모두를 공격력의 절반으로 때리고, 나머지 턴에는 한 마리를 1.5배로 때려요. 순서는 날마다 바뀌고 화면에 미리 보여요(몰아치는 5턴과 잠잠한 5턴이 섞여요). 펫은 배운 기술(Lv.1·10·20, 1배·1.3배·1.7배) 중 하나를 무작위로 써요.</p>
+                <p class="pet-note">작전: ${Object.values(RAID_PLANS).map((pl) => `${pl.emoji} ${pl.name} 공격 ${pl.out}%·받는 데미지 ${pl.in}%`).join(', ')}. 버티기는 단일 공격을 ${RAID_PLANS.def.cover}% 확률로 친구 대신 맞아요. 져도 보스 체력을 ${RAID_STUDY_MIN_CUT}% 넘게 깎으면 그 보스의 연구가 올라요(${RAID_STUDY_MAX}단계까지, 단계마다 공격 +${RAID_STUDY_OUT}%·받는 데미지 −${RAID_STUDY_IN}%).</p>
                 <p class="pet-note">Lv.40이 되면 종마다 다른 💚 회복 기술을 배워요(보스 공격 뒤 확률로 체력을 채워요).</p>
                 <p class="pet-note">역할 펫: 💚 힐러(하뜨)는 다친 친구의 체력을 채워 주고, 🛡️ 탱커(철뭉)는 보스의 공격을 대신 맞아 주고, 🎐 서포트(방울)는 친구들의 공격이나 방어를 잠깐 올려 줘요. 역할 차이는 탐험에서만 나고, 예전에 키운 펫도 그대로 세요.</p>
                 <div class="pet-set-row"><span>첫 보상 시즌</span>지금 ${cfg.rewardSeason}번째 · <button type="button" class="pet-btn" data-p="raid-season-next">모두 첫 보상 다시 받게 하기</button> <i class="pet-note">(이긴 횟수도 0부터 다시 세요)</i></div>
@@ -1257,6 +1501,7 @@ export function createPetRaidView(ctx) {
             teamUlt: val('teamUlt'),
             bossUlt: val('bossUlt'),
             rewardSeason: raidCfg().rewardSeason,
+            hpScale: val('hpScale'),
             stages: Array.from({ length: RAID_STAGE_COUNT }, (_, i) => ({ name: val(`name-${i}`), type: val(`type-${i}`), hp: val(`hp-${i}`), atk: val(`atk-${i}`), aoe: val(`aoe-${i}`), first: val(`first-${i}`), repeat: val(`repeat-${i}`) })),
         });
         try {
@@ -1292,7 +1537,8 @@ export function createPetRaidView(ctx) {
         if (act === 'raid-join') { void join(t.getAttribute('data-party')); return true; }
         if (act === 'raid-leave') { void leave(); return true; }
         if (act === 'raid-ready') { void ready(); return true; }
-        if (act === 'raid-pet') { void swapPet(Number(t.getAttribute('data-slot')) || 0); return true; }
+        if (act === 'raid-pet') { const c = t.getAttribute('data-ref') || ''; void swapPet(/^\d+$/.test(c) ? Number(c) : c); return true; }
+        if (act === 'raid-plan') { void setPlan(String(t.getAttribute('data-plan') || '')); return true; }
         if (act === 'raid-extra') { void toggleExtra(String(t.getAttribute('data-species') || '')); return true; }
         if (act === 'raid-again') { void again(); return true; }
         if (act === 'raid-settings-save') { void saveSettings(false); return true; }

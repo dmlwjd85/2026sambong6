@@ -63,7 +63,7 @@ export function createRaidCallBanner(deps) {
 
     /** 전투 중이거나 이미 방 목록을 보고 있으면 가리지 않게 숨겨요. */
     function busyScreen() {
-        if (document.querySelector('.raid-fx, .oxb-scene')) return true;
+        if (document.querySelector('.raid-fx, .oxb-scene, .cboss')) return true;
         const ox = document.querySelector('.ox-stage.is-boss:not(.hidden)');
         if (ox) return true;
         const petRaid = document.querySelector('#challengePane-pet:not(.hidden) .pet-body.is-tab-raid');

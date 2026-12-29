@@ -12,6 +12,7 @@
  * 값은 아래 상수만 고치면 돼요.
  */
 
+import { sanitizeBossClaims } from './classBoss.js';
 import { NEW_PET_GUARD_SKILLS, NEW_PET_HEAL_SKILLS, NEW_PET_SKILL_NAMES, NEW_PET_SPECIES, NEW_PET_TYPES, PET_ROLES, PET_ROLE_SKILLS, PET_ROLE_STATS, petRoleSkills, petRoleSkillText } from './petRolesData.js';
 
 /** 힐러·탱커·서포트 역할(새 펫 3종). 역할 차이는 탐험 전투에서만 나요. 기존 8종은 역할이 없어요. */
@@ -298,7 +299,9 @@ export function sanitizePetSettings(raw) {
     const end = Math.max(start + 1, num(aw.end, d.awake.end, 1, 24));
     const sh = src.shop && typeof src.shop === 'object' ? src.shop : {};
     const shop = { normal: num(sh.normal, d.shop.normal, 1, 100000), shiny: num(sh.shiny, d.shop.shiny, 1, 100000), rare: num(sh.rare, d.shop.rare, 1, 100000), rareShiny: num(sh.rareShiny, d.shop.rareShiny, 1, 100000), stone: num(sh.stone, d.shop.stone, 1, 100000) };
-    return { slotRules, walk: { min, max, step: num(w.step, d.walk.step, 10, 1000), cap }, expPacks, shop, cageSize: num(src.cageSize, d.cageSize, 1, PET_MAX_CAGE_SIZE), awake: { start, end }, mealFull: num(src.mealFull, d.mealFull, 0, 90), ...(raid ? { raid } : {}) };
+    // 다 같이 보스전 설정(보상·지금 열려 있는 보스전)은 classBoss.js 의 sanitizeClassBoss 가 다듬어요.
+    const boss = src.boss && typeof src.boss === 'object' && !Array.isArray(src.boss) ? src.boss : null;
+    return { slotRules, walk: { min, max, step: num(w.step, d.walk.step, 10, 1000), cap }, expPacks, shop, cageSize: num(src.cageSize, d.cageSize, 1, PET_MAX_CAGE_SIZE), awake: { start, end }, mealFull: num(src.mealFull, d.mealFull, 0, 90), ...(raid ? { raid } : {}), ...(boss ? { boss } : {}) };
 }
 
 export function emptyPet() {
@@ -817,6 +820,7 @@ export function sanitizeRaidProgress(raw) {
         const c = int(st[k], 0, 9);
         if (s >= 1 && c > 0) study[String(s)] = c;
     });
+    const cb = sanitizeBossClaims(src.cb);
     return {
         firsts: firsts.sort((a, b) => a - b).slice(0, 40),
         wins,
@@ -831,6 +835,8 @@ export function sanitizeRaidProgress(raw) {
         season: int(src.season, 0, 999),
         /** 보스 연구 단계 { '13': 2 }(져도 그 보스를 배워요) */
         study,
+        /** 다 같이 보스전에서 보상을 받은 기록(한 적이 있을 때만) */
+        ...(cb.ids.length ? { cb } : {}),
     };
 }
 
@@ -874,7 +880,7 @@ function sanitizeKeep(src, slots) {
 /** 저장용(일반 객체) */
 export function petBoxToDoc(box) {
     const b = sanitizePetBox(box);
-    return { v: 2, slots: b.slots, main: b.main, list: b.list.map(petToDoc), dex: { ...b.dex }, raid: { ...b.raid, wins: { ...b.raid.wins }, study: { ...b.raid.study }, firsts: b.raid.firsts.slice(), claimed: b.raid.claimed.slice(), paid: b.raid.paid.slice() }, cage: b.cage.map(petToDoc), eggs: b.eggs, mats: { ...b.mats }, giftSeen: b.giftSeen, fireEggs: b.fireEggs, fireGiftSeen: b.fireGiftSeen, gone: b.gone ? { pet: petToDoc(b.gone.pet), at: b.gone.at } : null, stones: b.stones };
+    return { v: 2, slots: b.slots, main: b.main, list: b.list.map(petToDoc), dex: { ...b.dex }, raid: { ...b.raid, wins: { ...b.raid.wins }, study: { ...b.raid.study }, firsts: b.raid.firsts.slice(), claimed: b.raid.claimed.slice(), paid: b.raid.paid.slice(), ...(b.raid.cb ? { cb: { ...b.raid.cb, ids: b.raid.cb.ids.slice() } } : {}) }, cage: b.cage.map(petToDoc), eggs: b.eggs, mats: { ...b.mats }, giftSeen: b.giftSeen, fireEggs: b.fireEggs, fireGiftSeen: b.fireGiftSeen, gone: b.gone ? { pet: petToDoc(b.gone.pet), at: b.gone.at } : null, stones: b.stones };
 }
 
 /** i번째 칸의 펫(규칙 함수에 그대로 넘길 수 있게 도감을 붙여요). 없는 칸이면 null */

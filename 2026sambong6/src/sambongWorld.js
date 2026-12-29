@@ -339,6 +339,7 @@ import { mindWatchAllHtml, mindWatchRooms } from './mindWatchAll.js';
 import { createPetMode } from './petMode.js';
 import { createMathConceptTool } from './mathConceptTool.js';
 import { createRaidCallBanner } from './raidCallBanner.js';
+import { createClassBossPanel } from './classBossPanel.js';
 import { raidMaxParty, sanitizeRaidSettings } from './lib/petRaid.js';
 import { isOxbOpen, sanitizeOxbSettings } from './lib/oxBossRaid.js';
 import { petBoxMain, petBoxPetCount, sanitizePetBox } from './lib/petGame.js';
@@ -1491,7 +1492,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.31';
+        const APP_VERSION = 'v2.32';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -10702,7 +10703,7 @@ ${subjectLine}
         }
 
         // 메이트 펫: 봉으로 알을 사서 키우는 게임. 학생 문서의 pet 칸에 저장해요(petMode.js).
-        const _petMode = createPetMode({
+        const _petDeps = {
             state: () => window.playerState,
             canPlay: () => !!(window.playerState && !window.playerState.isGuest && currentStudentDocRef),
             today: () => getLocalDateStr(),
@@ -10785,6 +10786,21 @@ ${subjectLine}
                 }, (err) => { console.warn('petGifts', err); });
             },
             // 학생은 선물함을 고치지 않아요(받은 합계는 펫 상자의 giftSeen 에 적어요).
+            classBoss: () => _classBoss,
+        };
+        const _petMode = createPetMode(_petDeps);
+
+        // 다 같이 보스전: 선생님이 열면 어느 탭에서나 「참가」가 떠요. 전투는 실시간 저장소(classBossLink.js)로 이어요.
+        const _classBoss = createClassBossPanel({
+            ..._petDeps,
+            now: () => Date.now(),
+            free: () => !!(window.playerState && window.playerState.isAdmin),
+            flushPets: () => _petMode.flush(),
+            classId: () => String(appId),
+            ensureAuth: () => ensureAnonAuthReady(),
+            uid: () => (auth && auth.currentUser ? auth.currentUser.uid : ''),
+            emulator: () => (window.__sambongE2E ? { host: '127.0.0.1', port: 9000 } : null),
+            refresh: () => _petMode.renderRaid(),
         });
 
         // 누군가 탐험 방을 만들면 화면 맨 위에 '도움이 필요합니다!'가 떠요. 누르면 바로 참가해요.
@@ -29361,6 +29377,7 @@ ${subjectLine}
 
         function isGmClassProjectionActive() {
             if (typeof isClassToolFullscreenOpen === 'function' && isClassToolFullscreenOpen()) return true;
+            if (document.querySelector('.cboss')) return true; // 다 같이 보스전을 TV에 띄워 둔 동안
             const share = window.globalSettings && window.globalSettings.classToolShare;
             return !!(share && share.active);
         }

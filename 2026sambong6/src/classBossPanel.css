@@ -1,0 +1,24 @@
+/* 다 같이 보스전의 초대 띠와 탐험 탭 카드(classBossPanel.js). 전투 화면은 classBoss.css 에 있어요. */
+/* 어느 탭에서나 뜨는 초대 띠 */
+.cb-invite { position: fixed; z-index: 700; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 16px); padding: 7px 7px 7px 10px; border-radius: 18px; border: 4px solid #2a0d08; background: #ff6a1f; color: #fff; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); animation: cb-invite-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.cb-invite > i { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; border: 3px solid #2a0d08; }
+.cb-invite > span { min-width: 0; line-height: 1.25; text-align: start; }
+.cb-invite b { display: block; font-synthesis: none; font: 900 21px/1.15 'Black Han Sans', 'Noto Sans KR', sans-serif; white-space: nowrap; }
+.cb-invite em { display: block; font-style: normal; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-invite button { flex: 0 0 auto; min-height: 46px; border: 0; cursor: pointer; }
+.cb-invite .cb-invite-go { padding: 0 18px; border-radius: 12px; border: 3px solid #2a0d08; background: #ffd92e; color: #2a0d08; font-synthesis: none; font: 900 21px/1 'Black Han Sans', 'Noto Sans KR', sans-serif; }
+.cb-invite .cb-invite-x { width: 34px; background: none; color: #fff; font-size: 17px; font-weight: 900; }
+@keyframes cb-invite-in { from { transform: translate(-50%, -140%); } }
+@media (prefers-reduced-motion: reduce) { .cb-invite { animation: none; } }
+
+/* 탐험 탭의 카드 */
+.cb-tile { border: 3px solid #ff8a2b !important; background: linear-gradient(160deg, #4a1408, #1d0b08 75%) !important; }
+.cb-tile .cb-tile-top { display: flex; align-items: center; gap: 12px; }
+.cb-tile .cb-tile-top > i { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 50%; border: 3px solid #2a0d08; box-shadow: 0 0 0 2px #ff5a3c; }
+.cb-tile h3 { margin: 0; font-synthesis: none; font: 900 25px/1.15 'Black Han Sans', 'Noto Sans KR', sans-serif; color: #ffd92e; }
+.cb-tile p { margin: 2px 0 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: #ffe9d2; word-break: keep-all; }
+.cb-tile-go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cb-tile-go button { flex: 1 1 9rem; min-height: 50px; padding: 6px 12px; border-radius: 14px; border: 3px solid #2a0d08; background: #ffe3bd; color: #2a0d08; font-weight: 900; font-size: 16px; line-height: 1.2; cursor: pointer; }
+.cb-tile-go button.is-main { background: #ff6a1f; color: #fff; font-synthesis: none; font: 900 21px/1.1 'Black Han Sans', 'Noto Sans KR', sans-serif; }
+.cb-tile details { margin-top: 10px; }
+.cb-tile summary { cursor: pointer; font-size: 14px; font-weight: 800; color: #ffd9a6; min-height: 32px; }

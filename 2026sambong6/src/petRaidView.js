@@ -1411,7 +1411,9 @@ export function createPetRaidView(ctx) {
         const cfg = raidCfg();
         if (lastResult) return `${resultHtml()}${adminHtml(cfg)}`;
         const p = myParty();
-        return `${p ? partyHtml(p, cfg) : lobbyHtml(cfg)}${chartHtml()}${adminHtml(cfg)}`;
+        // 다 같이 보스전 카드: 선생님에게는 늘, 학생에게는 열려 있을 때만 보여요.
+        const boss = !p && deps.classBoss ? deps.classBoss().cardHtml(ctx.isFoldOpen) : '';
+        return `${boss}${p ? partyHtml(p, cfg) : lobbyHtml(cfg)}${chartHtml()}${adminHtml(cfg)}`;
     }
 
     async function saveSettings(reset) {
@@ -1464,6 +1466,7 @@ export function createPetRaidView(ctx) {
 
     /** petMode 가 넘겨주는 버튼 동작. 처리했으면 true */
     function handle(act, t) {
+        if (act.startsWith('cb-') && deps.classBoss) return deps.classBoss().handle(act, t);
         if (act === 'raid-pick') { pickedStage = Number(t.getAttribute('data-stage')) || 0; ctx.render(); return true; }
         if (act === 'raid-create') { void create(); return true; }
         if (act === 'raid-join') { void join(t.getAttribute('data-party')); return true; }

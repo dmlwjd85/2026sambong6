@@ -145,8 +145,9 @@ function makeSprite(img, px, shiny = false) {
 /**
  * @param {{ root: HTMLElement, field: HTMLElement, members: object[], boss: object, mine: (m: object) => boolean, manual?: boolean, calm?: boolean }} o
  *   root 전투 화면(캔버스가 이 위를 덮어요), field 보스와 펫이 설 자리, backdrop 배경 그림(카메라를 따라 조금 움직여요), calm 흔들림·번쩍임 줄이기, layoutOf 자리 배치(기본은 fieldLayout)
+ *   crowd 여럿이 보스를 둘러싸고 한꺼번에 싸우는 무대(다 같이 보스전). 자리를 옮길 때 걸어가고, 체력 막대·말풍선이 있어요. onStep(dt, time) 은 매 순간 불려요.
  */
-export function createPetStage({ root, field, members, boss, mine = () => false, manual = false, calm = false, backdrop = null, layoutOf = fieldLayout }) {
+export function createPetStage({ root, field, members, boss, mine = () => false, manual = false, calm = false, backdrop = null, layoutOf = fieldLayout, crowd = false, onStep = null }) {
     const canvas = document.createElement('canvas');
     canvas.className = 'raid-fx-canvas';
     canvas.setAttribute('aria-hidden', 'true');
@@ -187,16 +188,19 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
             id, kind, species, stageNo, shiny, type, rig: rigOf, fly: !!rigOf.fly, box: shiny ? SHINY_BOX : ART_BOX, sprite: null, glow: TYPE_GLOW[type] || '#fff',
             home: { x: 0, y: 0, s: 100 }, strike: { x: 0, y: 0, s: 100 }, face: 1, clip: null, clipT: 0, iFx: 0, iHit: 0, hold: 0, on: null, ctx: null, done: null,
             pose: { ...REST }, idle: { ...REST }, pins: [], idleK: 1, phase: Math.random() * 9, rate: 1, sx: 0, sy: 0, vx: 0, vy: 0, sq: 0, vsq: 0, rot: 0, vrot: 0, jz: 0, vz: 0, white: 0, whiteAt: -1e4, red: 0, aura: 0,
-            no: 0, still: null, rest: null, restCtx: null, faint: false, hidden: false, win: false, label: null, tag: null, mine: false, m: null, ...o,
+            no: 0, still: null, rest: null, restCtx: null, faint: false, hidden: false, win: false, label: null, tag: null, mine: false, m: null,
+            goal: null, fk: 1, bob: 0, hop: 0, lean: 0, walk: 0, hp: 1, hpShow: 1, mark: null, say: null, aim: null, look: 0, ...o,
         };
     };
     const bossEnt = makeEnt('boss', 'boss', bossInfo.species, bossInfo.stage, bossInfo.shiny, boss.type);
-    const pets = members.map((m) => makeEnt(m.id, 'pet', m.species, m.stage, !!m.shiny && m.normalLook !== true, m.type, { mine: mine(m), m, name: m.name, extra: !!m.owner }));
+    const petEnt = (m) => makeEnt(m.id, 'pet', m.species, m.stage, !!m.shiny && m.normalLook !== true, m.type, { mine: mine(m), m, name: m.name, extra: !!m.owner });
+    const pets = members.map(petEnt);
     pets.forEach((e, i) => { e.no = i + 1; });
     const byId = Object.fromEntries(pets.map((e) => [e.id, e]));
 
     /* ----- 크기와 자리 ----- */
-    const layout = () => {
+    const lookAt = (e) => { const t = (e.aim || bossEnt).home; return e.home.x < t.x - t.s * 0.12 ? -1 : 1; };
+    const layout = (snap = false) => {
         const r = root.getBoundingClientRect();
         const f = field.getBoundingClientRect();
         W = Math.max(1, r.width);
@@ -209,23 +213,35 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         const left = f.left - r.left;
         const top = f.top - r.top;
         const front = pets.map((e, i) => (e.mine && !e.extra ? i : -1)).filter((i) => i >= 0).concat(pets.map((e, i) => (e.mine && e.extra ? i : -1)).filter((i) => i >= 0));
-        const L = layoutOf({ w: Math.max(160, f.width), h: Math.max(120, f.height), n: pets.length, front });
+        const L = layoutOf({ w: Math.max(160, f.width), h: Math.max(120, f.height), n: pets.length, front, pets });
         Object.assign(bossEnt.home, { x: left + L.boss.x, y: top + L.boss.y, s: L.boss.s });
         // 보스 그림은 뒤집어서 우리 팀(오른쪽)을 봐요.
-        bossEnt.face = -1;
+        if (!crowd) bossEnt.face = -1;
+        S.side = L.side;
         pets.forEach((e, i) => {
             const p = L.pets[i] || L.pets[L.pets.length - 1];
-            Object.assign(e.home, { x: left + p.x, y: top + p.y, s: p.s });
-            e.face = e.home.x < bossEnt.home.x - bossEnt.home.s * 0.12 ? -1 : 1;
+            const spot = { x: left + p.x, y: top + p.y, s: p.s };
+            if (crowd && e.goal && !snap) { e.goal = spot; return; }
+            e.goal = crowd ? spot : null;
+            Object.assign(e.home, spot);
+            e.face = lookAt(e);
+            e.fk = e.face;
             strikeSpot(e, i);
         });
-        S.side = L.side;
         S.field = { x: left, y: top, w: f.width, h: f.height };
     };
     /** 보스에게 달려들 자리: 보스 앞쪽에 부챗살처럼 나눠 서요. */
     function strikeSpot(e, i) {
-        const b = bossEnt.home;
+        const b = (e.aim || bossEnt).home;
         const k = ((i * 0.618) % 1) - 0.5;
+        if (crowd) {
+            // 둘러싼 자리에서 곧장 달려들어요: 옆이면 옆구리, 앞이면 앞발 쪽
+            const an = Math.atan2((e.home.y - b.y + b.s * 0.08) / 0.62, e.home.x - b.x);
+            const big = e.aim ? e.home.s : Math.max(e.home.s * 1.04, Math.min(b.s * 0.5, e.home.s * 1.26));
+            const side = Math.cos(an);
+            Object.assign(e.strike, { x: b.x + side * b.s * (e.aim ? 0.62 : 0.37) + (1 - Math.abs(side)) * e.face * b.s * 0.2 + k * b.s * 0.07, y: b.y + Math.max(-0.35, Math.sin(an)) * b.s * 0.16 + b.s * 0.02, s: big });
+            return;
+        }
         const s = Math.max(e.home.s * 1.12, Math.min(b.s * 0.46, e.home.s * 1.45));
         const far = Math.max(0, s - b.s * 0.5) * 0.42; // 펫이 크면 그만큼 떨어져서
         if (S.side) Object.assign(e.strike, { x: b.x + b.s * (0.40 + 0.05 * k) + far, y: b.y + b.s * (0.015 + 0.05 * k), s });
@@ -246,11 +262,12 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         const X = gx - f * P.fx * size + fallX;
         // 높이 뛰어도 화면 위로 사라지지 않게, 천장 가까이에서는 덜 올라가요.
         const room = Math.max(0.14, (gy - S.field.y * 0.35) / size - 0.98) * 0.86;
-        const Y = gy - ((P.z > room ? room + (P.z - room) * 0.2 : P.z) + e.jz) * size;
+        const Y = gy - ((P.z > room ? room + (P.z - room) * 0.2 : P.z) + e.jz + e.bob) * size;
         const q = clamp(P.q + e.sq, -0.45, 0.55);
         // 바깥 → 안: 옮기기 · 크기 · 뒤집기/팽이 · 구르기 · 기울기 · 납작
         const tw = Math.cos(TAU * P.tw);
-        let a = size * f * (Math.abs(tw) < 0.06 ? 0.06 * Math.sign(tw || 1) : tw);
+        const turn = crowd ? (Math.abs(e.fk) < 0.08 ? 0.08 * f : e.fk) : f;
+        let a = size * turn * (Math.abs(tw) < 0.06 ? 0.06 * Math.sign(tw || 1) : tw);
         let b = 0;
         let c = 0;
         let d = size;
@@ -258,7 +275,7 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         let ty = Y;
         const mul = (a2, b2, c2, d2, x2, y2) => { const na = a * a2 + c * b2; const nb = b * a2 + d * b2; const nc = a * c2 + c * d2; const nd = b * c2 + d * d2; tx += a * x2 + c * y2; ty += b * x2 + d * y2; a = na; b = nb; c = nc; d = nd; };
         if (P.sp) { const an = -P.sp * TAU; const co = Math.cos(an); const si = Math.sin(an); const cy = -0.42; mul(co, si, -si, co, si * cy, cy - co * cy); }
-        const lean = P.r + e.rot;
+        const lean = P.r + e.rot + e.lean;
         if (lean) { const an = (-lean * Math.PI) / 180; const co = Math.cos(an); const si = Math.sin(an); const px = Number.isNaN(P.pv) ? 0 : (P.pv - e.rig.foot[0]) / 100; mul(co, si, -si, co, px - co * px, -si * px); }
         mul(1 + q * 0.7, 0, 0, 1 - q, 0, 0);
         out[0] = a; out[1] = b; out[2] = c; out[3] = d; out[4] = tx; out[5] = ty;
@@ -584,16 +601,18 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         /** 바닥에 퍼지는 고리 */
         ring(file, x, y, w, { flat = 0.34, layer = 'under', delay = 0, rate = 1, alpha = 1 } = {}) { S.sheet(file, x, y, { w, sy: flat, layer, delay, rate, alpha }); },
         dust(x, y, w, o = {}) { S.sheet('dust-dirt', x, y, { w, layer: 'under', ...o }); },
-        shake(px, ms = 260) { if (calm) return; if (px >= cam.shake * 0.8) { cam.shake = Math.min(20, px); cam.shakeMs = ms; } },
+        shakeK: 1,
+        shake(px, ms = 260) { if (calm) return; px *= S.shakeK; if (px >= cam.shake * 0.8) { cam.shake = Math.min(20, px); cam.shakeMs = ms; } },
         zoom(k, ms, p = null) { if (calm) return; cam.tz = k; if (p) { cam.tx = p.x; cam.ty = p.y; } S.at(ms, () => { cam.tz = 1; }); },
         /** 화면 번쩍임. 빛에 예민한 아이를 위해 1초에 두세 번을 넘지 않게 해요(필살기·마지막 한 방처럼 큰 것만 늘 보여요). */
         flash(color, alpha = 0.5, ms = 160) {
+            if (crowd && S.shakeK < 1) return;
             if (alpha < 0.6 && time - flashAt < 420) return;
             flashAt = time;
             over.flash = { color, alpha: calm ? alpha * 0.4 : alpha, ms, t: 0 };
         },
         slow(k, ms) { slowK = Math.min(slowK, k); slowLeft = Math.max(slowLeft, ms); },
-        dim(a) { over.dimTo = a; },
+        dim(a, force = false) { if (crowd && !force && S.shakeK < 1) return; over.dimTo = a; },
         ghost(e, { alpha = 0.42, ms = 240, white = 0 } = {}) { if (quality === 2 || ghosts.length > 26) return; ghosts.push({ e, pose: { ...e.pose }, t: 0, ms, alpha, white, ground: lerp(e.home.y, e.strike.y, e.pose.p), rot: e.rot, jz: e.jz, sx: e.sx, sq: e.sq }); },
         /** 맞은 쪽이 밀리고 출렁여요. x: 밀리는 방향(-1~1) */
         react(e, { x = 0, power = 1, up = 0, white = 0.9 } = {}) {
@@ -606,7 +625,7 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
             if (soft === 1 && white > 0.5) e.whiteAt = time;
             e.white = Math.max(e.white, white * soft);
         },
-        hold(e, ms) { e.hold = Math.max(e.hold, ms); },
+        hold(e, ms) { e.hold = Math.max(e.hold, crowd && S.shakeK < 1 ? ms * 0.35 : ms); },
         point: entPoint,
         mouth: (e) => entPoint(e, e.rig.mouth[0], e.rig.mouth[1]),
         center: (e) => entPoint(e, e.rig.foot[0], 55),
@@ -614,7 +633,9 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         feet: (e) => { matrix(e, e.pose, M); return { x: M.groundX, y: M.ground, s: M.size }; },
         /** 상대 몸 가운데쯤의 아무 곳 */
         body: (e, k = 0.16) => { const c = entPoint(e, 50, 55); return { x: c.x + rand(-k, k) * e.home.s, y: c.y + rand(-k, k) * e.home.s, s: e.home.s }; },
-        bitsOf: (type) => TYPE_BITS[type] || ['sparkle'],
+        bars: false, bitsOf: (type) => TYPE_BITS[type] || ['sparkle'],
+        say(e, text, ms = 1300) { e.say = { t: textCanvas(text, { size: clamp(e.home.s * 0.13, 12, 20), color: '#3a1206', bg: '#fffaf0', border: 'rgba(58,18,6,0.5)', weight: 800, padX: 10, padY: 4 }), at: time, until: time + ms }; },
+        mark(e, bit, ms = 0) { e.mark = bit ? { bit, at: time, until: ms ? time + ms : 0 } : null; },
         textCanvas,
         drawText(t, x, y, alpha = 1, scale = 1) { setT(scale, 0, 0, scale, x, y); ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(t.c, -t.w / 2, -t.h / 2, t.w, t.h); },
         drawBody,
@@ -643,6 +664,25 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
             if (e.clip === c && !c.loop && !c.stay && e.clipT >= c.dur) endClip(e);
             else if (e.clip === c && c.stay && e.clipT >= c.dur && e.done) { const d = e.done; e.done = null; d(); }
         }
+        if (crowd) {
+            e.fk += (e.face - e.fk) * Math.min(1, sec * 17);
+            e.hpShow += (e.hp - e.hpShow) * Math.min(1, sec * 7);
+            if (e.kind === 'pet' && e.goal) {
+                const dx = e.goal.x - e.home.x; const dy = e.goal.y - e.home.y; const d = Math.hypot(dx, dy);
+                const stuck = e.clip && e.pose.p > 0.02;
+                if (d > 1.5 && !stuck) {
+                    const v = Math.min(d, clamp(d * 5.5, e.home.s * 1.6, e.home.s * 7.5) * sec);
+                    e.home.x += (dx / d) * v; e.home.y += (dy / d) * v;
+                    e.walk = Math.min(1, e.walk + sec * 9);
+                    if (Math.abs(dx) > e.home.s * 0.12 && !e.float) e.face = dx < 0 ? 1 : -1;
+                    e.hop += sec * 3.6;
+                } else { e.walk = Math.max(0, e.walk - sec * 7); if (!stuck) e.face = lookAt(e); }
+                e.home.s += (e.goal.s - e.home.s) * Math.min(1, sec * 6);
+                e.bob = e.float ? 0.2 + 0.035 * Math.sin(time / 260 + e.phase) : Math.abs(Math.sin(e.hop * Math.PI)) * 0.15 * e.walk;
+                e.lean = e.float ? 0 : -9 * e.walk;
+                strikeSpot(e, e.no - 1);
+            }
+        }
         // 숨쉬기·버릇은 늘 조금씩 섞여요(쓰러지면 멈춰요).
         const k = e.faint ? 0 : e.clip ? 0.3 : 1;
         e.idleK += (k - e.idleK) * Math.min(1, sec * 9);
@@ -668,6 +708,7 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         if (timers.length) { const due = timers.filter((t) => t.at <= time); if (due.length) { timers = timers.filter((t) => t.at > time); due.sort((a, b) => a.at - b.at).forEach((t) => safely(t.fn)); } }
         stepEnt(bossEnt, dt);
         for (let i = 0; i < pets.length; i += 1) stepEnt(pets[i], dt);
+        if (onStep) safely(onStep, dt, time);
         stepList(fxUnder, dt); stepList(fxBack, dt); stepList(fxFront, dt);
         const sec = dt / 1000;
         for (let i = parts.length - 1; i >= 0; i -= 1) { const p = parts[i]; p.t += dt; if (p.t < 0) continue; if (p.t >= p.life) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } const d = Math.max(0, 1 - p.drag * sec); p.vx *= d; p.vy = p.vy * d + p.g * sec; p.x += (p.vx + (p.sway ? Math.sin(p.ph + p.t * 0.008) * p.sway : 0)) * sec; p.y += p.vy * sec; p.rot += p.vr * sec; }
@@ -715,7 +756,7 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         for (let i = 0; i < pets.length; i += 1) if (!pets[i].hidden) order.push(pets[i]);
         order.forEach((e) => { matrix(e, e.pose, M); const up = clamp((e.pose.z + e.jz) * 0.42, 0, 0.7); const w = M.size * (e.kind === 'boss' ? 0.78 : 0.72) * (1 - up); drawBit('shadow', M.groundX, M.ground + M.size * 0.005, w, 0, 0.62 * (1 - up * 0.8) * e.pose.a, { sy: 0.24 }); e.zy = M.ground; });
         // 내 펫 발밑 빛
-        for (let i = 0; i < pets.length; i += 1) { const e = pets[i]; if (e.mine && !e.faint && !e.hidden) { setT(1, 0, 0, 0.32, e.home.x, e.home.y); ctx.globalAlpha = 0.5 + 0.2 * Math.sin(time / 260); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(0, 0, e.home.s * 0.4, 0, TAU); ctx.stroke(); } }
+        for (let i = 0; i < pets.length; i += 1) { const e = pets[i]; if (e.mine && !e.faint && !e.hidden && !e.float) { setT(1, 0, 0, 0.32, e.home.x, e.home.y); ctx.globalAlpha = 0.5 + 0.2 * Math.sin(time / 260); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(0, 0, e.home.s * 0.4, 0, TAU); ctx.stroke(); } }
         drawList(fxBack); drawParts('back');
         ghosts.forEach((g) => { const e = g.e; const keep = [e.rot, e.jz, e.sx, e.sq]; [e.rot, e.jz, e.sx, e.sq] = [g.rot, g.jz, g.sx, g.sq]; drawBody(e, g.pose, g.alpha * (1 - g.t / g.ms), { white: g.white }); [e.rot, e.jz, e.sx, e.sq] = keep; });
         order.sort((a, b) => (a.zy + (a.kind === 'pet' && a.clip && a.pose.p > 0.25 ? 4000 : 0)) - (b.zy + (b.kind === 'pet' && b.clip && b.pose.p > 0.25 ? 4000 : 0)));
@@ -728,12 +769,41 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
             if (e.faint && e.sprite) { const c = entPoint(e, e.rig.head[0], e.rig.head[1]); drawBit('dizzy', c.x, c.y - e.home.s * 0.24, e.home.s * 0.26, (time / 1000) * 3.4, 0.95, { sy: 0.7 }); }
         });
         // 이름과 쌓인 데미지: 앞줄 펫에 가리지 않게 몸 위에 써요.
-        for (let i = 0; i < pets.length; i += 1) { const e = pets[i]; if (e.hidden || !e.name) continue; if (!e.label || Math.abs(e.label.s - e.home.s) > 2) refreshLabel(e); const y = e.home.y + e.label.name.h * 0.5; S.drawText(e.label.name, e.home.x, y, e.faint ? 0.6 : 0.95); if (e.label.dmg) S.drawText(e.label.dmg, e.home.x, y + e.label.name.h * 0.72, 0.95, e.dmgPop > time ? 1 + 0.35 * ((e.dmgPop - time) / 260) : 1); }
+        for (let i = 0; i < pets.length; i += 1) { const e = pets[i]; if (e.hidden || !e.name) continue; if (!e.label || Math.abs(e.label.s - e.home.s) > 2) refreshLabel(e); const y = e.home.y + e.label.name.h * 0.5; if (!e.float) S.drawText(e.label.name, e.home.x, y, e.faint ? 0.6 : 0.95); if (e.label.dmg) S.drawText(e.label.dmg, e.home.x, y + e.label.name.h * 0.72, 0.95, e.dmgPop > time ? 1 + 0.35 * ((e.dmgPop - time) / 260) : 1); if (crowd && S.bars && !e.float) hpBar(e, y + e.label.name.h * 0.5); }
         drawList(fxFront); drawParts('front');
         for (let i = 0; i < pets.length; i += 1) { const e = pets[i]; if (!e.tag || !e.clip) continue; const k = e.clipT; const a = Math.min(1, k / 70) * clamp((e.tag.until - k) / 160, 0, 1); if (a <= 0.01) continue; const c = entPoint(e, e.rig.foot[0], 50); const x = clamp(c.x, e.tag.t.w / 2 + 4, W - e.tag.t.w / 2 - 4); S.drawText(e.tag.t, x, Math.max(S.field.y + 6, c.y - c.s * 0.66), a, e.mine ? 1.12 : 1); }
+        if (crowd) for (let i = 0; i < pets.length; i += 1) heads(pets[i]);
         if (over.cut) drawCut(over.cut);
         if (over.flash) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = over.flash.alpha * (1 - over.flash.t / over.flash.ms); ctx.fillStyle = over.flash.color; ctx.fillRect(0, 0, canvas.width, canvas.height); }
         ctx.globalAlpha = 1;
+    };
+
+    /* ----- 여럿이 싸울 때: 체력 막대, 머리 위 표시, 말풍선 ----- */
+    const round = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+    const hpBar = (e, y) => {
+        const w = clamp(e.home.s * 0.52, 26, 92); const h = clamp(e.home.s * 0.05, 4, 8);
+        setT(1, 0, 0, 1, e.home.x - w / 2, y);
+        ctx.globalAlpha = 0.95; ctx.fillStyle = 'rgba(26,8,4,0.9)'; round(-1.5, -1.5, w + 3, h + 3, (h + 3) / 2); ctx.fill();
+        const k = clamp(e.hpShow, 0.02, 1);
+        ctx.fillStyle = k > 0.55 ? '#7be04a' : k > 0.28 ? '#ffc42e' : '#ff4a3d'; round(0, 0, Math.max(h, w * k), h, h / 2); ctx.fill();
+    };
+    const heads = (e) => {
+        if (e.hidden) return;
+        const c = entPoint(e, e.rig.head[0], e.rig.head[1]);
+        const top = Math.max(S.field.y + 10, c.y - e.home.s * 0.46);
+        if (e.mark) {
+            const age = time - e.mark.at; const pop = age < 160 ? 0.4 + 0.75 * (age / 160) : 1 + 0.15 * Math.max(0, 1 - (age - 160) / 120); const s = e.home.s * 0.36 * pop;
+            const gone = e.mark.until ? clamp((e.mark.until - time) / 200, 0, 1) : 1;
+            if (gone <= 0) e.mark = null; else if (e.mark.t) S.drawText(e.mark.t, c.x, top, gone, pop); else drawBit(e.mark.bit, c.x, top, s, 0, gone);
+        }
+        if (e.say) {
+            const left = e.say.until - time; const age = time - e.say.at;
+            if (left <= 0) { e.say = null; return; }
+            const t = e.say.t; const k = Math.min(1, age / 110) * (age < 110 ? 1.12 : 1); const a = clamp(left / 180, 0, 1);
+            const x = clamp(c.x, t.w / 2 + 6, W - t.w / 2 - 6); const y = Math.max(S.field.y + t.h * 0.5 + 2, c.y - e.home.s * (e.mark ? 0.74 : 0.5));
+            setT(1, 0, 0, 1, clamp(c.x, x - t.w / 2 + 12, x + t.w / 2 - 12), y + t.h * 0.44); ctx.globalAlpha = a; ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(6, -1); ctx.lineTo(0, 9); ctx.closePath(); ctx.fill();
+            S.drawText(t, x, y, a, k);
+        }
     };
 
     /* ----- 컷인: 펫 얼굴이 비스듬한 띠로 휙 지나가요 ----- */
@@ -845,15 +915,23 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
     const onResize = () => { if (alive) { layout(); if (!manual) render(); } };
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
 
+    /** 이 펫 그림에 필요한 크기(px) */
+    const need = (e) => (e.kind === 'boss' ? e.home.s * 1.12 : Math.max((e.goal || e.home).s, e.strike.s) * 1.1) * Math.min(window.devicePixelRatio || 1, 1.5);
     const resetEnt = (e) => { endClip(e); if (!e.faint) e.clip = null; Object.assign(e, { sx: 0, sy: 0, vx: 0, vy: 0, sq: 0, vsq: 0, rot: 0, vrot: 0, jz: 0, vz: 0, white: 0, red: 0, aura: 0, hold: 0, hidden: false }); };
     const setFaint = (e, quick) => { if (e.faint) return; e.faint = true; e.aura = 0; play(e, FAINT_CLIP); if (quick) { e.clipT = FAINT_CLIP.dur; samplePose(e.clip, e.clipT, e.pose); } };
 
     const stage = {
         S, canvas,
+        /** 화면 크기가 바뀌면 그림을 그 크기에 맞게 다시 준비해요(작게 줄여 둔 그림을 늘리면 흐릿해져요). */
+        async refit() {
+            for (const e of [bossEnt, ...pets]) {
+                const want = clamp(Math.ceil(need(e)), 96, 512); const has = e.sprite ? e.sprite.res : 0;
+                if (has && (want > has * 1.12 || want < has * 0.6)) { const im = await artOf(e.species, e.stageNo, e.shiny); if (im && alive) e.sprite = makeSprite(im, want, e.shiny); }
+            }
+        },
         /** 그림을 모두 불러와요. 이펙트 그림은 늦어도 전투를 막지 않아요. */
         async load(maxWait = 2600) {
             layout();
-            const need = (e) => (e.kind === 'boss' ? e.home.s * 1.12 : Math.max(e.home.s, e.strike.s) * 1.1) * Math.min(window.devicePixelRatio || 1, 1.5);
             const arts = Promise.all([bossEnt, ...pets].map(async (e) => { const im = await artOf(e.species, e.stageNo, e.shiny); e.sprite = makeSprite(im, need(e), e.shiny); }));
             loadImage(petFxUrl('bits')).then((im) => { bits = im; });
             loadImage(petFxUrl('props')).then((im) => { props = im; });
@@ -998,7 +1076,7 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
             const lead = [...list.filter((e) => e.mine && !e.extra), ...list.filter((e) => !(e.mine && !e.extra))].slice(0, 3);
             S.dim(0.62);
             list.forEach((e, i) => { e.aura = 1; S.at(i * 16, () => play(e, STAGE_CLIPS.power)); });
-            const gather = S.side ? { x: S.field.x + S.field.w * 0.62, y: S.field.y + S.field.h * 0.18 } : { x: S.field.x + S.field.w * 0.6, y: S.field.y + S.field.h * 0.5 };
+            const gather = crowd ? { x: bossEnt.home.x, y: S.field.y + S.field.h * 0.1 } : S.side ? { x: S.field.x + S.field.w * 0.62, y: S.field.y + S.field.h * 0.18 } : { x: S.field.x + S.field.w * 0.6, y: S.field.y + S.field.h * 0.5 };
             S.draw(980, (t, k) => { const r = 20 + 74 * k; list.forEach((e, i) => { const c = S.top(e); const q = (t / 420 + i * 0.37) % 1; drawBit('sparkle', lerp(c.x, gather.x, q), lerp(c.y, gather.y, q * q), 22 * (1 - q * 0.5), t * 0.01, 0.9, { add: true }); drawGlow(e.glow, lerp(c.x, gather.x, q), lerp(c.y, gather.y, q * q), 24, 0.7); }); drawGlow('#ffffff', gather.x, gather.y, r * 1.2, 0.9); list.forEach((e, i) => drawGlow(e.glow, gather.x + Math.cos(t * 0.012 + i) * r * 0.5, gather.y + Math.sin(t * 0.012 + i) * r * 0.5, r, 0.5)); });
             await stage.wait(620);
             cutIn(lead, 640, {});
@@ -1039,7 +1117,7 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
             S.zoom(1.1, 620, c);
             play(bossEnt, STAGE_CLIPS.rage);
             S.draw(640, (t, k) => { const p = S.point(bossEnt, bossEnt.rig.head[0] + 26, bossEnt.rig.head[1] - 24); drawBit('anger', p.x, p.y, bossEnt.home.s * 0.2 * (0.8 + 0.2 * Math.sin(t * 0.03)), 0, Math.min(1, k * 5)); });
-            S.sheet('ring-fight', c.x, c.y, { w: bossEnt.home.s * 1.9, delay: 120 });
+            S.sheet('ring-fight', c.x, c.y, { w: bossEnt.home.s * 1.9, delay: 120, layer: crowd ? 'back' : 'front' });
             S.shake(8, 500);
             await stage.wait(600);
             S.dim(0.25);
@@ -1064,6 +1142,32 @@ export function createPetStage({ root, field, members, boss, mine = () => false,
         async cheer(ms) { pets.forEach((e) => { if (!e.faint) play(e, WIN_CLIPS[e.species] || WIN_CLIPS.emberkit); }); S.burst(['star', 'star2', 'sparkle'], S.center(pets[0]).x, S.center(pets[0]).y, 16, { speed: pets[0].home.s * 1.6, s: pets[0].home.s * 0.12, life: 1000, g: pets[0].home.s }); await stage.wait(ms); pets.forEach((e) => { if (!e.faint) endClip(e); }); },
         lose() { S.dim(0.4); play(bossEnt, bossClip(bossEnt.species, true), { ctx: { target: null, targets: [], quiet: true } }); },
         cutIn,
+        relabel() { pets.forEach((e) => { e.label = null; }); },
+        /** 대기실: 친구가 들어오고 나갈 때 무대에 세우고 빼요. */
+        async addPet(m) {
+            if (byId[m.id] || !alive) return byId[m.id] || null;
+            const e = petEnt(m);
+            e.no = pets.length + 1; e.hidden = true;
+            pets.push(e); byId[m.id] = e;
+            layout();
+            sheetsFor([m], bossInfo, boss.type).forEach((n) => { if (!sheets[n]) loadImage(petFxUrl(n)).then((im) => { sheets[n] = im; }); });
+            const im = await artOf(e.species, e.stageNo, e.shiny);
+            if (!alive || byId[m.id] !== e) return null;
+            e.sprite = makeSprite(im, need(e), e.shiny);
+            e.hidden = false;
+            void play(e, ENTER_CLIP);
+            S.at(470, () => S.dust(e.home.x, e.home.y, e.home.s * 0.8, { alpha: 0.8 }));
+            return e;
+        },
+        removePet(id) {
+            const i = pets.findIndex((e) => e.id === id);
+            if (i < 0) return;
+            const [e] = pets.splice(i, 1);
+            delete byId[id];
+            endClip(e);
+            pets.forEach((x, k) => { x.no = k + 1; });
+            layout();
+        },
         petSpot: (id) => (byId[id] ? S.center(byId[id]) : null),
         bossSpot: () => ({ ...S.center(bossEnt), s: bossEnt.home.s }),
         play, byId, bossEnt, pets,

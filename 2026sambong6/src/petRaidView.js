@@ -7,7 +7,10 @@
  */
 import './petRaid.css';
 import { PET_GUARD_SKILLS, PET_HEAL_SKILLS, PET_MAX_POWER, PET_ROLES, PET_ROLE_SKILLS, PET_SKILL_NAMES, PET_SPECIES, PET_TYPES, grantPetExp, petAt, petBoxMainIndex, petBoxPut, petBoxRefs, petBoxToDoc, sanitizePetBox } from './lib/petGame.js';
-import { petArtHtml, petImageUrl } from './lib/petArt.js';
+import { petArtHtml, petFxUrl, petImageUrl } from './lib/petArt.js';
+import { FX_SCENES } from './lib/petFx.js';
+import { roundMs } from './lib/petMotion.js';
+import { createPetStage, createPlainStage, preloadStage } from './petStage.js';
 import {
     RAID_MAX_PARTY,
     RAID_MIN_PARTY,
@@ -172,7 +175,8 @@ export function createPetRaidView(ctx) {
             const cur = myParty();
             // 준비가 늦어 방에서 나오게 됐으면 알려 줘요.
             if (was && !cur && !leaving && was.status === 'open' && was.waitId === me() && parties.some((x) => x.id === was.id && x.members.length > 0)) deps.toast('준비가 늦어서 탐험 방에서 나왔어요.');
-            if (cur) loadBank();
+            // 방에 모이는 동안 문제와 전투 그림을 미리 내려받아요(출발하면 바로 보이게).
+            if (cur) { loadBank(); if (cur.status === 'open') preloadStage(cur.members, raidBossOf(raidCfg(), cur.stage)); }
             snapWaiters.splice(0).forEach((fn) => fn());
             if (!playing) ctx.render();
             void maybePlay();
@@ -506,37 +510,49 @@ export function createPetRaidView(ctx) {
         return petImageUrl(sp, Number(st) || 1, sh === 's');
     }
 
+    /** 전투 무대(캔버스)를 만들어요. 그림 무대를 못 쓰는 기기에서는 숫자만 보여 주는 간단한 무대로 바꿔요. */
+    function makeStage(root, run, calm) {
+        try {
+            const stage = createPetStage({ root, field: root.querySelector('.raid-fx-field'), members: run.members, boss: run.boss, mine: (m) => raidOwner(m) === me(), calm, backdrop: root.querySelector('.raid-fx-bg') });
+            run.members.forEach((m) => { const role = PET_SPECIES[m.species] && PET_SPECIES[m.species].role; if (role) stage.setRole(m.id, PET_ROLES[role].emoji); });
+            return stage;
+        } catch (e) {
+            console.warn('petRaid stage', e);
+            return createPlainStage({ root });
+        }
+    }
+
     /**
-     * 전투를 보여 줘요. 퀴즈를 기다리는 전투(sim.pending)면 거기서 OX 퀴즈를 내고, 답이 모이면 이어서 보여 줘요.
+     * 전투를 보여 줘요. 펫과 보스의 움직임은 petStage.js 가 그리고, 여기는 숫자·체력·미터기·퀴즈를 맡아요.
+     * 퀴즈를 기다리는 전투(sim.pending)면 거기서 OX 퀴즈를 내고, 답이 모이면 이어서 보여 줘요.
      * @returns {Promise<{ run, sim } | null>} 끝까지 본 전투(방이 사라져 못 봤으면 null)
      */
     async function playBattle(run, sim) {
         // 전투는 화면 전체를 덮어요(되는 기기에서는 진짜 전체 화면으로 바꿔요).
         const host = document.body;
-        // 기기에서 '움직임 줄이기'를 켜 두어도 전투는 같은 속도로 보여 줘요(화면 흔들림만 CSS에서 꺼요).
-        const reduce = false;
+        // 기기에서 '움직임 줄이기'를 켜 두면 화면 흔들림과 번쩍임을 줄여요(전투 빠르기는 같아요).
+        const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
         const color = TYPE_COLOR[run.boss.type] || '#fff';
         const el = document.createElement('div');
-        // 펫이 많으면(9마리부터) 체력 줄을 얇게 해서 보스가 가려지지 않게 해요.
+        // 펫이 많으면(9마리부터) 체력 줄을 얇게 해서 무대가 좁아지지 않게 해요.
         el.className = `raid-fx type-${run.boss.type}${run.members.length > 8 ? ' is-crowd' : ''}${(Number(run.rules) || 0) >= 7 ? ' has-omen' : ''}`;
         el.style.setProperty('--boss', color);
+        if (FX_SCENES[run.boss.type]) {
+            el.style.setProperty('--scene', `url("${petFxUrl(`bg-${run.boss.type}`)}")`);
+            el.style.setProperty('--scene-x', `${FX_SCENES[run.boss.type]}%`);
+        }
         el.innerHTML = `
-            <div class="raid-fx-bg" aria-hidden="true"><i></i><i></i></div>
+            <div class="raid-fx-bg" aria-hidden="true"><i></i></div>
             <button type="button" class="raid-fx-skip">건너뛰기 ▸▸</button>
             <div class="raid-fx-top">
                 <p class="raid-fx-stage">STAGE ${run.stage}</p>
                 <p class="raid-fx-name">${PET_TYPES[run.boss.type].emoji} ${esc(run.boss.name)}</p>
-                <div class="raid-fx-hp"><i style="width:100%"></i><span>${run.boss.hp.toLocaleString()}</span></div>
+                <div class="raid-fx-hp"><u style="width:100%"></u><i style="width:100%"></i><span>${run.boss.hp.toLocaleString()}</span></div>
                 <p class="raid-fx-omen" aria-hidden="true"></p>
             </div>
-            <div class="raid-fx-boss"><img src="${bossArtUrl(run.boss.art)}" alt="" draggable="false"></div>
+            <div class="raid-fx-field" aria-hidden="true"></div>
             <div class="raid-fx-layer" aria-hidden="true"></div>
-            <div class="raid-fx-team">${run.members.map((m) => `
-                <span class="raid-fx-pet type-${m.type}${m.owner ? ' is-extra' : ''}" data-id="${esc(m.id)}" style="--c:${TYPE_COLOR[m.type]}">
-                    ${petArtHtml({ species: m.species, stage: m.stage, shiny: m.shiny, normalLook: m.normalLook, eager: true })}
-                    <b>${PET_SPECIES[m.species] && PET_SPECIES[m.species].role ? `<i class="raid-fx-role">${PET_ROLES[PET_SPECIES[m.species].role].emoji}</i>` : ''}${esc(m.name)}</b>
-                    <em data-dmg></em>
-                </span>`).join('')}</div>
+            <p class="raid-fx-combo" aria-hidden="true"><b>0</b> HIT</p>
             <div class="raid-fx-meter" aria-label="체력과 데미지">${run.members.map((m) => `
                 <p class="raid-fx-mrow${raidOwner(m) === me() ? ' is-me' : ''}" data-hp-id="${esc(m.id)}"><b><i class="raid-fx-plan" data-plan></i>${esc(m.owner ? `${m.name}·${m.petName}` : m.name)}</b><span class="raid-fx-mbar"><i style="width:100%"></i><em>${fxMaxHp(run, m)}</em></span><small title="입힌 데미지">⚔️<u data-dealt>0</u></small><small title="막은 데미지" hidden>🛡️<u data-blocked>0</u></small><small title="채운 체력" hidden>💚<u data-healed>0</u></small></p>`).join('')}</div>
             <p class="raid-fx-phase"></p>
@@ -557,11 +573,12 @@ export function createPetRaidView(ctx) {
             const row = el.querySelector(`[data-hp-id="${CSS.escape(id)}"]`);
             if (!row) return;
             const ratio = hpOf[id] / (maxHpOf[id] || 1);
-            row.querySelector('i').style.width = `${ratio * 100}%`;
+            row.querySelector('.raid-fx-mbar i').style.width = `${ratio * 100}%`;
             row.querySelector('em').textContent = hpOf[id] > 0 ? hpOf[id].toLocaleString() : '쓰러짐';
             row.classList.toggle('is-low', ratio > 0 && ratio <= 0.35);
             row.classList.toggle('is-out', hpOf[id] <= 0);
         };
+        const standing = () => run.members.filter((m) => hpOf[m.id] > 0).map((m) => m.id);
         // 규칙 7: 보스 예고 줄과 사람마다 고른 작전
         const tactics = (Number(run.rules) || 0) >= 7;
         const moves = tactics ? raidOmen(run.omen, run.boss.aoe) : [];
@@ -586,22 +603,22 @@ export function createPetRaidView(ctx) {
             });
             return Object.values(RAID_PLANS).filter((pl) => count[pl.id]).map((pl) => `${pl.emoji} ${pl.name} ${count[pl.id]}명`).join(' · ');
         };
+        const stage = makeStage(el, run, calm);
         let skipped = false;
-        el.querySelector('.raid-fx-skip').addEventListener('click', () => { skipped = true; });
-        const pause = (ms) => (skipped || reduce ? Promise.resolve() : wait(ms));
-        const bossEl = el.querySelector('.raid-fx-boss');
+        el.querySelector('.raid-fx-skip').addEventListener('click', () => { skipped = true; stage.skip(); });
+        const goOn = () => { skipped = false; stage.resume(); };
+        const pause = (ms) => (skipped ? Promise.resolve() : stage.wait(ms));
+        /** 연출이 어디선가 잘못돼도 전투는 끝까지 가요(끝까지 봐야 보상을 받아요). */
+        const safe = async (fn) => { try { return await fn(); } catch (e) { console.warn('petRaid stage', e); return undefined; } };
         const layer = el.querySelector('.raid-fx-layer');
         const hpBar = el.querySelector('.raid-fx-hp i');
+        const hpGhost = el.querySelector('.raid-fx-hp u');
         const hpText = el.querySelector('.raid-fx-hp span');
         const banner = el.querySelector('.raid-fx-banner');
-        const petEl = (id) => el.querySelector(`.raid-fx-pet[data-id="${CSS.escape(id)}"]`);
-        const center = (node) => {
-            const a = node.getBoundingClientRect();
-            const b = el.getBoundingClientRect();
-            return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2 };
-        };
         const pop = (node, cls, ms = 400) => { if (!node) return; node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); setTimeout(() => node.classList.remove(cls), ms); };
-        /** 떠오르는 숫자. who 를 주면 누가 때렸는지 이름표가 같이 떠요. */
+        const buzz = (pattern) => { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) { /* 진동 없는 기기 */ } };
+        /** 떠오르는 숫자. who 를 주면 이름표가 같이 떠요. */
+        let viewW = el.clientWidth;
         const float = (text, x, y, cls, who = '') => {
             if (skipped) return;
             const n = document.createElement('span');
@@ -610,14 +627,17 @@ export function createPetRaidView(ctx) {
             const b = document.createElement('b');
             b.textContent = text;
             n.appendChild(b);
-            n.style.left = `${x}px`;
+            // 화면 밖으로 잘리지 않게 안쪽으로 당겨요.
+            n.style.left = `${Math.max(46, Math.min(viewW - 46, x))}px`;
             n.style.top = `${y}px`;
             layer.appendChild(n);
             setTimeout(() => n.remove(), 1250);
         };
         const setHp = (hp) => {
-            hpBar.style.width = `${Math.max(0, (hp / sim.bossMaxHp) * 100)}%`;
-            hpText.textContent = Math.max(0, hp).toLocaleString();
+            const width = `${Math.max(0, (hp / sim.bossMaxHp) * 100)}%`;
+            hpBar.style.width = width;
+            hpGhost.style.width = width;
+            hpText.textContent = Math.max(0, Math.round(hp)).toLocaleString();
         };
         const say = async (text, cls, ms) => {
             banner.textContent = text;
@@ -643,11 +663,13 @@ export function createPetRaidView(ctx) {
             const hl = row.querySelector('[data-healed]');
             if (hl && healedOf[id] > 0) hl.parentElement.hidden = false;
             if (hl && hl.textContent !== (healedOf[id] || 0).toLocaleString()) { hl.textContent = (healedOf[id] || 0).toLocaleString(); pop(hl, 'is-up', 300); }
+            stage.setDamage(id, total[id] ? total[id].toLocaleString() : '');
         };
         const skillOf = {};
         const guardOf = {};
         const speciesOf = {};
         run.members.forEach((m) => { nameOf[m.id] = m.name; speciesOf[m.id] = m.species; total[m.id] = 0; skillOf[m.id] = PET_SKILL_NAMES[m.species] || []; guardOf[m.id] = (PET_GUARD_SKILLS[m.species] || {}).name || ''; });
+        const skillName = (h) => (skillOf[h.by] || [])[Math.max(0, Math.min(2, Number(h.skill) || 0))] || '';
         /** 오른쪽 위 기록: 누가 얼마를 때렸는지 최근 4줄 */
         const log = (who, dmg, cls) => {
             const row = document.createElement('p');
@@ -657,6 +679,16 @@ export function createPetRaidView(ctx) {
             row.append(a, d);
             feed.prepend(row);
             while (feed.children.length > 4) feed.lastChild.remove();
+        };
+        /** 이어 맞히기: 우리 팀이 한 턴에 몇 번 때렸는지 */
+        const comboEl = el.querySelector('.raid-fx-combo');
+        let combo = 0;
+        const hitCombo = (n) => {
+            combo = n;
+            if (n < 2) { comboEl.classList.remove('is-on'); return; }
+            comboEl.firstChild.textContent = n;
+            comboEl.classList.add('is-on');
+            pop(comboEl.firstChild, 'is-up', 200);
         };
 
         /** 지금까지의 전투 결과대로 체력·미터기를 맞춰요(건너뛰었을 때·퀴즈 앞에서). */
@@ -669,81 +701,94 @@ export function createPetRaidView(ctx) {
             });
             run.members.forEach((m) => setMemberHp(m.id, left[m.id]));
             // 미터기도 전투 결과 합계로 맞춰요.
-            run.members.forEach((m) => { total[m.id] = (sim.dealt && sim.dealt[m.id]) || 0; saved[m.id] = (sim.blocked && sim.blocked[m.id]) || 0; healedOf[m.id] = (sim.healed && sim.healed[m.id]) || 0; setMeter(m.id); const pe = petEl(m.id); const sum = pe && pe.querySelector('[data-dmg]'); if (sum) sum.textContent = total[m.id].toLocaleString(); });
+            run.members.forEach((m) => { total[m.id] = (sim.dealt && sim.dealt[m.id]) || 0; saved[m.id] = (sim.blocked && sim.blocked[m.id]) || 0; healedOf[m.id] = (sim.healed && sim.healed[m.id]) || 0; setMeter(m.id); });
             setHp(sim.bossHp);
-            run.members.forEach((m) => { const pe = petEl(m.id); if (pe && !sim.alive.includes(m.id)) pe.classList.add('is-faint'); });
+            hitCombo(0);
+            stage.setAlive(sim.alive);
         };
 
         /** 이 구간(rounds)을 보여 주는 데 걸리는 시간(어림). 퀴즈 마감 시간을 기기마다 비슷하게 맞추려고 써요. */
-        const estMs = (rounds) => rounds.reduce((t, rd) => {
-            if (rd.quiz !== undefined) return t + 2700;
-            const gap = Math.max(130, Math.min(220, 1900 / Math.max(1, rd.hits.length)));
-            return t + rd.hits.length * gap + 420 + (rd.boss.length ? 1090 : 0) + (rd.heals && rd.heals.length ? 520 : 0) + (rd.buff || rd.shield ? 700 : 0);
-        }, 0);
+        const bossSpecies = String(run.boss.art || '').split('_')[0];
+        const estMs = (rounds) => rounds.reduce((t, rd) => t + roundMs(rd, speciesOf, bossSpecies), 0);
+
+        let hp = sim.bossMaxHp;
+        let slot = 0;
+        let watching = false;
+        let toldFaint = false;
+        let ended = false;
+        /** 보스 체력이 0이 되는 순간: 느려지면서 확 다가가요. */
+        const checkEnd = () => { if (ended || hp > 0 || skipped) return; ended = true; stage.finishBlow(); buzz([30, 30, 120]); };
+        /** 펫이 다쳤을 때: 체력·숫자·막기·쓰러짐 */
+        const hurtPet = (h, at, all, ult) => {
+            setMemberHp(h.target, hpOf[h.target] - h.dmg);
+            const y = at.y - Math.min(64, at.s * 0.5);
+            if (h.guard) {
+                // 막기 기술: 막은 만큼·되받아친 만큼을 보여 줘요.
+                const gName = guardOf[h.target] || '막기';
+                float(h.dmg > 0 ? `-${h.dmg.toLocaleString()}` : 'MISS', at.x, y, 'is-guard', `🛡️ ${gName} · ${h.blocked.toLocaleString()} 막음`);
+                saved[h.target] = (saved[h.target] || 0) + h.blocked;
+                log(`${nameOf[h.target] || ''} ${gName}`, `🛡️${h.blocked.toLocaleString()}`, 'is-guard');
+                if (h.counter) {
+                    stage.counter(h.target, (p) => {
+                        hp = Math.max(0, hp - h.counter);
+                        setHp(hp);
+                        float(`↩${h.counter.toLocaleString()}`, p.x, p.y - 20, 'is-strong', `${nameOf[h.target] || ''} 반격`);
+                        total[h.target] = (total[h.target] || 0) + h.counter;
+                        setMeter(h.target);
+                        checkEnd();
+                    });
+                }
+                setMeter(h.target);
+            } else {
+                float(`-${h.dmg.toLocaleString()}`, at.x, y, all && !ult ? 'is-hurt' : 'is-hurt is-big');
+            }
+            if (h.faint && h.target === me()) watching = true;
+            if (h.faint) log(nameOf[h.target] || '', '쓰러짐', 'is-hurt');
+        };
+        const redFlash = (single) => {
+            const red = document.createElement('i');
+            red.className = `raid-fx-red${single ? ' is-single' : ''}`;
+            el.appendChild(red);
+            setTimeout(() => red.remove(), 620);
+        };
 
         /** 퀴즈 결과: 합동 필살기(성공) 또는 보스 필살기(실패) */
         const playUlt = async (round) => {
             const tally = (run.log && run.log[round.quiz]) || null;
             const info = tally ? `정답은 ${tally.a === 'X' ? '❌' : '⭕'} · ${tally.t}명 중 ${tally.r}명 정답` : '';
-            const bc = center(bossEl);
             const teamPlan = showPlans(run.plans && run.plans[round.quiz]);
             if (teamPlan) log('작전', teamPlan.replace(/ (총공격|균형|버티기)/g, ''), 'is-buff');
             if (round.ok) {
                 phase.textContent = `퀴즈 성공! ${info}`;
                 phase.className = 'raid-fx-phase is-team';
-                await say('⭕ 합동 필살기!', 'is-win', 1100);
-                if (skipped) return;
-                round.hits.forEach((h) => pop(petEl(h.by), 'is-attack', 420));
-                const beam = document.createElement('i');
-                beam.className = 'raid-fx-ult';
-                beam.style.left = `${bc.x}px`;
-                beam.style.top = `${bc.y}px`;
-                layer.appendChild(beam);
-                setTimeout(() => beam.remove(), 900);
-                await pause(420);
-                const sum = round.hits.reduce((t, h) => t + h.dmg, 0);
-                round.hits.forEach((h) => { total[h.by] = (total[h.by] || 0) + h.dmg; setMeter(h.by); const pe = petEl(h.by); const em = pe && pe.querySelector('[data-dmg]'); if (em) em.textContent = total[h.by].toLocaleString(); });
-                setHp(round.bossHp);
-                pop(bossEl, 'is-hit-crit', 420);
-                pop(el, 'is-shake', 320);
-                float(`💥${sum.toLocaleString()}`, bc.x, bc.y - 40, 'is-crit', '합동 필살기');
-                log('합동 필살기', sum.toLocaleString(), 'is-crit');
-                try { if (navigator.vibrate) navigator.vibrate([30, 20, 30, 20, 90]); } catch (_) { /* 진동 없는 기기 */ }
-                await pause(1100);
+                const title = say('⭕ 합동 필살기!', 'is-win', 560);
+                await safe(() => stage.teamUlt(round.hits.map((h) => h.by), (at) => {
+                    const sum = round.hits.reduce((t, h) => t + h.dmg, 0);
+                    round.hits.forEach((h) => { total[h.by] = (total[h.by] || 0) + h.dmg; setMeter(h.by); });
+                    hp = round.bossHp;
+                    setHp(hp);
+                    float(`💥${sum.toLocaleString()}`, at.x, at.y - 40, 'is-crit is-ult', '합동 필살기');
+                    log('합동 필살기', sum.toLocaleString(), 'is-crit');
+                    buzz([30, 20, 30, 20, 90]);
+                    checkEnd();
+                }));
+                await title;
                 return;
             }
             phase.textContent = `퀴즈 실패… ${info}`;
             phase.className = 'raid-fx-phase is-boss';
-            await say(`❌ ${run.boss.name}의 필살기!`, 'is-lose', 1100);
-            if (skipped) return;
-            pop(bossEl, 'is-windup', 380);
-            await pause(360);
-            pop(bossEl, 'is-strike', 520);
-            await pause(170);
-            if (skipped) return;
-            const red = document.createElement('i');
-            red.className = 'raid-fx-red';
-            el.appendChild(red);
-            setTimeout(() => red.remove(), 620);
-            const wave = document.createElement('i');
-            wave.className = 'raid-fx-wave';
-            wave.style.left = `${bc.x}px`;
-            wave.style.top = `${bc.y}px`;
-            layer.appendChild(wave);
-            setTimeout(() => wave.remove(), 600);
-            pop(el, 'is-quake', 420);
-            try { if (navigator.vibrate) navigator.vibrate([60, 30, 120]); } catch (_) { /* 진동 없는 기기 */ }
-            round.boss.forEach((h) => {
-                const pe = petEl(h.target);
-                if (!pe) return;
-                const pc = center(pe);
-                pop(pe, 'is-hurt', 460);
-                setMemberHp(h.target, hpOf[h.target] - h.dmg);
-                float(`-${h.dmg.toLocaleString()}`, pc.x, pc.y - 30, 'is-hurt is-big');
-                if (h.faint) { pe.classList.add('is-faint'); log(nameOf[h.target] || '', '쓰러짐', 'is-hurt'); }
-            });
-            log(`${run.boss.name} 필살기`, '전체', 'is-hurt');
-            await pause(900);
+            const title = say(`❌ ${run.boss.name}의 필살기!`, 'is-lose is-boss', 900);
+            await safe(() => stage.bossRage());
+            if (!skipped) {
+                let first = true;
+                const by = Object.fromEntries(round.boss.map((h) => [h.target, h]));
+                await safe(() => stage.bossAttack({ all: true, ult: true, targets: round.boss.map((h) => ({ id: h.target, guard: !!h.guard, faint: !!h.faint, big: true })), onHit: (id, at) => {
+                    if (first) { first = false; redFlash(false); pop(el, 'is-quake', 420); buzz([60, 30, 120]); log(`${run.boss.name} 필살기`, '전체', 'is-hurt'); }
+                    hurtPet(by[id], at, true, true);
+                } }));
+            }
+            stage.calmDown();
+            await title;
         };
 
         /**
@@ -840,18 +885,17 @@ export function createPetRaidView(ctx) {
         };
 
         try {
-            await pause(250);
+            await safe(() => stage.load());
+            await safe(() => stage.start());
             showOmen(1);
             const opening = showPlans();
             if (opening) { phase.textContent = opening; phase.className = 'raid-fx-phase is-team'; }
-            await say(`${run.members.length}마리 출격!`, '', 900);
-            let hp = sim.bossMaxHp;
-            let slot = 0;
-            let watching = false;
+            await Promise.all([safe(() => stage.enter()), say(`${run.members.length}마리 출격!`, '', 1000)]);
             let from = 0;
             let turn = 0;
             let segStart = Date.now();
             let lost = false;
+            let cutTurn = -9; // 내 펫 컷인을 마지막으로 보여 준 턴
             for (;;) {
             for (let r = from; r < sim.rounds.length; r += 1) {
                 const round = sim.rounds[r];
@@ -864,203 +908,87 @@ export function createPetRaidView(ctx) {
                 turn += 1;
                 showOmen(turn);
                 // 규칙 6: 서포트의 응원 함성(공격 ↑)·방울 가드(받는 데미지 ↓)를 먼저 보여 줘요.
-                if ((round.buff || round.shield) && !skipped) {
+                if (round.buff || round.shield) {
                     const parts = [];
                     if (round.buff) parts.push(`🎐 ${roleSkillName(speciesOf[round.buff.by], 'buff', '응원')}! 공격 +${round.buff.atk}%`);
                     if (round.shield) parts.push(`🔔 ${roleSkillName(speciesOf[round.shield.by], 'shield', '가드')}! 받는 데미지 −${round.shield.def}%`);
                     phase.textContent = `${turn}턴 · ${parts.join(' · ')}`;
                     phase.className = 'raid-fx-phase is-team is-buff';
                     [round.buff, round.shield].filter(Boolean).forEach((b) => {
-                        pop(petEl(b.by), 'is-buff', 600);
                         log(`${nameOf[b.by] || ''} ${b === round.buff ? roleSkillName(speciesOf[b.by], 'buff', '응원') : roleSkillName(speciesOf[b.by], 'shield', '가드')}`, b === round.buff ? `⚔️+${b.atk}%` : `🛡️−${b.def}%`, 'is-buff');
                     });
-                    el.querySelectorAll('.raid-fx-pet:not(.is-faint)').forEach((pe) => pop(pe, round.buff ? 'is-buffed' : 'is-shielded', 650));
-                    await pause(700);
+                    await safe(() => stage.buff([round.buff && { by: round.buff.by, kind: 'buff' }, round.shield && { by: round.shield.by, kind: 'shield' }].filter(Boolean), standing()));
+                    if (skipped) break;
                 }
-                // 우리 팀 공격: 차례로 속성 빛줄기를 쏴요. 숫자는 자리를 바꿔 가며 띄워 겹치지 않게 해요.
+                // 우리 팀 공격: 펫마다 자기 기술로 때려요. 여러 번 때리는 기술은 체력이 나눠 깎이고, 마지막 한 방에 숫자가 떠요.
                 phase.textContent = `${turn}턴 · 우리 팀 공격!`;
                 phase.className = 'raid-fx-phase is-team';
-                const gap = Math.max(130, Math.min(220, 1900 / round.hits.length));
-                const bc = center(bossEl);
-                const br = bossEl.getBoundingClientRect();
-                round.hits.forEach((h, i) => {
-                    setTimeout(() => {
-                        if (skipped) return;
-                        const pe = petEl(h.by);
-                        if (!pe) return;
-                        const pc = center(pe);
-                        pop(pe, 'is-attack', 320);
-                        const shot = document.createElement('i');
-                        const sk = Math.max(0, Math.min(2, Number(h.skill) || 0));
-                        shot.className = `raid-fx-shot is-s${sk}${h.crit ? ' is-crit' : ''}`;
-                        if (sk >= 1) {
-                            // 두 번째·세 번째 기술은 빛줄기가 함께 나가요.
-                            const beam = document.createElement('i');
-                            beam.className = `raid-fx-beam is-s${sk}`;
-                            beam.style.setProperty('--c', pe.style.getPropertyValue('--c'));
-                            beam.style.left = `${pc.x}px`;
-                            beam.style.top = `${pc.y}px`;
-                            beam.style.width = `${Math.hypot(bc.x - pc.x, bc.y - pc.y)}px`;
-                            beam.style.transform = `rotate(${Math.atan2(bc.y - pc.y, bc.x - pc.x)}rad)`;
-                            layer.appendChild(beam);
-                            setTimeout(() => beam.remove(), 360);
-                        }
-                        shot.style.setProperty('--c', pe.style.getPropertyValue('--c'));
-                        shot.style.left = `${pc.x}px`;
-                        shot.style.top = `${pc.y}px`;
-                        layer.appendChild(shot);
-                        const anim = shot.animate([
-                            { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 1 },
-                            { transform: `translate(calc(-50% + ${bc.x - pc.x}px), calc(-50% + ${bc.y - pc.y}px)) scale(${h.crit ? 1.9 : 1.2})`, opacity: 1 },
-                        ], { duration: 210, easing: 'cubic-bezier(.5,0,.9,.5)' });
-                        anim.onfinish = () => {
-                            shot.remove();
-                            if (skipped) return;
-                            hp = Math.max(0, hp - h.dmg);
-                            setHp(hp);
-                            // 보스가 맞는 모션: 하얗게 번쩍이며 뒤로 밀려요(치명타는 더 크게).
-                            pop(bossEl, h.crit ? 'is-hit-crit' : 'is-hit', h.crit ? 420 : 260);
-                            const hx = bc.x + (Math.random() * 0.5 - 0.25) * br.width;
-                            const hy = bc.y + (Math.random() * 0.4 - 0.2) * br.height;
-                            const burst = document.createElement('i');
-                            burst.className = `raid-fx-burst${h.crit || sk === 2 ? ' is-crit' : ''}`;
-                            burst.style.setProperty('--c', pe.style.getPropertyValue('--c'));
-                            burst.style.left = `${hx}px`;
-                            burst.style.top = `${hy}px`;
-                            layer.appendChild(burst);
-                            setTimeout(() => burst.remove(), 420);
-                            const cut = document.createElement('i');
-                            cut.className = `raid-fx-cut${h.crit ? ' is-crit' : ''}`;
-                            cut.style.left = `${hx}px`;
-                            cut.style.top = `${hy}px`;
-                            cut.style.setProperty('--r', `${Math.floor(Math.random() * 120 - 60)}deg`);
-                            layer.appendChild(cut);
-                            setTimeout(() => cut.remove(), 300);
-                            // 누가 얼마를 때렸는지: 보스 양옆으로 번갈아 띄워요.
-                            const col = slot % 4;
-                            slot += 1;
-                            // 왼쪽 가장자리에는 체력 줄이 있어서, 숫자는 보스 위쪽과 오른쪽에 띄워요.
-                            const fx = bc.x + br.width * [-0.1, 0.3, 0.1, 0.42][col];
-                            const fy = bc.y - br.height * [0.4, 0.3, 0.16, 0.06][col];
-                            const cls = h.crit ? 'is-crit' : h.mult > 1 ? 'is-strong' : h.mult < 1 ? 'is-weak' : '';
-                            const skName = skillOf[h.by] && skillOf[h.by][sk] ? skillOf[h.by][sk] : '';
-                            float(`${h.crit ? '💥' : ''}${h.dmg.toLocaleString()}`, fx, fy, cls, `${nameOf[h.by] || ''}${skName ? ` · ${skName}` : ''}`);
-                            log(`${nameOf[h.by] || ''}${skName ? ` ${skName}` : ''}`, `${h.crit ? '치명타 ' : ''}${h.dmg.toLocaleString()}`, cls);
-                            if (sk === 2) pop(el, 'is-shake', 320);
-                            total[h.by] = (total[h.by] || 0) + h.dmg;
-                            const sum = pe.querySelector('[data-dmg]');
-                            if (sum) { sum.textContent = total[h.by].toLocaleString(); pop(sum, 'is-up', 300); }
-                            setMeter(h.by);
-                            if (h.crit) pop(el, 'is-shake', 320);
-                        };
-                    }, i * gap);
-                });
-                await pause(round.hits.length * gap + 420);
+                hitCombo(0);
+                const boss = stage.bossSpot();
+                viewW = el.clientWidth;
+                const wide = viewW > el.clientHeight; // 세로 화면은 오른쪽 위에 기록이 있어서 숫자를 왼쪽·아래로
+                const cut = turn - cutTurn >= RAID_SEGMENT ? round.hits.find((h) => h.by === me() && Number(h.skill) === 2) || null : null;
+                if (cut) cutTurn = turn;
+                const paid = new Map();
+                await safe(() => stage.teamAttack(round.hits, {
+                    nameOf: skillName,
+                    spotlight: cut,
+                    onHit: (h, at, isLast, n, count) => {
+                        const part = isLast ? h.dmg - (paid.get(h) || 0) : Math.floor(h.dmg * (count === 2 ? 0.35 : 0.22));
+                        paid.set(h, (paid.get(h) || 0) + part);
+                        hp = Math.max(0, hp - part);
+                        setHp(hp);
+                        hitCombo(combo + 1);
+                        if (!isLast) return;
+                        // 숫자는 보스 둘레에 번갈아 띄워 겹치지 않게 해요.
+                        const col = slot % 4;
+                        slot += 1;
+                        const cls = h.crit ? 'is-crit' : h.mult > 1 ? 'is-strong' : h.mult < 1 ? 'is-weak' : '';
+                        const mine = raidOwner(run.members.find((m) => m.id === h.by) || {}) === me();
+                        float(`${h.crit ? '💥' : ''}${h.dmg.toLocaleString()}`, boss.x + boss.s * (wide ? [-0.24, 0.26, 0.02, 0.42] : [-0.28, 0.1, -0.08, 0.3])[col], boss.y - boss.s * (wide ? [0.34, 0.42, 0.22, 0.1] : [0.32, 0.27, 0.12, -0.04])[col], `${cls}${mine ? ' is-mine' : ''}`, mine ? `${nameOf[h.by] || ''} · ${skillName(h)}` : h.crit ? '치명타!' : '');
+                        log(`${nameOf[h.by] || ''} ${skillName(h)}`, `${h.crit ? '치명타 ' : ''}${h.dmg.toLocaleString()}`, cls);
+                        total[h.by] = (total[h.by] || 0) + h.dmg;
+                        setMeter(h.by);
+                        checkEnd();
+                    },
+                }));
+                if (skipped) break;
                 setHp(round.bossHp);
                 hp = round.bossHp;
-                // 보스의 공격: 몸을 웅크렸다가 덮치고, 화면이 빨갛게 번쩍여요.
-                if (round.boss.length && !skipped) {
+                // 보스의 공격: 한 마리를 노리면 그 앞까지 달려들고, 전체 공격이면 온 무대를 덮쳐요.
+                if (round.boss.length) {
                     const all = round.bossMove === 'all' || (!round.bossMove && round.boss.length > 1);
+                    const tk = !all && round.boss[0].taunt ? round.boss[0] : null;
                     phase.textContent = `${run.boss.name}의 ${all ? '전체 공격!' : '단일 공격!'}`;
-                    // 규칙 6: 탱커가 친구 대신 맞아요(누구 대신인지 보여 줘요).
-                    if (!all && round.boss[0] && round.boss[0].taunt) {
-                        const tk = round.boss[0];
+                    if (tk) {
+                        // 규칙 6: 탱커가 친구 대신 맞아요(누구 대신인지 보여 줘요).
                         const tName = roleSkillName(speciesOf[tk.target], 'taunt', '대신 맞기');
                         phase.textContent = `🛡️ ${nameOf[tk.target] || ''}의 ${tName}! ${nameOf[tk.cover] || ''} 대신 맞아요`;
-                        const ce = petEl(tk.cover);
-                        if (ce) pop(ce, 'is-covered', 700);
-                        pop(petEl(tk.target), 'is-taunt', 700);
                         log(`${nameOf[tk.target] || ''} ${tName}`, `🛡️${nameOf[tk.cover] || ''}`, 'is-guard');
                     }
-                    if (!all && round.boss[0]) {
-                        // 단일 공격: 누구를 노리는지 먼저 표시해요.
-                        const tp = petEl(round.boss[0].target);
-                        if (tp) { const c0 = center(tp); const mark = document.createElement('i'); mark.className = 'raid-fx-target'; mark.style.left = `${c0.x}px`; mark.style.top = `${c0.y}px`; layer.appendChild(mark); setTimeout(() => mark.remove(), 900); }
-                    }
                     phase.className = 'raid-fx-phase is-boss';
-                    pop(bossEl, 'is-windup', 380);
-                    await pause(360);
-                    pop(bossEl, 'is-strike', 520);
-                    await pause(170);
-                    if (!skipped) {
-                        const red = document.createElement('i');
-                        red.className = `raid-fx-red${all ? '' : ' is-single'}`;
-                        el.appendChild(red);
-                        setTimeout(() => red.remove(), 620);
-                        if (all) {
-                            // 전체 공격: 팀 전체를 할퀴고 충격파가 퍼져요.
-                            const claw = document.createElement('i');
-                            claw.className = 'raid-fx-claw';
-                            const tr = el.querySelector('.raid-fx-team').getBoundingClientRect();
-                            const er = el.getBoundingClientRect();
-                            claw.style.top = `${tr.top - er.top + tr.height / 2}px`;
-                            layer.appendChild(claw);
-                            setTimeout(() => claw.remove(), 480);
-                            const wave = document.createElement('i');
-                            wave.className = 'raid-fx-wave';
-                            const bc2 = center(bossEl);
-                            wave.style.left = `${bc2.x}px`;
-                            wave.style.top = `${bc2.y}px`;
-                            layer.appendChild(wave);
-                            setTimeout(() => wave.remove(), 600);
-                        } else if (round.boss[0]) {
-                            // 단일 공격: 한 마리에게 큰 충격이 꽂혀요.
-                            const tp = petEl(round.boss[0].target);
-                            if (tp) { const c1 = center(tp); const hit = document.createElement('i'); hit.className = 'raid-fx-smash'; hit.style.left = `${c1.x}px`; hit.style.top = `${c1.y}px`; layer.appendChild(hit); setTimeout(() => hit.remove(), 460); }
-                        }
-                        pop(el, 'is-quake', 420);
-                        try { if (navigator.vibrate) navigator.vibrate([40, 30, 80]); } catch (_) { /* 진동 없는 기기 */ }
-                    }
-                    round.boss.forEach((h) => {
-                        const pe = petEl(h.target);
-                        if (!pe) return;
-                        const pc = center(pe);
-                        pop(pe, 'is-hurt', 460);
-                        setMemberHp(h.target, hpOf[h.target] - h.dmg);
-                        if (h.guard) {
-                            // 막기 기술: 방패가 번쩍이고, 막은 만큼·되받아친 만큼을 보여 줘요.
-                            const gName = guardOf[h.target] || '막기';
-                            pop(pe, 'is-guard', 520);
-                            float(h.dmg > 0 ? `-${h.dmg.toLocaleString()}` : 'MISS', pc.x, pc.y - 30, 'is-guard', `🛡️ ${gName} · ${h.blocked.toLocaleString()} 막음`);
-                            saved[h.target] = (saved[h.target] || 0) + h.blocked;
-                            log(`${nameOf[h.target] || ''} ${gName}`, `🛡️${h.blocked.toLocaleString()}`, 'is-guard');
-                            if (h.counter) {
-                                const bc3 = center(bossEl);
-                                hp = Math.max(0, hp - h.counter);
-                                setHp(hp);
-                                pop(bossEl, 'is-hit', 260);
-                                float(`↩${h.counter.toLocaleString()}`, bc3.x - 30, bc3.y - 10, 'is-strong', `${nameOf[h.target] || ''} 반격`);
-                                total[h.target] = (total[h.target] || 0) + h.counter;
-                                const sum2 = pe.querySelector('[data-dmg]');
-                                if (sum2) sum2.textContent = total[h.target].toLocaleString();
-                            }
-                            setMeter(h.target);
-                        } else {
-                            float(`-${h.dmg.toLocaleString()}`, pc.x, pc.y - 30, all ? 'is-hurt' : 'is-hurt is-big');
-                        }
-                        if (h.faint && h.target === me()) { watching = true; }
-                        if (h.faint) { pe.classList.add('is-faint'); log(nameOf[h.target] || '', '쓰러짐', 'is-hurt'); }
-                    });
-                    await pause(560);
-                    if (round.heals && round.heals.length && !skipped) {
+                    hitCombo(0);
+                    let first = true;
+                    const by = Object.fromEntries(round.boss.map((h) => [h.target, h]));
+                    await safe(() => stage.bossAttack({ all, targets: round.boss.map((h) => ({ id: h.target, guard: !!h.guard, faint: !!h.faint, big: !all, cover: h.taunt ? h.cover : '' })), onHit: (id, at) => {
+                        if (first) { first = false; redFlash(!all); if (all) pop(el, 'is-quake', 420); buzz(all ? [40, 30, 80] : [40]); }
+                        hurtPet(by[id], at, all, false);
+                    } }));
+                    if (skipped) break;
+                    if (round.heals && round.heals.length) {
                         phase.textContent = '💚 회복!';
                         phase.className = 'raid-fx-phase is-team';
-                        for (const h of round.heals) {
-                            const pe = petEl(h.target);
-                            if (!pe) continue;
-                            const pc = center(pe);
-                            pop(pe, 'is-heal', 600);
+                        await safe(() => stage.heal([...new Set(round.heals.map((h) => h.by))], round.heals, (h, at) => {
                             setMemberHp(h.target, hpOf[h.target] + h.amount);
                             const hName = h.role ? roleSkillName(speciesOf[h.by], 'heal', '돌봄') : (PET_HEAL_SKILLS[speciesOf[h.by]] || {}).name || '회복';
-                            float(`+${h.amount.toLocaleString()}`, pc.x, pc.y - 30, 'is-heal', `${nameOf[h.by] || ''} · ${hName}`);
+                            float(`+${h.amount.toLocaleString()}`, at.x, at.y - Math.min(64, at.s * 0.5), 'is-heal', `${nameOf[h.by] || ''} · ${hName}`);
                             log(`${nameOf[h.by] || ''} ${hName}`, `💚${h.amount.toLocaleString()}`, 'is-heal');
                             healedOf[h.by] = (healedOf[h.by] || 0) + h.amount;
                             setMeter(h.by);
-                        }
-                        await pause(520);
+                        }));
                     }
                     // 내 펫이 쓰러져도 전투는 끝까지 지켜봐요.
-                    if (watching && !skipped) { phase.textContent = '내 펫이 쓰러졌어요 · 끝까지 응원해요!'; phase.className = 'raid-fx-phase is-boss'; await pause(500); }
+                    if (watching && !toldFaint && !skipped) { toldFaint = true; phase.textContent = '내 펫이 쓰러졌어요 · 끝까지 응원해요!'; phase.className = 'raid-fx-phase is-boss'; await pause(500); }
                 }
             }
             if (!sim.pending) break;
@@ -1068,11 +996,11 @@ export function createPetRaidView(ctx) {
             syncAll();
             hp = sim.bossHp;
             turn = sim.turns;
-            skipped = false;
+            goOn();
             phase.textContent = `${sim.turns}턴 끝 · OX 퀴즈!`;
             phase.className = 'raid-fx-phase is-team';
             const k = sim.rounds.filter((rd) => rd.quiz !== undefined).length;
-            const deadline = Math.max(Date.now() + 4000, segStart + (from === 0 ? 1150 : 0) + estMs(sim.rounds.slice(from)) + raidCfg().quizSec * 1000);
+            const deadline = Math.max(Date.now() + 4000, segStart + (from === 0 ? 2200 : 0) + estMs(sim.rounds.slice(from)) + raidCfg().quizSec * 1000);
             const next = await askQuiz(k, deadline);
             if (!next) { lost = true; break; }
             from = sim.rounds.length;
@@ -1081,26 +1009,30 @@ export function createPetRaidView(ctx) {
             segStart = Date.now();
             }
             if (lost) return null;
+            if (ended) await pause(460); // 마지막 한 방의 여운
             syncAll();
-            skipped = false;
+            goOn();
             if (sim.win) {
-                bossEl.classList.add('is-down');
                 el.classList.add('is-win');
+                void safe(() => stage.win());
                 for (let i = 0; i < 28; i += 1) {
                     const c = document.createElement('i');
                     c.className = 'raid-fx-confetti';
                     c.style.left = `${Math.random() * 100}%`;
-                    c.style.setProperty('--d', `${Math.random() * 0.5}s`);
+                    c.style.setProperty('--d', `${0.6 + Math.random() * 0.7}s`);
                     c.style.setProperty('--h', `${Math.floor(Math.random() * 360)}`);
                     layer.appendChild(c);
                 }
-                await say('승리!', 'is-win', reduce ? 600 : 1700);
+                await pause(560);
+                await say('승리!', 'is-win', 1900);
             } else {
                 el.classList.add('is-lose');
-                await say(sim.alive.length ? '시간 초과…' : '모두 쓰러졌어요…', 'is-lose', reduce ? 600 : 1500);
+                void safe(() => stage.lose());
+                await say(sim.alive.length ? '시간 초과…' : '모두 쓰러졌어요…', 'is-lose', 1500);
             }
             return { run, sim };
         } finally {
+            stage.destroy();
             try { if (document.fullscreenElement === wrap && document.exitFullscreen) await document.exitFullscreen(); } catch (_) { /* 무시 */ }
             wrap.remove();
         }

@@ -304,6 +304,11 @@ export function petImageUrl(species, stage = 1, shiny = false) {
     return `${assetBase()}pets/${sp}_${safeStage(stage)}.webp${ver}`;
 }
 
+/** 전투 이펙트 그림 주소(src/lib/petFx.js 의 이름표) */
+export function petFxUrl(name) {
+    return `${assetBase()}petfx/${String(name).replace(/[^a-z0-9-]/g, '')}.webp`;
+}
+
 /** 알 그림 파일 주소 */
 export function petEggImageUrl() {
     return `${assetBase()}pets/egg.webp`;

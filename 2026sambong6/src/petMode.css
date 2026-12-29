@@ -403,6 +403,8 @@
     background: radial-gradient(circle at 50% 38%, var(--sky) 0, var(--t1) 70%, var(--t2) 100%);
     border: 2px solid rgba(255, 255, 255, 0.55);
 }
+button.pet-dex-cell { font: inherit; color: inherit; cursor: pointer; }
+button.pet-dex-cell:active { transform: scale(0.96); }
 .pet-dex-cell.is-unknown { background: radial-gradient(circle at 50% 38%, #334155, #1e293b 75%); border-color: #334155; }
 .pet-dex-cell .pet-art { width: 100%; max-width: 84px; aspect-ratio: 1 / 1; height: auto; }
 .pet-dex-cell i {
@@ -631,3 +633,9 @@ button.pet-cage-cell:active { transform: scale(0.97); }
 .pet-btn.is-fire-egg { background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; border-color: #fdba74; }
 .pet-chip.is-fire { border-color: #fb923c; color: #fed7aa; }
 @media (prefers-reduced-motion: reduce) { .pet-egg-flame { animation: none; } }
+
+/* 펫 카드 오른쪽 아래의 「▶ 기술 보기」 */
+.pet-show-chip { position: absolute; z-index: 3; right: 0.5rem; bottom: 0.5rem; min-height: 40px; padding: 0.3rem 0.8rem; border-radius: 999px; border: 2px solid #fff; background: rgba(15, 23, 42, 0.82); color: #fff; font-size: 13px; font-weight: 900; cursor: pointer; }
+.pet-show-chip:active { transform: scale(0.95); }
+/* 하늘색 바탕 위에 바로 놓이는 안내 글은 진하게(회색은 안 보여요) */
+.pet-body.is-tab-dex > .pet-note, .pet-body.is-tab-class > .pet-note { color: #0b2540; font-weight: 800; word-break: keep-all; }

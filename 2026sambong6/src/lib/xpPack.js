@@ -1,5 +1,5 @@
 /**
- * 상점 경험치 팩 구매.
+ * 상점 경험치 구매(기본 경험치 팩·마스터가 만든 경험치 아이템).
  * 하루 구매 횟수·하루 경험치 상한은 두지 않습니다. 가진 봉만큼 여러 개를 한 번에 살 수 있습니다.
  */
 
@@ -52,6 +52,22 @@ export function applyXpPackPurchase(state, { count = 1, price = 20, gain = XP_PA
         xpAfter: xpBefore + xpGain,
         bongAfter: isAdmin ? wallet : wallet - cost,
     };
+}
+
+/**
+ * 저장하지 못한 구매를 화면에서 되돌려요. before·after 는 { xp, bong } 이에요.
+ * 그대로 두면 다음 저장에서 경험치만 서버에 올라가고 봉은 안 빠져요.
+ * 그 사이 다른 값으로 바뀐 칸은 건드리지 않아요.
+ */
+export function undoUnsavedPurchase(state, before, after) {
+    if (!state || !before || !after) return false;
+    let undone = false;
+    ['xp', 'bong'].forEach((key) => {
+        if (after[key] === before[key] || state[key] !== after[key]) return;
+        state[key] = before[key];
+        undone = true;
+    });
+    return undone;
 }
 
 /**

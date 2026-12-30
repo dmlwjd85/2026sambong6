@@ -111,7 +111,10 @@ export const DRAGON_BALL_XP = 20;
 export const DRAGON_BALL_COMPLETE_XP = 80;
 export const XP_PACK_GAIN = 25;
 export const CUSTOM_SHOP_XP_MAX = 50;
-export const CUSTOM_SHOP_XP_DAILY_LIMIT = 1;
+/** 값이 0봉인 경험치 아이템만 하루 1번이에요. 봉을 내고 사는 경험치에는 하루 제한이 없어요. */
+export const FREE_SHOP_XP_DAILY_LIMIT = 1;
+/** 상점에서 산 경험치의 기록 이름. 저장하는 쪽과 감시하는 쪽이 같은 이름을 봐요. */
+export const SHOP_XP_REASON = Object.freeze({ pack: '경험치 팩 구매', item: '경험치 아이템 구매' });
 export const CUSTOM_QUEST_XP_MAX = 80;
 export const SKIN_REFUND_MAX_PER_SEASON = 3;
 export const SKIN_REFUND_MAX_PER_DAY = 1;
@@ -359,10 +362,10 @@ export function catalogQuestRewards(quest, fallbackXp, fallbackBong) {
     return { xp, bong };
 }
 
-/** 상점에서 봉을 내고 산 경험치 팩은 정상 구매라 감시 경고에서 뺍니다. */
-export function isXpPackPurchaseLog(row) {
+/** 상점에서 봉을 내고 산 경험치(기본 팩·마스터가 만든 아이템)는 정상 구매라 감시 경고에서 뺍니다. */
+export function isShopXpPurchaseLog(row) {
     const reason = String((row && row.reason) || '');
-    return reason === '경험치 팩 구매' || reason.startsWith('경험치 팩');
+    return reason === SHOP_XP_REASON.item || reason.startsWith('경험치 팩');
 }
 
 export function buildXpSupervisionIncidents(stu, todayYmd, expectedXp, sinceMs = 0) {
@@ -372,14 +375,17 @@ export function buildXpSupervisionIncidents(stu, todayYmd, expectedXp, sinceMs =
     const xp = Math.max(0, Math.floor(Number(stu.xp) || 0));
     const logs = filterLogsSince(stu.xpChangeLog, sinceMs);
     const pace = Math.max(0, Math.floor(Number(expectedXp) || 0));
+    // 산 경험치는 빼고 봐요. 그래야 상점에서 살 때마다 새 경고가 뜨지 않아요.
+    const bought = logs.reduce((sum, row) => (isShopXpPurchaseLog(row) ? sum + Math.max(0, Math.floor(Number(row.delta) || 0)) : sum), 0);
+    const earned = Math.max(0, xp - bought);
 
-    if (pace > 0 && xp > pace + XP_ANOMALY_AHEAD_OF_PACE_WARN) {
+    if (pace > 0 && earned > pace + XP_ANOMALY_AHEAD_OF_PACE_WARN) {
         incidents.push({
-            id: `xp_pace_${today}_${xp}`,
+            id: `xp_pace_${today}_${earned}`,
             date: today,
             dateLabel: today,
             category: '페이스 초과',
-            action: `보유 XP ${xp.toLocaleString()} (예상 ${pace.toLocaleString()} + 여유 ${XP_ANOMALY_AHEAD_OF_PACE_WARN.toLocaleString()} 초과)`,
+            action: `보유 XP ${xp.toLocaleString()}${bought > 0 ? `, 산 것 빼면 ${earned.toLocaleString()}` : ''} (예상 ${pace.toLocaleString()} + 여유 ${XP_ANOMALY_AHEAD_OF_PACE_WARN.toLocaleString()} 초과)`,
         });
     }
 
@@ -387,7 +393,7 @@ export function buildXpSupervisionIncidents(stu, todayYmd, expectedXp, sinceMs =
     const todayRows = [];
     logs.forEach((row) => {
         if (!row || !row.at) return;
-        if (isXpPackPurchaseLog(row)) return;
+        if (isShopXpPurchaseLog(row)) return;
         const ds = toYmd(row.at);
         if (ds !== today) return;
         const delta = Math.floor(Number(row.delta) || 0);
@@ -411,7 +417,7 @@ export function buildXpSupervisionIncidents(stu, todayYmd, expectedXp, sinceMs =
     }
 
     logs.forEach((row, idx) => {
-        if (isXpPackPurchaseLog(row)) return;
+        if (isShopXpPurchaseLog(row)) return;
         const delta = Math.floor(Number(row && row.delta) || 0);
         if (delta < XP_ANOMALY_SINGLE_DELTA_WARN) return;
         const ds = row.at ? toYmd(row.at) : today;

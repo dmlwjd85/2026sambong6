@@ -16,7 +16,8 @@ import {
     CUSTOM_QUEST_XP_MAX,
     CUSTOM_SHOP_XP_MAX,
     catalogQuestRewards,
-    isXpPackPurchaseLog,
+    isShopXpPurchaseLog,
+    SHOP_XP_REASON,
     academicDayKind,
     buildAcademicMonthGrid,
     countInstructionalWeekdays,
@@ -206,7 +207,7 @@ describe('시즌 2 악용 가드', () => {
     it('경험치 팩 다량 구매는 감시 경고로 잡지 않는다', () => {
         const today = '2026-12-25';
         const packLog = { at: Date.parse('2026-12-25T10:00:00'), delta: 200, reason: '경험치 팩 구매' };
-        assert.equal(isXpPackPurchaseLog(packLog), true);
+        assert.equal(isShopXpPurchaseLog(packLog), true);
         const incidents = buildXpSupervisionIncidents({
             xp: 300,
             xpChangeLog: [packLog],
@@ -222,6 +223,32 @@ describe('시즌 2 악용 가드', () => {
         }, today, 0);
         assert.ok(mixed.some((i) => i.category === '과다 일일 XP'));
         assert.ok(mixed.some((i) => i.category === '단일 대량 XP'));
+    });
+
+    it('마스터가 만든 경험치 아이템을 많이 사도 경고하지 않는다', () => {
+        const today = '2026-12-30';
+        const at = Date.parse('2026-12-30T10:00:00');
+        const buy = { at, delta: 5000, reason: SHOP_XP_REASON.item };
+        assert.equal(isShopXpPurchaseLog(buy), true);
+        assert.equal(isShopXpPurchaseLog({ at, delta: 50, reason: '저장' }), false);
+        assert.deepEqual(buildXpSupervisionIncidents({ xp: 15000, xpChangeLog: [buy] }, today, 16000), []);
+        // 산 것 말고 정말 이상하게 오른 것은 그대로 잡아요.
+        const odd = buildXpSupervisionIncidents({ xp: 15500, xpChangeLog: [buy, { at, delta: 500, reason: '저장' }] }, today, 16000);
+        assert.deepEqual(odd.map((i) => i.category), ['과다 일일 XP', '단일 대량 XP']);
+    });
+
+    it('페이스 초과는 산 경험치를 빼고 본다', () => {
+        const today = '2026-12-30';
+        const buy = (delta, i) => ({ at: Date.parse('2026-12-30T10:00:00') + i, delta, reason: SHOP_XP_REASON.item });
+        const over = (xp, logs) => buildXpSupervisionIncidents({ xp, xpChangeLog: logs }, today, 16000).filter((i) => i.category === '페이스 초과');
+        assert.equal(over(24000, []).length, 0);
+        assert.equal(over(26000, [buy(3000, 0)]).length, 0);
+        // 이미 넘은 학생도 살 때마다 새 경고가 뜨지 않게, 경고 번호가 그대로예요.
+        const before = over(30000, []);
+        const after = over(31000, [buy(400, 0), buy(600, 1)]);
+        assert.equal(before.length, 1);
+        assert.equal(after[0].id, before[0].id);
+        assert.match(after[0].action, /산 것 빼면 30,000/);
     });
 });
 

@@ -2107,7 +2107,7 @@
                 <div class="inner-pane hidden glass-panel p-4 sm:p-5 rounded-2xl border border-rose-500/40 space-y-3 lg:col-span-3" data-pane-group="bank" data-pane="loan">
                     <h3 class="text-rose-200 font-bold text-sm"><i class="fa-solid fa-file-invoice-dollar"></i> 대출</h3>
                     <div id="bankLoanStatus" class="text-[11px] text-slate-300 leading-relaxed border border-slate-700 rounded-xl p-3 bg-slate-950/50"></div>
-                    <p class="text-[9px] text-slate-500 leading-relaxed">최소 10봉 · 10봉 단위 · 1~5영업일. 이자는 적금 만기 이율과 연동하되 1.5배로 세게 매기고, 최소 1봉입니다. 약정일이 되면 지갑→일반예금 순으로 강제 자동이체되며 적금은 건드리지 않습니다. 지갑이 마이너스인 채로 5영업일이 지나면 3일간 신용불량이 됩니다. 퀘스트는 완료할 수 있고, 대출·상점 등 추가 경험치는 받을 수 없습니다.</p>
+                    <p class="text-[9px] text-slate-500 leading-relaxed">최소 10봉 · 10봉 단위 · 1~5영업일. 이자는 적금 만기 이율과 연동하되 1.5배로 세게 매기고, 최소 1봉입니다. 약정일이 되면 지갑→일반예금 순으로 강제 자동이체되며 적금은 건드리지 않습니다. 대출을 다 갚기 전에는 상점에서 경험치를 살 수 없습니다. 지갑이 마이너스인 채로 5영업일이 지나면 3일간 신용불량이 됩니다. 퀘스트는 완료할 수 있고, 대출·상점 등 추가 경험치는 받을 수 없습니다.</p>
                     <div id="bankLoanPreview" class="text-[10px] text-rose-100/90 font-bold"></div>
                     <div id="bankLoanForm" class="space-y-2">
                         <label class="block text-[10px] text-slate-400 font-bold">금액 (10봉 단위)
@@ -2201,7 +2201,7 @@
 
                 <div id="bankLoanLimitAdminPanel" class="hidden glass-panel p-4 rounded-xl border border-rose-500/50 bg-slate-900/80">
                     <h3 class="text-white font-bold text-sm mb-2"><i class="fa-solid fa-file-invoice-dollar text-rose-400"></i> 1인당 대출 한도 (봉)</h3>
-                    <p class="text-[9px] text-slate-400 mb-2">학생 한 명이 한 번에 빌릴 수 있는 최대 금액입니다. 10봉 단위·최소 10봉. 0이면 대출을 닫습니다. 최대 500봉.</p>
+                    <p class="text-[9px] text-slate-400 mb-2">학생 한 명이 한 번에 빌릴 수 있는 최대 금액입니다. 10봉 단위·최소 10봉. 0이면 대출을 닫습니다. 최대 500봉. 대출을 다 갚기 전에는 상점 경험치(경험치 팩·직접 만든 경험치 아이템)를 살 수 없습니다.</p>
                     <div class="flex flex-wrap gap-2 items-center">
                         <input type="number" id="gmBankLoanLimit" min="0" max="500" step="10" placeholder="예: 50" class="w-28 bg-slate-900 border border-slate-600 text-white px-2 py-1.5 rounded text-sm font-bold" />
                         <button type="button" onclick="void window.saveBankLoanLimit()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold py-1.5 px-4 rounded text-[10px]">저장</button>

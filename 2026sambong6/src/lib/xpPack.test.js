@@ -9,6 +9,8 @@ import {
     applyXpPackPurchase,
     maxXpPacksAffordable,
     parseXpPackCount,
+    shopXpBlockReason,
+    shopXpLoanMessage,
     undoUnsavedPurchase,
     xpAfterSaveRise,
 } from './xpPack.js';
@@ -62,6 +64,52 @@ describe('경험치 팩 다량 구매', () => {
         assert.equal(xpAfterSaveRise(100, 100 + XP_PACK_GAIN * 20), 600);
         assert.equal(xpAfterSaveRise(50, 50 + 800), 850);
         assert.equal(xpAfterSaveRise(10, 10), 10);
+    });
+});
+
+describe('대출을 다 갚기 전에는 경험치를 팔지 않는다', () => {
+    const loan = { id: 'loan_1', principal: 200, interest: 5, days: 5, startYmd: '2026-12-30', dueYmd: '2027-01-13', rateAtStart: 10 };
+
+    it('대출이 남아 있으면 막고, 다 갚으면 푼다', () => {
+        assert.equal(shopXpBlockReason({ bong: 500 }), '');
+        assert.equal(shopXpBlockReason({ bong: 500, bankLoan: null }), '');
+        assert.equal(shopXpBlockReason({ bong: 500, bankLoan: loan }), 'loan');
+        // 일부만 갚은 대출, 기록이 깨진 대출도 남은 대출이에요.
+        assert.equal(shopXpBlockReason({ bong: 500, bankLoan: { ...loan, principal: 0, interest: 1 } }), 'loan');
+        assert.equal(shopXpBlockReason({ bong: 500, bankLoan: { principal: 30 } }), 'loan');
+    });
+
+    it('신용불량을 먼저 알려 주고, 선생님은 막지 않는다', () => {
+        assert.equal(shopXpBlockReason({ bankLoan: loan }, { inDefault: true }), 'default');
+        assert.equal(shopXpBlockReason({ bankLoan: loan }, { inDefault: true, isAdmin: true }), '');
+        assert.equal(shopXpBlockReason(null), '');
+    });
+
+    it('남은 금액과 갚는 곳을 알려 준다', () => {
+        assert.equal(shopXpLoanMessage(loan, 'B'), '대출을 다 갚기 전에는 경험치를 살 수 없어요.\n남은 대출: 205B (약정일 2027-01-13)\n경제 → 은행 → 대출에서 갚을 수 있어요.');
+        assert.equal(shopXpLoanMessage({ id: 'x' }), '대출을 다 갚기 전에는 경험치를 살 수 없어요.\n경제 → 은행 → 대출에서 갚을 수 있어요.');
+    });
+
+    it('개인 구매·공동구매 입금·공동구매 실행·서버 저장이 모두 같은 규칙을 본다', () => {
+        const src = readFileSync(join(root, 'src/sambongWorld.js'), 'utf8');
+        const part = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+        const buy = part('async function buyShopXp(', 'window.buyItem = async function');
+        assert.match(buy, /myShopXpBlock\(\)/);
+        assert.match(buy, /checkShopXpBlock: !groupEx && !free/);
+        const pay = part('window.contributeShopGroupBuy = async function', 'commitShopGroupBuyContribute(transaction');
+        assert.match(pay, /isShopXpItem\(shop\) \? myShopXpBlock\(\)/);
+        const run = part('window.executeShopGroupBuy = async function', 'await runTransaction(db');
+        assert.match(run, /isShopXpItem\(shop\) \? myShopXpBlock\(\)/);
+        assert.match(part('async function saveDataToCloud', 'transaction.set(currentStudentDocRef, dataToSave'), /if \(opts\.checkShopXpBlock\)/);
+    });
+
+    it('막기 전에 미리 보인다: 상점 카드, 대출 신청 창, 대출 안내', () => {
+        const src = readFileSync(join(root, 'src/sambongWorld.js'), 'utf8');
+        const html = readFileSync(join(root, 'index.html'), 'utf8');
+        assert.match(src, /대출을 다 갚으면 살 수 있어요/);
+        assert.match(src, /다 갚기 전에는 상점에서 경험치를 살 수 없습니다/);
+        assert.match(html, /대출을 다 갚기 전에는 상점에서 경험치를 살 수 없습니다/);
+        assert.match(html, /대출을 다 갚기 전에는 상점 경험치\(경험치 팩·직접 만든 경험치 아이템\)를 살 수 없습니다/);
     });
 });
 

@@ -3,12 +3,30 @@
  * 하루 구매 횟수·하루 경험치 상한은 두지 않습니다. 가진 봉만큼 여러 개를 한 번에 살 수 있습니다.
  */
 
+import { loanDueTotal, loanStillOutstanding, readOutstandingLoan } from './bankLoan.js';
 import { XP_PACK_GAIN } from './season2.js';
 
 export { XP_PACK_GAIN };
 
 /** 한 번에 살 수 있는 최대 개수. 봉이 더 많아도 입력 실수로 과도하게 사지 않게 둡니다. */
 export const XP_PACK_MAX_PER_BUY = 999;
+
+/**
+ * 봉으로 경험치를 살 수 없는 까닭. 살 수 있으면 ''.
+ * 빌린 봉으로 등수를 올리지 못하게, 대출을 다 갚기 전에는 팔지 않아요(자기 봉이어도 막아요).
+ */
+export function shopXpBlockReason(state, { inDefault = false, isAdmin = false } = {}) {
+    if (isAdmin) return '';
+    if (inDefault) return 'default';
+    return loanStillOutstanding(state && state.bankLoan) ? 'loan' : '';
+}
+
+export function shopXpLoanMessage(rawLoan, unit = '봉') {
+    const left = loanDueTotal(rawLoan);
+    const due = (readOutstandingLoan(rawLoan) || {}).dueYmd;
+    const rest = left > 0 ? `\n남은 대출: ${left}${unit}${due ? ` (약정일 ${due})` : ''}` : '';
+    return `대출을 다 갚기 전에는 경험치를 살 수 없어요.${rest}\n경제 → 은행 → 대출에서 갚을 수 있어요.`;
+}
 
 export function parseXpPackCount(raw) {
     if (typeof raw === 'string' && raw.trim() === '') return 0;

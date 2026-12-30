@@ -9,6 +9,7 @@ import {
     applyXpPackPurchase,
     maxXpPacksAffordable,
     parseXpPackCount,
+    undoUnsavedPurchase,
     xpAfterSaveRise,
 } from './xpPack.js';
 
@@ -64,6 +65,34 @@ describe('경험치 팩 다량 구매', () => {
     });
 });
 
+describe('저장하지 못한 구매 되돌리기', () => {
+    const before = { xp: 5000, bong: 2000 };
+    const after = { xp: 6000, bong: 1900 };
+
+    it('경험치와 봉을 사기 전으로 돌린다', () => {
+        const state = { ...after, name: '가온' };
+        assert.equal(undoUnsavedPurchase(state, before, after), true);
+        assert.deepEqual(state, { ...before, name: '가온' });
+        assert.equal(undoUnsavedPurchase(state, before, after), false);
+    });
+
+    it('그 사이 바뀐 칸은 건드리지 않는다', () => {
+        const state = { xp: 6000, bong: 1950 };
+        assert.equal(undoUnsavedPurchase(state, before, after), true);
+        assert.deepEqual(state, { xp: 5000, bong: 1950 });
+        const server = { xp: 5100, bong: 2010 };
+        assert.equal(undoUnsavedPurchase(server, before, after), false);
+        assert.deepEqual(server, { xp: 5100, bong: 2010 });
+    });
+
+    it('공짜로 받은 것은 경험치만 돌린다', () => {
+        const state = { xp: 5050, bong: 3 };
+        assert.equal(undoUnsavedPurchase(state, { xp: 5000, bong: 3 }, { xp: 5050, bong: 3 }), true);
+        assert.deepEqual(state, { xp: 5000, bong: 3 });
+        assert.equal(undoUnsavedPurchase(null, before, after), false);
+    });
+});
+
 describe('경험치 팩 상점·저장 연결', () => {
     it('상점 경험치 팩은 일일 횟수 제한이 없고 여러 개 구매를 받는다', () => {
         const src = readFileSync(join(root, 'src/sambongWorld.js'), 'utf8');
@@ -72,14 +101,13 @@ describe('경험치 팩 상점·저장 연결', () => {
         assert.equal(src.includes('XP_PACK_DAILY_LIMIT'), false);
         assert.match(src, /applyXpPackPurchase/);
         assert.match(src, /parseXpPackCount/);
-        assert.match(src, /경험치 팩은 하루 구매 횟수 제한이 없습니다/);
+        assert.match(src, /하루에 몇 번이든 살 수 있어요/);
         assert.match(src, /item_random: SHOP_DAILY_PURCHASE_LIMIT/);
         assert.match(src, /item_mystery_dice: SHOP_DAILY_PURCHASE_LIMIT/);
-        assert.match(src, /CUSTOM_SHOP_XP_DAILY_LIMIT/);
         assert.equal(src.includes('오늘 경험치 팩은 1인당'), false);
         assert.match(src, /APP_VERSION = 'v2\.(2[89]|[3-9]\d)'/);
         const season2Src = readFileSync(join(root, 'src/lib/season2.js'), 'utf8');
-        assert.match(season2Src, /isXpPackPurchaseLog/);
+        assert.match(season2Src, /isShopXpPurchaseLog/);
         const saveStart = src.indexOf('async function saveDataToCloud');
         const saveEnd = src.indexOf('window._suppressXpSyncToast', saveStart);
         const saveHead = src.slice(saveStart, saveStart + 4500);
@@ -88,9 +116,23 @@ describe('경험치 팩 상점·저장 연결', () => {
         assert.ok(saveEnd > saveStart);
     });
 
+    it('마스터가 만든 경험치 아이템도 기본 팩과 같은 길로 사고, 하루 제한은 공짜일 때만 있다', () => {
+        const src = readFileSync(join(root, 'src/sambongWorld.js'), 'utf8');
+        const season2 = readFileSync(join(root, 'src/lib/season2.js'), 'utf8');
+        assert.equal((src.match(/return await buyShopXp\(/g) || []).length, 2);
+        assert.equal((src.match(/applyXpPackPurchase\(/g) || []).length, 1);
+        assert.equal(season2.includes('CUSTOM_SHOP_XP_DAILY_LIMIT'), false);
+        assert.equal(src.includes('상점 경험치 아이템은 1인 1일'), false);
+        const flow = src.slice(src.indexOf('async function buyShopXp('), src.indexOf('window.buyItem = async function'));
+        const checks = flow.match(/canShopItemBePurchasedToday\(/g) || [];
+        assert.equal(checks.length, 1);
+        assert.ok(flow.indexOf('if (!groupEx && free)') < flow.indexOf('canShopItemBePurchasedToday('));
+        assert.ok(flow.indexOf('canShopItemBePurchasedToday(') < flow.indexOf('} else if (!groupEx) {'));
+    });
+
     it('관리자 안내에서 옛 경험치 상승 상한 문구를 뺀다', () => {
         const html = readFileSync(join(root, 'index.html'), 'utf8');
         assert.equal(html.includes('학생 저장은 1회 +650 XP까지만 반영됩니다'), false);
-        assert.match(html, /경험치 팩은 하루 구매 횟수 제한 없이/);
+        assert.match(html, /경험치 팩과 직접 만든 경험치 아이템은 하루 구매 횟수 제한 없이/);
     });
 });

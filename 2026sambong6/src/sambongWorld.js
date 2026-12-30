@@ -391,6 +391,8 @@ import {
     applyXpPackPurchase,
     maxXpPacksAffordable,
     parseXpPackCount,
+    shopXpBlockReason,
+    shopXpLoanMessage,
     undoUnsavedPurchase,
     xpAfterSaveRise,
 } from './lib/xpPack.js';
@@ -1494,7 +1496,7 @@ function redrawPlazaGrantsUi() {
         // ==========================================
         // ★ 월드 설정 / 시즌 타이머 ★
         // ==========================================
-        const APP_VERSION = 'v2.33';
+        const APP_VERSION = 'v2.34';
         window.APP_VERSION = APP_VERSION;
 
         /** 레거시 브랜드명(삼봉월드) → MATE */
@@ -5942,6 +5944,23 @@ function redrawPlazaGrantsUi() {
 
         function isCustomShopItem(item) {
             return !!(item && item.custom === true);
+        }
+
+        /** 경험치를 파는 상점 물건인지(기본 경험치 팩·마스터가 만든 경험치 아이템) */
+        function isShopXpItem(item) {
+            return !!item && (item.id === 'item_xp_pack' || (isCustomShopItem(item) && item.effect === 'xp'));
+        }
+
+        /** 지금 내가 봉으로 경험치를 살 수 없는 까닭('' 이면 살 수 있어요). 구매·공동구매·상점 카드가 모두 이것을 봐요. */
+        function myShopXpBlock() {
+            const me = window.playerState;
+            return shopXpBlockReason(me, { inDefault: studentIsCreditDefault(me), isAdmin: !!(me && me.isAdmin) });
+        }
+
+        function shopXpBlockMessage(why) {
+            return why === 'loan'
+                ? shopXpLoanMessage(window.playerState && window.playerState.bankLoan, getCurrencyUnit())
+                : playerCreditDefaultMessage();
         }
 
         /** 학급 상점(s1 등) ID */
@@ -21931,6 +21950,84 @@ ${subjectLine}
         // ==========================================
         // ★ 동적 콘텐츠 렌더링 ★
         // ==========================================
+        /** 상점 카드에 살 수 있는지·재고·오늘 남은 횟수·못 사는 까닭을 적어요. 카드를 새로 그린 뒤에도 불러요. */
+        function syncShopCardStates() {
+            if (!window.playerState) return;
+            getAllShopItems().forEach(shop => {
+                const item = document.getElementById('shop-btn-' + shop.id);
+                if (item) {
+                    const eff = getEffectiveShopPrice(shop.id);
+                    if (shop.id === 'item_shield') {
+                        const stock = getShieldStockNow();
+                        let stockDiv = item.querySelector('.stock-display');
+                        if (!stockDiv) {
+                            stockDiv = document.createElement('div');
+                            stockDiv.className = 'stock-display text-[10px] font-bold mt-0.5';
+                            const fg = item.querySelector('.flex-grow');
+                            if (fg) fg.appendChild(stockDiv);
+                        }
+                        stockDiv.innerText = stock <= 0 ? '(품절)' : `(남은재고: ${stock}개)`;
+                        stockDiv.className = stock <= 0 ? 'stock-display text-[10px] font-bold mt-0.5 text-red-400' : 'stock-display text-[10px] font-bold mt-0.5 text-indigo-300';
+                        
+                        if ((window.playerState.bong >= eff || window.playerState.isAdmin) && stock > 0) { 
+                            item.classList.replace('unaffordable', 'affordable'); 
+                        } else { 
+                            item.classList.replace('affordable', 'unaffordable'); 
+                        } 
+                    } else {
+                        let canAfford = window.playerState.bong >= eff || window.playerState.isAdmin;
+                        if (SHOP_DAILY_LIMIT_ITEM_IDS.includes(shop.id) && !canShopItemBePurchasedToday(window.playerState, shop.id)) {
+                            canAfford = false;
+                        }
+                        // 숨은 제한이 되지 않게, 못 사는 까닭을 카드에도 적어요.
+                        const xpBlock = eff > 0 && isShopXpItem(shop) ? myShopXpBlock() : '';
+                        if (xpBlock) canAfford = false;
+                        let blockNote = item.querySelector('.shop-xp-block');
+                        if (xpBlock && !blockNote) {
+                            blockNote = document.createElement('div');
+                            blockNote.className = 'shop-xp-block text-[10px] font-bold mt-0.5 text-rose-300';
+                            const fg = item.querySelector('.flex-grow');
+                            if (fg) fg.appendChild(blockNote);
+                        }
+                        if (blockNote) {
+                            blockNote.textContent = xpBlock === 'loan' ? '🏦 대출을 다 갚으면 살 수 있어요'
+                                : (xpBlock ? '신용불량이 풀리면 살 수 있어요' : '');
+                        }
+                        if (canAfford) {
+                            item.classList.replace('unaffordable', 'affordable');
+                        } else {
+                            item.classList.replace('affordable', 'unaffordable');
+                        }
+                        if (SHOP_DAILY_LIMIT_ITEM_IDS.includes(shop.id)) {
+                            let limitDiv = item.querySelector('.shop-daily-limit');
+                            if (!limitDiv) {
+                                limitDiv = document.createElement('div');
+                                limitDiv.className = 'shop-daily-limit text-[10px] font-bold mt-0.5';
+                                const fg = item.querySelector('.flex-grow');
+                                if (fg) fg.appendChild(limitDiv);
+                            }
+                            if (window.playerState.isAdmin) {
+                                limitDiv.innerText = '(마스터 무제한)';
+                                limitDiv.className = 'shop-daily-limit text-[10px] font-bold mt-0.5 text-slate-500';
+                            } else {
+                                const used = getShopDailyPurchaseUsed(window.playerState, shop.id);
+                                const remain = getShopDailyPurchaseRemaining(window.playerState, shop.id);
+                                const cap = getShopItemDailyLimit(shop.id) || SHOP_DAILY_PURCHASE_LIMIT;
+                                limitDiv.innerText =
+                                    remain > 0
+                                        ? `(오늘 ${used}/${cap}회 · 남음 ${remain}회)`
+                                        : `(오늘 ${cap}회 모두 사용)`;
+                                limitDiv.className =
+                                    remain > 0
+                                        ? 'shop-daily-limit text-[10px] font-bold mt-0.5 text-amber-300'
+                                        : 'shop-daily-limit text-[10px] font-bold mt-0.5 text-red-400';
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
         function renderShopCatalog() {
             const allItems = getAllShopItems();
             const shopInstant = allItems.filter((s) => s.isConsumable && s.id !== 'item_lotto');
@@ -21951,6 +22048,7 @@ ${subjectLine}
                 lottoEl.innerHTML = shopLotto.map((shop) => buildShopCardHtml(shop)).join('');
             }
             updateShopPriceLabels();
+            syncShopCardStates();
             renderMusicTimeQueueBar();
         }
 
@@ -27716,7 +27814,7 @@ ${subjectLine}
                 const ok = await window.customConfirm(
                     `대출 ${formatBongAmount(plan.loan.principal)}를 ${plan.loan.days}영업일 받을까요?\n` +
                     `이자 ${formatBongAmount(plan.loan.interest)} (적금 이율 ${rate}% × 1.5배 · 최소 1봉)\n` +
-                    `약정일 ${plan.loan.dueYmd}에 합계 ${formatBongAmount(plan.due)}가 지갑→일반예금 순으로 자동이체됩니다.\n적금은 건드리지 않습니다.\n\n⏳ 은행 처리는 1~2분 걸릴 수 있어요. 지갑에 바로 안 보여도 기다려 주세요.`
+                    `약정일 ${plan.loan.dueYmd}에 합계 ${formatBongAmount(plan.due)}가 지갑→일반예금 순으로 자동이체됩니다.\n적금은 건드리지 않습니다.\n다 갚기 전에는 상점에서 경험치를 살 수 없습니다.\n\n⏳ 은행 처리는 1~2분 걸릴 수 있어요. 지갑에 바로 안 보여도 기다려 주세요.`
                 );
                 if (!ok) return;
                 const saved = await saveDataToCloud({
@@ -29127,65 +29225,7 @@ ${subjectLine}
 
             applySkinShopCardStates();
 
-            getAllShopItems().forEach(shop => {
-                const item = document.getElementById('shop-btn-' + shop.id);
-                if (item) {
-                    const eff = getEffectiveShopPrice(shop.id);
-                    if (shop.id === 'item_shield') {
-                        const stock = getShieldStockNow();
-                        let stockDiv = item.querySelector('.stock-display');
-                        if (!stockDiv) {
-                            stockDiv = document.createElement('div');
-                            stockDiv.className = 'stock-display text-[10px] font-bold mt-0.5';
-                            const fg = item.querySelector('.flex-grow');
-                            if (fg) fg.appendChild(stockDiv);
-                        }
-                        stockDiv.innerText = stock <= 0 ? '(품절)' : `(남은재고: ${stock}개)`;
-                        stockDiv.className = stock <= 0 ? 'stock-display text-[10px] font-bold mt-0.5 text-red-400' : 'stock-display text-[10px] font-bold mt-0.5 text-indigo-300';
-                        
-                        if ((window.playerState.bong >= eff || window.playerState.isAdmin) && stock > 0) { 
-                            item.classList.replace('unaffordable', 'affordable'); 
-                        } else { 
-                            item.classList.replace('affordable', 'unaffordable'); 
-                        } 
-                    } else {
-                        let canAfford = window.playerState.bong >= eff || window.playerState.isAdmin;
-                        if (SHOP_DAILY_LIMIT_ITEM_IDS.includes(shop.id) && !canShopItemBePurchasedToday(window.playerState, shop.id)) {
-                            canAfford = false;
-                        }
-                        if (canAfford) {
-                            item.classList.replace('unaffordable', 'affordable');
-                        } else {
-                            item.classList.replace('affordable', 'unaffordable');
-                        }
-                        if (SHOP_DAILY_LIMIT_ITEM_IDS.includes(shop.id)) {
-                            let limitDiv = item.querySelector('.shop-daily-limit');
-                            if (!limitDiv) {
-                                limitDiv = document.createElement('div');
-                                limitDiv.className = 'shop-daily-limit text-[10px] font-bold mt-0.5';
-                                const fg = item.querySelector('.flex-grow');
-                                if (fg) fg.appendChild(limitDiv);
-                            }
-                            if (window.playerState.isAdmin) {
-                                limitDiv.innerText = '(마스터 무제한)';
-                                limitDiv.className = 'shop-daily-limit text-[10px] font-bold mt-0.5 text-slate-500';
-                            } else {
-                                const used = getShopDailyPurchaseUsed(window.playerState, shop.id);
-                                const remain = getShopDailyPurchaseRemaining(window.playerState, shop.id);
-                                const cap = getShopItemDailyLimit(shop.id) || SHOP_DAILY_PURCHASE_LIMIT;
-                                limitDiv.innerText =
-                                    remain > 0
-                                        ? `(오늘 ${used}/${cap}회 · 남음 ${remain}회)`
-                                        : `(오늘 ${cap}회 모두 사용)`;
-                                limitDiv.className =
-                                    remain > 0
-                                        ? 'shop-daily-limit text-[10px] font-bold mt-0.5 text-amber-300'
-                                        : 'shop-daily-limit text-[10px] font-bold mt-0.5 text-red-400';
-                            }
-                        }
-                    }
-                }
-            });
+            syncShopCardStates();
 
             updateShopPriceLabels();
 
@@ -29784,6 +29824,7 @@ ${subjectLine}
             let blockedByDuplicateQuest = false;
             let blockedByStaleSeason2 = false;
             let blockedByStockTrade = false;
+            let blockedShopXp = '';
             let petBlocked = '';
             let petCommitted = false;
             window._lastPetSaveError = '';
@@ -29830,6 +29871,17 @@ ${subjectLine}
                         const bankAccrued = applyServerBankAccrual(serverData, window.globalSettings, {
                             isAdmin: !!window.playerState.isAdmin,
                         });
+                        // 다른 기기에서 빌린 대출은 이 화면이 아직 모를 수 있어서, 서버 값으로 한 번 더 봐요.
+                        if (opts.checkShopXpBlock) {
+                            blockedShopXp = shopXpBlockReason(bankAccrued, {
+                                inDefault: studentIsCreditDefault(bankAccrued, todaySave),
+                                isAdmin: !!window.playerState.isAdmin,
+                            });
+                            if (blockedShopXp) {
+                                serverRestoreData = serverData;
+                                return;
+                            }
+                        }
                         // 신용불량 중 학생 추가 XP는 막습니다. 퀘스트 완료 보상과 교사 광장 지급은 그대로 둡니다.
                         if (
                             !window.playerState.isAdmin
@@ -30178,7 +30230,7 @@ ${subjectLine}
                     return false;
                 }
                 if (petCommitted) window.playerState.pet = dataToSave.pet;
-                if (blockedByServerBalance || blockedByDuplicateQuest || blockedByStaleSeason2 || blockedByBankReconcile || blockedByStockTrade) {
+                if (blockedByServerBalance || blockedByDuplicateQuest || blockedByStaleSeason2 || blockedByBankReconcile || blockedByStockTrade || blockedShopXp) {
                     if (serverRestoreData) {
                         const roleFlags = {
                             isGuest: window.playerState.isGuest,
@@ -30197,6 +30249,10 @@ ${subjectLine}
                     }
                     if (blockedByStaleSeason2) {
                         await window.customAlert('시즌 2가 시작되어 시즌 1 경험치는 정산되었습니다.\n화면을 맞춰 두었습니다. 새 시즌을 이어서 플레이해 주세요.');
+                        return false;
+                    }
+                    if (blockedShopXp) {
+                        await window.customAlert(shopXpBlockMessage(blockedShopXp));
                         return false;
                     }
                     await window.customAlert(
@@ -31713,7 +31769,9 @@ ${subjectLine}
                 const admin = !!me.isAdmin;
                 const free = !(price > 0);
                 if (gain <= 0) return await window.customAlert('지급 XP가 설정되지 않은 아이템입니다.');
-                if (studentIsCreditDefault(me) && !admin) return await window.customAlert(playerCreditDefaultMessage());
+                // 공동구매는 모은 봉을 쓰기 전에 이미 확인했어요. 공짜는 빌린 봉을 쓰지 않으니 대출 중에도 받아요.
+                const why = groupEx ? '' : myShopXpBlock();
+                if (why === 'default' || (why && !free)) return await window.customAlert(shopXpBlockMessage(why));
                 let count = 1;
                 if (!groupEx && free) {
                     if (!canShopItemBePurchasedToday(me, FREE_XP_DAILY_KEY)) {
@@ -31759,6 +31817,7 @@ ${subjectLine}
                     allowBongDecrease: true,
                     maxBongDecrease: bought.cost,
                     requireServerBongBalance: !groupEx,
+                    checkShopXpBlock: !groupEx && !free,
                     operationLabel,
                     undoOnFail,
                 });
@@ -32638,6 +32697,9 @@ ${subjectLine}
                 if (!amount) return await window.customAlert('공동구매 입금액은 1 이상의 자연수로 입력해 주세요.');
 
                 const shop = getShopItemById(shopId);
+                // 입금은 되고 실행은 안 되면 10%를 떼고 돌려받아야 해서, 넣기 전에 먼저 막아요.
+                const why = isShopXpItem(shop) ? myShopXpBlock() : '';
+                if (why) return await window.customAlert(shopXpBlockMessage(why));
                 const poolRef = doc(db, 'artifacts', appId, 'public', 'data', 'shopGroupBuy', shopId);
                 const stuRef = currentStudentDocRef;
 
@@ -32926,6 +32988,9 @@ ${subjectLine}
             const pool = (window.shopGroupBuyPools && window.shopGroupBuyPools[shopId]) || {};
             const sum = sumShopPoolContributions(pool);
             if (sum < target - 0.0001) return await window.customAlert('아직 목표 금액이 모이지 않았어요.');
+            // 경험치는 실행한 학생이 받아요. 모은 봉을 쓰기 전에 봐야 봉만 사라지지 않아요.
+            const why = isShopXpItem(shop) ? myShopXpBlock() : '';
+            if (why) return await window.customAlert(shopXpBlockMessage(why));
 
             const ok = await window.customConfirm(
                 shopId === 'item_random'
